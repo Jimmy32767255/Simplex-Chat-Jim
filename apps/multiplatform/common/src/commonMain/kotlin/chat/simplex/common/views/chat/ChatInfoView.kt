@@ -715,7 +715,13 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
     Modifier.padding(horizontal = DEFAULT_PADDING),
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
+    ChatInfoImage(
+      cInfo,
+      size = 160.dp,
+      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
+      modifier = Modifier.centeredIn(192.dp),
+      onClick = { showProfileImageModal(cInfo.image, contact.profile.displayName) }
+    )
     val displayName = contact.profile.displayName.trim()
     val badge = cInfo.nameBadge
     val text = buildAnnotatedString {

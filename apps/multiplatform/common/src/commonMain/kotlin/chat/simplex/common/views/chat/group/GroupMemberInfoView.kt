@@ -753,7 +753,13 @@ fun GroupMemberInfoHeader(member: GroupMember) {
     Modifier.padding(horizontal = 16.dp),
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    MemberProfileImage(size = 160.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
+    MemberProfileImage(
+      size = 160.dp,
+      member,
+      color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
+      modifier = Modifier.centeredIn(192.dp),
+      onClick = { showProfileImageModal(member.image, member.displayName) }
+    )
     val displayName = member.displayName.trim() // alias if set
     val badge = member.nameBadge
     val text = buildAnnotatedString {
@@ -935,7 +941,8 @@ fun MemberProfileImage(
   color: Color = MaterialTheme.colors.secondaryVariant,
   backgroundColor: Color? = null,
   async: Boolean = false,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null
 ) {
   ProfileImage(
     size = size,
@@ -945,7 +952,8 @@ fun MemberProfileImage(
     backgroundColor = backgroundColor,
     blurred = mem.blocked,
     async = async,
-    modifier = modifier
+    modifier = modifier,
+    onClick = onClick
   )
 }
 

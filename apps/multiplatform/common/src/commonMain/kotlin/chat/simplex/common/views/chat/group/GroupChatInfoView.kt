@@ -998,7 +998,13 @@ private fun GroupChatInfoHeader(cInfo: ChatInfo, groupInfo: GroupInfo) {
     Modifier.padding(horizontal = DEFAULT_PADDING),
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
+    ChatInfoImage(
+      cInfo,
+      size = 160.dp,
+      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
+      modifier = Modifier.centeredIn(192.dp),
+      onClick = { showProfileImageModal(cInfo.image, groupInfo.groupProfile.displayName) }
+    )
     val clipboard = LocalClipboardManager.current
     val copyNameToClipboard = fun(name: String) {
       clipboard.setText(AnnotatedString(name))
@@ -1164,7 +1170,13 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-      MemberProfileImage(size = 35.dp, member, async = true, modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE))
+      MemberProfileImage(
+        size = 35.dp,
+        member,
+        async = true,
+        modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE),
+        onClick = { showProfileImageModal(member.image, member.displayName) }
+      )
       Spacer(Modifier.width(DEFAULT_PADDING_HALF))
       Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
