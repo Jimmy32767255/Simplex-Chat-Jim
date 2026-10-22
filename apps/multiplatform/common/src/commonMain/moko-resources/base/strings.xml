@@ -3402,6 +3402,9 @@
   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
   <string name="v7_1_4_security_audit_link">The report is published here.</string>
+  <string name="settings_chat_list">Chat list</string>
+  <string name="favorites_as_pinned">Treat favorites as pinned</string>
+  <string name="favorites_as_pinned_footer">Favorite contacts and groups will always be shown at the top of the chat list, above the other chats.</string>
   <string name="settings_message_sending">Message sending</string>
   <string name="send_message_with">Send message with</string>
   <string name="insert_newline_with">Insert newline with</string>
