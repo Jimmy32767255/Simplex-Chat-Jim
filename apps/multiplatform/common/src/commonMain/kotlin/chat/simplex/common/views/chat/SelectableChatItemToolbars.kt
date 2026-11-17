@@ -162,7 +162,6 @@ private fun recheckItems(chatInfo: ChatInfo,
   var rModerateEnabled = true
   var rOnlyOwnGroupItems = true
   var rForwardEnabled = true
-  var rCopyEnabled = true
   val rSelectedChatItems = mutableSetOf<Long>()
   for (ci in chatItems) {
     if (selected.contains(ci.id)) {
@@ -172,7 +171,6 @@ private fun recheckItems(chatInfo: ChatInfo,
       rOnlyOwnGroupItems = rOnlyOwnGroupItems && ci.chatDir is CIDirection.GroupSnd && !ci.isReport
       rModerateEnabled = rModerateEnabled && ci.content.msgContent != null && ci.memberToModerate(chatInfo) != null && !ci.isReport
       rForwardEnabled = rForwardEnabled && ci.content.msgContent != null && ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport
-      rCopyEnabled = rCopyEnabled && canCopyChatItem(ci)
       rSelectedChatItems.add(ci.id) // we are collecting new selected items here to account for any changes in chat items list
     }
   }
@@ -182,7 +180,9 @@ private fun recheckItems(chatInfo: ChatInfo,
   canArchiveReports.value = rCanArchiveReports
   moderateEnabled.value = rModerateEnabled
   forwardEnabled.value = rForwardEnabled
-  copyEnabled.value = rCopyEnabled
+  // Copy is offered for any selection: it skips the items that yield no text and says so when none does,
+  // so one special item never disables copying the rest of the selection.
+  copyEnabled.value = rSelectedChatItems.isNotEmpty()
   selectedChatItems.value = rSelectedChatItems
 }
 

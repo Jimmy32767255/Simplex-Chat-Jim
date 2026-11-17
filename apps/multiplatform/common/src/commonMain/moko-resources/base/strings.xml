@@ -395,6 +395,10 @@
   <string name="copy_verb">Copy</string>
   <string name="copy_quote_with_author">[Quote: “%1$s”——%2$s]</string>
   <string name="copy_quote">[Quote: “%1$s”]</string>
+  <string name="copy_image_placeholder">[image]</string>
+  <string name="copy_video_placeholder">[video]</string>
+  <string name="copy_voice_placeholder">[voice message]</string>
+  <string name="nothing_to_copy">Nothing to copy</string>
   <string name="save_simplex_name_question">Save SimpleX name?</string>
   <string name="get_simplex_name_beta">Get SimpleX name</string>
   <string name="channel_simplex_name">Channel SimpleX name</string>

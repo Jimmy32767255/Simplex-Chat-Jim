@@ -1,6 +1,8 @@
 package chat.simplex.app
 
 import chat.simplex.common.model.*
+import chat.simplex.common.views.helpers.generalGetString
+import chat.simplex.res.*
 import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -140,7 +142,96 @@ class SelectedMessagesCopyTest {
   fun testCanCopyChatItem() {
     assertTrue(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv())))
     assertFalse(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))))
+    // a special item yields the description the chat shows, so it is copyable too
+    assertTrue(canCopyChatItem(connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))))
+    assertFalse(canCopyChatItem(ChatItem.getSampleData(id = ChatItem.TEMP_LIVE_CHAT_ITEM_ID, dir = CIDirection.DirectRcv(), itemLive = true)))
   }
+
+  // --- special items: events, features, media without text ---
+
+  private fun eventCi(id: Long = 1, dir: CIDirection = CIDirection.DirectRcv(), content: CIContent, ts: Instant = this.ts): ChatItem =
+    ChatItem(
+      chatDir = dir,
+      meta = CIMeta.getSample(id, ts, content.text, CIStatus.RcvRead()),
+      content = content,
+      quotedItem = null,
+      reactions = listOf(),
+      file = null
+    )
+
+  private fun connEventCi(event: RcvConnEvent, ts: Instant = this.ts): ChatItem =
+    eventCi(content = CIContent.RcvConnEventContent(event), ts = ts)
+
+  private fun groupEventCi(event: RcvGroupEvent, sender: GroupMember, id: Long = 1): ChatItem =
+    eventCi(id = id, dir = CIDirection.GroupRcv(sender), content = CIContent.RcvGroupEventContent(event))
+
+  @Test
+  fun testConnectionEventIsCopiedWithTimeOnly() {
+    // an own event has no sender in the chat, the copy must not invent one
+    val ci = connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))
+    val text = chatItemToText(ci, directInfo(), "Me", timeText)
+    assertEquals("$renderedTs\n${generalGetString(MR.strings.conn_event_ratchet_sync_required)}", text)
+  }
+
+  @Test
+  fun testGroupEventKeepsTheMemberNameTheChatShows() {
+    // "已连接" / "Connected" alone says nothing, the chat prefixes the member name
+    val ci = groupEventCi(RcvGroupEvent.MemberConnected(), member("Alice", alias = "Ali"))
+    val text = chatItemToText(ci, groupInfo(), "Me", timeText)
+    assertEquals("$renderedTs\nAli ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
+  }
+
+  @Test
+  fun testSpecialItemInSelectionNoLongerBlocksTheOthers() {
+    // the bug: one non-message item used to disable the whole copy action
+    val message = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "hello")
+    val event = groupEventCi(RcvGroupEvent.MemberConnected(), member("Bob", alias = "Bob"), id = 2)
+    val text = copyItemsText(listOf(message, event), setOf(1L, 2L), groupInfo(), "Me", timeText)
+    assertEquals("Alice, $renderedTs\nhello\n\n$renderedTs\nBob ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
+  }
+
+  @Test
+  fun testImageWithoutCaptionIsCopiedAsPlaceholder() {
+    val ci = fileCi(MsgContent.MCImage("", image = "data"))
+    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}", chatItemToText(ci, directInfo(), "Me", timeText))
+  }
+
+  @Test
+  fun testImageWithCaptionKeepsTheCaptionUnderThePlaceholder() {
+    val ci = fileCi(MsgContent.MCImage("look at this", image = "data"))
+    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}\nlook at this", chatItemToText(ci, directInfo(), "Me", timeText))
+  }
+
+  @Test
+  fun testVideoAndVoicePlaceholders() {
+    val video = fileCi(MsgContent.MCVideo("", image = "data", duration = 10))
+    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_video_placeholder)}", chatItemToText(video, directInfo(), "Me", timeText))
+    val voice = fileCi(MsgContent.MCVoice("", duration = 10))
+    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_voice_placeholder)}", chatItemToText(voice, directInfo(), "Me", timeText))
+  }
+
+  @Test
+  fun testTextMessageIsCopiedExactlyAsBefore() {
+    val ci = directRcv("hello")
+    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, directInfo(), "Me", timeText))
+  }
+
+  @Test
+  fun testNothingToCopyTextIsEmpty() {
+    // a selection of deleted items yields nothing, the view shows a toast for it
+    val deleted = ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))
+    assertEquals("", copyItemsText(listOf(deleted), setOf(1L), directInfo(), "Me", timeText))
+  }
+
+  private fun fileCi(mc: MsgContent): ChatItem =
+    ChatItem(
+      chatDir = CIDirection.DirectRcv(),
+      meta = CIMeta.getSample(1, ts, mc.text, CIStatus.RcvRead()),
+      content = CIContent.RcvMsgContent(mc),
+      quotedItem = null,
+      reactions = listOf(),
+      file = CIFile.getSample(fileName = "file.bin", fileSize = 100, fileStatus = CIFileStatus.RcvComplete)
+    )
 
   @Test
   fun testSelectionKeepsTheOldestFirstOrderOfChatItems() {

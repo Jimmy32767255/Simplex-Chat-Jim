@@ -4333,11 +4333,13 @@ private fun ownGroupMemberName(chatInfo: ChatInfo): String? =
   (chatInfo as? ChatInfo.Group)?.groupInfo?.membership?.displayName?.ifEmpty { null }
 
 /**
- * Whether a chat item can be copied as text. Any message with text can be copied, as long as it is
- * not a live (voice) dummy or a report, whose contents are not the user's messages.
+ * Whether a chat item can be copied as text. Every item the chat lets the user select has some text to
+ * copy: a message its text or the name of its file, an attachment a placeholder, and an event or a
+ * feature the description the chat shows. Live (voice) dummies and reports are excluded: they have no
+ * final text and their contents are not the user's messages.
  */
-internal fun canCopyChatItem(ci: ChatItem): Boolean =
-  ci.content.msgContent != null && ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport
+internal fun canCopyChatItem(ci: ChatItem, isChannel: Boolean = false): Boolean =
+  ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport && ciCopyBody(ci, isChannel).isNotBlank()
 
 /**
  * The quote line that goes in front of a copied message when it replies to another one, in the form
@@ -4357,23 +4359,83 @@ internal fun ciQuoteLine(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): St
 }
 
 /**
- * The message text as it is copied: the quote line (when the message replies to one) and then the text
- * of the latest version.
+ * The message text as it is copied: the quote line (when the message replies to one) and then the body,
+ * which is what the chat shows for that item (see [ciCopyBody]).
  */
 internal fun ciTextWithQuote(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String {
+  val body = ciCopyBody(ci, chatInfo.isChannel)
   val quote = ciQuoteLine(ci, chatInfo, ownName)
-  return if (quote != null) "$quote\n${ci.text}" else ci.text
+  return if (quote != null) "$quote\n$body" else body
 }
 
 /**
- * One copied message: the sender name (when there is one), the time the message was SENT and the
- * text of its latest version, preceded by the quote line when the message replies to another one.
+ * The body of a copied item, i.e. everything under the `sender, time` header. A message copies its own
+ * text, an attachment copies what the chat shows for it (a placeholder when it has no text) followed by
+ * the caption when there is one, and an event, a feature change or a call copies the description the chat
+ * renders, so a copy never invents wording the chat does not use.
+ */
+internal fun ciCopyBody(ci: ChatItem, isChannel: Boolean): String {
+  val content = ci.content
+  val mc = content.msgContent
+  return when {
+    mc is MsgContent.MCImage -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_image_placeholder))
+    mc is MsgContent.MCVideo -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_video_placeholder))
+    mc is MsgContent.MCVoice -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_voice_placeholder))
+    mc != null -> ci.text(isChannel)
+    content.isEventItem -> ciCopyEventText(ci, isChannel)
+    else -> content.text(isChannel)
+  }
+}
+
+// The placeholder stands for the attachment, the caption under it is the user's own text and is kept.
+private fun ciCopyMedia(caption: String, placeholder: String): String =
+  if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
+
+// The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
+// no sender in its header either.
+private val CIContent.isEventItem: Boolean get() = when (this) {
+  is CIContent.RcvDirectEventContent,
+  is CIContent.RcvGroupEventContent,
+  is CIContent.SndGroupEventContent,
+  is CIContent.RcvConnEventContent,
+  is CIContent.SndConnEventContent,
+  is CIContent.RcvChatFeature,
+  is CIContent.SndChatFeature,
+  is CIContent.RcvChatPreference,
+  is CIContent.SndChatPreference,
+  is CIContent.RcvGroupFeature,
+  is CIContent.SndGroupFeature,
+  is CIContent.RcvChatFeatureRejected,
+  is CIContent.RcvGroupFeatureRejected -> true
+  else -> false
+}
+
+// Event texts such as "已连接" / "connected" have no subject of their own, and the chat puts the member name
+// in front of them; the name goes into the body, because an event has no sender line to carry it.
+private val CIContent.showsMemberInline: Boolean get() = when (this) {
+  is CIContent.RcvDirectEventContent,
+  is CIContent.RcvGroupEventContent,
+  is CIContent.SndGroupEventContent,
+  is CIContent.RcvConnEventContent,
+  is CIContent.SndConnEventContent -> true
+  else -> false
+}
+
+private fun ciCopyEventText(ci: ChatItem, isChannel: Boolean): String {
+  val text = ci.content.text(isChannel)
+  val name = if (ci.content.showsMemberInline) ci.memberDisplayName else null
+  return if (name != null) "$name $text" else text
+}
+
+/**
+ * One copied message: the sender name (when there is one), the time the message was SENT and the body,
+ * preceded by the quote line when the message replies to another one.
  * [timeText] is passed in so that the formatting stays testable and the caller decides how the
  * timestamp is presented.
  */
 internal fun chatItemToText(ci: ChatItem, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String {
   val time = timeText(ci.meta.itemTs)
-  val name = ciSenderName(ci, chatInfo, ownName)
+  val name = if (ci.content.isEventItem) null else ciSenderName(ci, chatInfo, ownName)
   val header = if (name != null) "$name, $time" else time
   return "$header\n${ciTextWithQuote(ci, chatInfo, ownName)}"
 }
@@ -4383,7 +4445,19 @@ internal fun chatItemToText(ci: ChatItem, chatInfo: ChatInfo, ownName: String?, 
  * empty line. Items that cannot be copied are skipped.
  */
 internal fun chatItemsToText(items: List<ChatItem>, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String =
-  items.filter { canCopyChatItem(it) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
+  items.filter { canCopyChatItem(it, chatInfo.isChannel) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
+
+/**
+ * The text the multi-select toolbar puts on the clipboard for [selected].
+ */
+internal fun copyItemsText(
+  chatItems: List<ChatItem>,
+  selected: Set<Long>,
+  chatInfo: ChatInfo,
+  ownName: String?,
+  timeText: (Instant) -> String
+): String =
+  chatItemsToText(selectedChatItemsInOrder(chatItems, selected), chatInfo, ownName, timeText)
 
 // `ChatsContext.chatItems` is stored oldest first (the chat view reverses it for rendering), so keeping the
 // list order is what puts the oldest message first in the copied text.

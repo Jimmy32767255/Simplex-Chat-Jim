@@ -1,0 +1,719 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -4326,11 +4326,13 @@
+   (chatInfo as? ChatInfo.Group)?.groupInfo?.membership?.displayName?.ifEmpty { null }
+ 
+ /**
+- * Whether a chat item can be copied as text. Any message with text can be copied, as long as it is
+- * not a live (voice) dummy or a report, whose contents are not the user's messages.
++ * Whether a chat item can be copied as text. Every item the chat lets the user select has some text to
++ * copy: a message its text or the name of its file, an attachment a placeholder, and an event or a
++ * feature the description the chat shows. Live (voice) dummies and reports are excluded: they have no
++ * final text and their contents are not the user's messages.
+  */
+-internal fun canCopyChatItem(ci: ChatItem): Boolean =
+-  ci.content.msgContent != null && ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport
++internal fun canCopyChatItem(ci: ChatItem, isChannel: Boolean = false): Boolean =
++  ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport && ciCopyBody(ci, isChannel).isNotBlank()
+ 
+ /**
+  * The quote line that goes in front of a copied message when it replies to another one, in the form
+@@ -4350,23 +4352,83 @@
+ }
+ 
+ /**
+- * The message text as it is copied: the quote line (when the message replies to one) and then the text
+- * of the latest version.
++ * The message text as it is copied: the quote line (when the message replies to one) and then the body,
++ * which is what the chat shows for that item (see [ciCopyBody]).
+  */
+ internal fun ciTextWithQuote(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String {
++  val body = ciCopyBody(ci, chatInfo.isChannel)
+   val quote = ciQuoteLine(ci, chatInfo, ownName)
+-  return if (quote != null) "$quote\n${ci.text}" else ci.text
++  return if (quote != null) "$quote\n$body" else body
+ }
+ 
+ /**
+- * One copied message: the sender name (when there is one), the time the message was SENT and the
+- * text of its latest version, preceded by the quote line when the message replies to another one.
++ * The body of a copied item, i.e. everything under the `sender, time` header. A message copies its own
++ * text, an attachment copies what the chat shows for it (a placeholder when it has no text) followed by
++ * the caption when there is one, and an event, a feature change or a call copies the description the chat
++ * renders, so a copy never invents wording the chat does not use.
++ */
++internal fun ciCopyBody(ci: ChatItem, isChannel: Boolean): String {
++  val content = ci.content
++  val mc = content.msgContent
++  return when {
++    mc is MsgContent.MCImage -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_image_placeholder))
++    mc is MsgContent.MCVideo -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_video_placeholder))
++    mc is MsgContent.MCVoice -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_voice_placeholder))
++    mc != null -> ci.text(isChannel)
++    content.isEventItem -> ciCopyEventText(ci, isChannel)
++    else -> content.text(isChannel)
++  }
++}
++
++// The placeholder stands for the attachment, the caption under it is the user's own text and is kept.
++private fun ciCopyMedia(caption: String, placeholder: String): String =
++  if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
++
++// The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
++// no sender in its header either.
++private val CIContent.isEventItem: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent,
++  is CIContent.RcvChatFeature,
++  is CIContent.SndChatFeature,
++  is CIContent.RcvChatPreference,
++  is CIContent.SndChatPreference,
++  is CIContent.RcvGroupFeature,
++  is CIContent.SndGroupFeature,
++  is CIContent.RcvChatFeatureRejected,
++  is CIContent.RcvGroupFeatureRejected -> true
++  else -> false
++}
++
++// Event texts such as "已连接" / "connected" have no subject of their own, and the chat puts the member name
++// in front of them; the name goes into the body, because an event has no sender line to carry it.
++private val CIContent.showsMemberInline: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent -> true
++  else -> false
++}
++
++private fun ciCopyEventText(ci: ChatItem, isChannel: Boolean): String {
++  val text = ci.content.text(isChannel)
++  val name = if (ci.content.showsMemberInline) ci.memberDisplayName else null
++  return if (name != null) "$name $text" else text
++}
++
++/**
++ * One copied message: the sender name (when there is one), the time the message was SENT and the body,
++ * preceded by the quote line when the message replies to another one.
+  * [timeText] is passed in so that the formatting stays testable and the caller decides how the
+  * timestamp is presented.
+  */
+ internal fun chatItemToText(ci: ChatItem, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String {
+   val time = timeText(ci.meta.itemTs)
+-  val name = ciSenderName(ci, chatInfo, ownName)
++  val name = if (ci.content.isEventItem) null else ciSenderName(ci, chatInfo, ownName)
+   val header = if (name != null) "$name, $time" else time
+   return "$header\n${ciTextWithQuote(ci, chatInfo, ownName)}"
+ }
+@@ -4376,7 +4438,19 @@
+  * empty line. Items that cannot be copied are skipped.
+  */
+ internal fun chatItemsToText(items: List<ChatItem>, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String =
+-  items.filter { canCopyChatItem(it) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
++  items.filter { canCopyChatItem(it, chatInfo.isChannel) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
++
++/**
++ * The text the multi-select toolbar puts on the clipboard for [selected].
++ */
++internal fun copyItemsText(
++  chatItems: List<ChatItem>,
++  selected: Set<Long>,
++  chatInfo: ChatInfo,
++  ownName: String?,
++  timeText: (Instant) -> String
++): String =
++  chatItemsToText(selectedChatItemsInOrder(chatItems, selected), chatInfo, ownName, timeText)
+ 
+ // `ChatsContext.chatItems` is stored oldest first (the chat view reverses it for rendering), so keeping the
+ // list order is what puts the oldest message first in the copied text.
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+@@ -162,7 +162,6 @@
+   var rModerateEnabled = true
+   var rOnlyOwnGroupItems = true
+   var rForwardEnabled = true
+-  var rCopyEnabled = true
+   val rSelectedChatItems = mutableSetOf<Long>()
+   for (ci in chatItems) {
+     if (selected.contains(ci.id)) {
+@@ -172,7 +171,6 @@
+       rOnlyOwnGroupItems = rOnlyOwnGroupItems && ci.chatDir is CIDirection.GroupSnd && !ci.isReport
+       rModerateEnabled = rModerateEnabled && ci.content.msgContent != null && ci.memberToModerate(chatInfo) != null && !ci.isReport
+       rForwardEnabled = rForwardEnabled && ci.content.msgContent != null && ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport
+-      rCopyEnabled = rCopyEnabled && canCopyChatItem(ci)
+       rSelectedChatItems.add(ci.id) // we are collecting new selected items here to account for any changes in chat items list
+     }
+   }
+@@ -182,7 +180,9 @@
+   canArchiveReports.value = rCanArchiveReports
+   moderateEnabled.value = rModerateEnabled
+   forwardEnabled.value = rForwardEnabled
+-  copyEnabled.value = rCopyEnabled
++  // Copy is offered for any selection: it skips the items that yield no text and says so when none does,
++  // so one special item never disables copying the rest of the selection.
++  copyEnabled.value = rSelectedChatItems.isNotEmpty()
+   selectedChatItems.value = rSelectedChatItems
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -366,10 +366,16 @@
+                   copyItems = {
+                     val itemIds = selectedChatItems.value
+                     if (itemIds != null) {
+-                      val items = selectedChatItemsInOrder(chatsCtx.chatItems.value, itemIds)
+                       val ownName = chatModel.currentUser.value?.profile?.displayName
+-                      clipboard.setText(AnnotatedString(chatItemsToText(items, chatInfo, ownName) { getTimestampText(it) }))
+-                      showToast(generalGetString(MR.strings.copied))
++                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { getTimestampText(it) }
++                      // The button is enabled as soon as one item is copyable, but a selection can still
++                      // consist of items that yield nothing (deleted ones), so say so instead of silently copying "".
++                      if (text.isEmpty()) {
++                        showToast(generalGetString(MR.strings.nothing_to_copy))
++                      } else {
++                        clipboard.setText(AnnotatedString(text))
++                        showToast(generalGetString(MR.strings.copied))
++                      }
+                     }
+                   },
+                   forwardItems = {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+@@ -381,9 +381,39 @@
+               }
+             }
+ 
++            // Copy for any item outside the normal-message menu below: an event, a feature change, an E2EE
++            // info row, a call or an invitation. Only items that yield some text get it.
++            @Composable
++            fun SpecialItemCopyAction(clipboard: ClipboardManager) {
++              if (canCopyChatItem(cItem, cInfo.isChannel)) {
++                ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
++                  copyItemToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
++                  showMenu.value = false
++                })
++              }
++            }
++
+             @Composable
+             fun DeleteItemMenu() {
++              val clipboard = LocalClipboardManager.current
+               DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
++                if (cItem.canBeDeletedForSelf) {
++                  Divider()
++                  SelectItemAction(showMenu, selectChatItem)
++                }
++              }
++            }
++
++            // Menu of the special items (events, features, preferences, E2EE info, calls, invitations): they
++            // have no reply, forward, edit or reactions, but the user can still copy and select them.
++            @Composable
++            fun SpecialItemDropdownMenu() {
++              val clipboard = LocalClipboardManager.current
++              DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                ItemInfoAction(cInfo, cItem, showItemDetails, showMenu)
+                 DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
+                 if (cItem.canBeDeletedForSelf) {
+                   Divider()
+@@ -619,11 +649,11 @@
+               }
+             }
+ 
+-            @Composable fun CallItem(status: CICallStatus, duration: Int) {
++            @Composable fun CallItem(status: CICallStatus, duration: Int, menu: @Composable () -> Unit) {
+               CompositionLocalProvider(LocalBubbleLayout provides false) {
+                 CICallItemView(cInfo, cItem, status, duration, showTimestamp = showTimestamp, acceptCall, cInfo.timedMessagesTTL)
+               }
+-              DeleteItemMenu()
++              menu()
+             }
+ 
+             fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
+@@ -732,8 +762,8 @@
+                 is CIContent.RcvMsgContent -> ContentItem()
+                 is CIContent.SndDeleted -> LegacyDeletedItem()
+                 is CIContent.RcvDeleted -> LegacyDeletedItem()
+-                is CIContent.SndCall -> CallItem(c.status, c.duration)
+-                is CIContent.RcvCall -> CallItem(c.status, c.duration)
++                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
++                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
+                 is CIContent.RcvIntegrityError -> if (developerTools) {
+                   IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
+                   DeleteItemMenu()
+@@ -749,15 +779,15 @@
+                 }
+                 is CIContent.RcvGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvDirectEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupEventContent -> {
+                   when (c.rcvGroupEvent) {
+@@ -765,30 +795,30 @@
+                     is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupEventContent -> {
+                   when (c.sndGroupEvent) {
+                     is SndGroupEvent.UserPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatPreference -> {
+                   val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
+@@ -797,23 +827,23 @@
+                 }
+                 is CIContent.SndChatPreference -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndModerated -> DeletedItem()
+                 is CIContent.RcvModerated -> DeletedItem()
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+--- a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+@@ -1,6 +1,8 @@
+ package chat.simplex.app
+ 
+ import chat.simplex.common.model.*
++import chat.simplex.common.views.helpers.generalGetString
++import chat.simplex.res.*
+ import kotlinx.datetime.Instant
+ import kotlin.test.Test
+ import kotlin.test.assertEquals
+@@ -140,7 +142,96 @@
+   fun testCanCopyChatItem() {
+     assertTrue(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv())))
+     assertFalse(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))))
+-  }
++    // a special item yields the description the chat shows, so it is copyable too
++    assertTrue(canCopyChatItem(connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))))
++    assertFalse(canCopyChatItem(ChatItem.getSampleData(id = ChatItem.TEMP_LIVE_CHAT_ITEM_ID, dir = CIDirection.DirectRcv(), itemLive = true)))
++  }
++
++  // --- special items: events, features, media without text ---
++
++  private fun eventCi(id: Long = 1, dir: CIDirection = CIDirection.DirectRcv(), content: CIContent, ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = dir,
++      meta = CIMeta.getSample(id, ts, content.text, CIStatus.RcvRead()),
++      content = content,
++      quotedItem = null,
++      reactions = listOf(),
++      file = null
++    )
++
++  private fun connEventCi(event: RcvConnEvent, ts: Instant = this.ts): ChatItem =
++    eventCi(content = CIContent.RcvConnEventContent(event), ts = ts)
++
++  private fun groupEventCi(event: RcvGroupEvent, sender: GroupMember, id: Long = 1): ChatItem =
++    eventCi(id = id, dir = CIDirection.GroupRcv(sender), content = CIContent.RcvGroupEventContent(event))
++
++  @Test
++  fun testConnectionEventIsCopiedWithTimeOnly() {
++    // an own event has no sender in the chat, the copy must not invent one
++    val ci = connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))
++    val text = chatItemToText(ci, directInfo(), "Me", timeText)
++    assertEquals("$renderedTs\n${generalGetString(MR.strings.conn_event_ratchet_sync_required)}", text)
++  }
++
++  @Test
++  fun testGroupEventKeepsTheMemberNameTheChatShows() {
++    // "已连接" / "Connected" alone says nothing, the chat prefixes the member name
++    val ci = groupEventCi(RcvGroupEvent.MemberConnected(), member("Alice", alias = "Ali"))
++    val text = chatItemToText(ci, groupInfo(), "Me", timeText)
++    assertEquals("$renderedTs\nAli ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testSpecialItemInSelectionNoLongerBlocksTheOthers() {
++    // the bug: one non-message item used to disable the whole copy action
++    val message = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "hello")
++    val event = groupEventCi(RcvGroupEvent.MemberConnected(), member("Bob", alias = "Bob"), id = 2)
++    val text = copyItemsText(listOf(message, event), setOf(1L, 2L), groupInfo(), "Me", timeText)
++    assertEquals("Alice, $renderedTs\nhello\n\n$renderedTs\nBob ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testImageWithoutCaptionIsCopiedAsPlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testImageWithCaptionKeepsTheCaptionUnderThePlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("look at this", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}\nlook at this", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testVideoAndVoicePlaceholders() {
++    val video = fileCi(MsgContent.MCVideo("", image = "data", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_video_placeholder)}", chatItemToText(video, directInfo(), "Me", timeText))
++    val voice = fileCi(MsgContent.MCVoice("", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_voice_placeholder)}", chatItemToText(voice, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testTextMessageIsCopiedExactlyAsBefore() {
++    val ci = directRcv("hello")
++    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testNothingToCopyTextIsEmpty() {
++    // a selection of deleted items yields nothing, the view shows a toast for it
++    val deleted = ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))
++    assertEquals("", copyItemsText(listOf(deleted), setOf(1L), directInfo(), "Me", timeText))
++  }
++
++  private fun fileCi(mc: MsgContent): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(1, ts, mc.text, CIStatus.RcvRead()),
++      content = CIContent.RcvMsgContent(mc),
++      quotedItem = null,
++      reactions = listOf(),
++      file = CIFile.getSample(fileName = "file.bin", fileSize = 100, fileStatus = CIFileStatus.RcvComplete)
++    )
+ 
+   @Test
+   fun testSelectionKeepsTheOldestFirstOrderOfChatItems() {
+diff --git a/apps/multiplatform/product/views/chat.md b/apps/multiplatform/product/views/chat.md
+--- a/apps/multiplatform/product/views/chat.md
++++ b/apps/multiplatform/product/views/chat.md
+@@ -78,7 +78,7 @@
+ |---|---|
+ | Reply | Sets compose bar to reply mode with quoted message (`ComposeContextItem.QuotedItem`) |
+ | Forward | Opens destination picker; uses `apiPlanForwardChatItems` with confirmation for partial forwards |
+-| Copy | Copies message text to clipboard, with a `[引用：“text”——author]` line in front when the message is a reply |
++| Copy | Copies the text to the clipboard, with a `[引用：“text”——author]` line in front when the message is a reply. Shown for every item the chat renders as text, including events, feature changes, E2EE info, calls and invitations; an attachment without text is copied as a placeholder in the interface language (`[图片]`、`[语音消息]`、`[视频]`) with its caption on the next line (RULE-26) |
+ | Edit | Enters edit mode (`ComposeContextItem.EditingItem`); own messages within edit window |
+ | Delete | Delete for self or delete for everyone (with confirmation via `deleteMessagesAlertDialog`) |
+ | Moderate | Group moderators can delete messages for all members (`moderateMessagesAlertDialog`) |
+@@ -125,7 +125,7 @@
+ | Forward | Forward selected messages to another chat |
+ | Moderate | Delete selected messages for all members (group moderators only) |
+ | Select to here | Floating pill at the top edge and at the bottom edge of the list, shown only while messages are selected: extends the selection from the anchor message (the last message the user selected) to that edge row of the visible list, taking every message of the merged rows in between. Hidden when the range would add nothing new |
+-| Copy | Copies the whole selection as one text block: per message the sender name (the local alias when set; own messages carry the user's own name in that chat), the send time (`meta.itemTs`, not the receive time) and the text of the latest version, ordered from the oldest to the newest as in the conversation and separated by an empty line. Disabled when nothing copyable is selected; capped at 200 items like delete. A reply carries its quote as a `[引用：“text”——author]` line before the body |
++| Copy | Copies the whole selection as one text block: per message the sender name (the local alias when set; own messages carry the user's own name in that chat), the send time (`meta.itemTs`, not the receive time) and the text of the latest version, ordered from the oldest to the newest as in the conversation and separated by an empty line. A reply carries its quote as a `[引用：“text”——author]` line before the body. Enabled whenever something is selected: a special item (re-negotiated encryption, connection and group member events, feature changes, calls) is copied as its own two-line entry (`time` + the event description, without a sender line, one entry per item even where the chat merges consecutive events) and never disables the action for the rest of the selection. An attachment without text is a placeholder plus its caption, like the single-item Copy. Capped at 200 items like delete; when the selection yields no text at all (only deleted items) a toast says there is nothing to copy |
+ 
+ Selecting a message also sets the selection anchor (`selectionAnchor`, remembered per chat), so a range can be extended repeatedly: select the first message by hand, scroll, then use the edge button instead of tapping every row. A merged group of messages counts as one row and is taken whole, the same way the collapsed group is taken by a tap.
+ 
+diff --git a/apps/multiplatform/spec/client/chat-view.md b/apps/multiplatform/spec/client/chat-view.md
+--- a/apps/multiplatform/spec/client/chat-view.md
++++ b/apps/multiplatform/spec/client/chat-view.md
+@@ -129,7 +129,7 @@
+ - **Swipe to Reply:** `SwipeToDismiss` modifier on each item (EndToStart direction, 30dp threshold) sets `ComposeContextItem.QuotedItem`.
+ - **Selection Mode:** When `selectedChatItems` is non-null, a checkbox overlay appears on each item; a full-width clickable overlay toggles selection. Each selection also records `selectionAnchor` (a per-chat `rememberSaveable` id of the last item the user selected), which is the starting point of a range.
+ - **Select to here:** while the selection is active, `BoxScope.ChatItemsList` renders two `SelectToHereButton` pills — one under `FloatingDate` at the top edge (`topEdge = true`) and one above the compose view at the bottom edge. Each pill maps the visible rows (`listState.layoutInfo.visibleItemsInfo`) to the row range `selectionRangeRows(mergedItems, anchorId, edgeRow)` and adds every id of every `MergedItem` in it (`selectionToHereIds`), so a collapsed group is taken whole. The pills disappear when there is nothing to add (`selectionToHereAddsItems`), when no anchor exists, or when the list is empty. All of this lives in `views/chat/ChatSelectionRange.kt`; the row indexes are the `MergedItems.indexInParentItems` values, i.e. the LazyColumn rows, not the indexes of `chatsContext.chatItems`.
+-- **Copying a selection:** the multi-select toolbar copies all selected messages as one text block (`chatItemsToText` in `ChatModel.kt`), each message rendered as the sender name (the local alias when one is set; for own messages the name the user has in that group, else the profile name), the SEND time (`meta.itemTs`, never `createdAt`) and the text of the latest version (`content.text`, which the core updates on every edit). Messages follow the order of the conversation with the oldest first (`ChatModel.chatItems` is stored oldest first — `selectedChatItemsInOrder` keeps that order, the chat view reverses it only for rendering) and are separated by an empty line. The action is capped at 200 items, like delete, and is disabled when nothing copyable is selected. When a copied message is a reply, `ciQuoteLine` prepends `[引用：“quoted text”——author]` on the line before the body: the quoted text is folded onto one line, the author is resolved with `dirSenderName` from the QUOTE's own direction (own quotes are named like own messages, channel quotes have no author), and the marker text comes from `copy_quote_with_author` / `copy_quote`, so it follows the interface language. The single-message **Copy** action uses `ciTextWithQuote` (quote line + text, no header) through `copyItemToClipboard`, which now takes the composed text.
++- **Copying a selection:** the multi-select toolbar copies all selected messages as one text block (`copyItemsText` → `chatItemsToText` in `ChatModel.kt`), each message rendered as the sender name (the local alias when one is set; for own messages the name the user has in that group, else the profile name), the SEND time (`meta.itemTs`, never `createdAt`) and the body (`ciCopyBody`: the text of the latest version, `content.text`, which the core updates on every edit). Messages follow the order of the conversation with the oldest first (`ChatModel.chatItems` is stored oldest first — `selectedChatItemsInOrder` keeps that order, the chat view reverses it only for rendering) and are separated by an empty line. The action is capped at 200 items, like delete, and is enabled whenever something is selected — `recheckItems` does not require every selected item to be copyable, so a special item no longer disables the whole action; the copy skips the items that yield no text and `copyItems` shows `nothing_to_copy` when none does. When a copied message is a reply, `ciQuoteLine` prepends `[引用：“quoted text”——author]` on the line before the body: the quoted text is folded onto one line, the author is resolved with `dirSenderName` from the QUOTE's own direction (own quotes are named like own messages, channel quotes have no author), and the marker text comes from `copy_quote_with_author` / `copy_quote`, so it follows the interface language. The single-message **Copy** action uses `ciTextWithQuote` (quote line + body, no header) through `copyItemToClipboard`, which now takes the composed text; both forms share `ciCopyBody`, so they never disagree.
+ 
+ ### Item Layout (ChatViewListItem)
+ 
+@@ -287,7 +287,7 @@
+ | **Report** | Received group message, reports enabled | Sets `ComposeContextItem.ReportedItem` with reason |
+ | **Translate** | Message content (text/link), translation configured | Calls `TranslationService.translateChatItem(itemId, text)`, auto-detects the source language and appends the result as a bilingual line below the message's own row (below its time and reactions); the `ChatItem` is not modified (PC47, RULE-31) |
+ | **Info** | Any message | Opens `ChatItemInfoView` in end modal |
+-| **Copy** | Text content present | Copies text to clipboard |
++| **Copy** | The item yields text: a message, an attachment (placeholder + caption), or a special item (event, feature change, E2EE info, call, invitation) | Copies the composed text to clipboard: a message its text with the quote line, an attachment a placeholder in the interface language plus its caption, a special item the description the chat shows (with the member name for a received group event) |
+ | **Save** | Image/video/file with completed download | Saves media to device |
+ | **Open** | File with completed download | Opens file with system handler |
+ | **Reveal / Hide** | Part of a merged group; expanded or collapsed | Toggles `revealedItems` state |
+diff --git a/TODO.md b/TODO.md
+--- a/TODO.md
++++ b/TODO.md
+@@ -5,6 +5,17 @@
+ 对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
+ 
+ ## feat & add:
++
++- [x] 多选消息复制在选中特殊消息（重新协商加密、连接变化、删除群成员等）时没有反应
++  - **已实现（基于 7.1.4）**：根因不在复制本身，而在按钮的启用逻辑：`SelectableChatItemToolbars.kt` 的 `recheckItems` 用 `canCopyChatItem` 对选中项逐条取「与」，只要有一条不是普通消息（`msgContent == null`）就把复制按钮整体置灰，点击自然没有任何反应。现在改为：只要有选中项按钮就可用，复制时逐条跳过产不出文本的条目（例如已删除消息），不会因为其中一条特殊消息而整体失效。
++  - `canCopyChatItem` 的判据从「必须有 `msgContent`」改为「该条目有可复制文本」，只排除已删除、举报、语音占位（live dummy）这几类；`ChatModel.kt` 新增 `ciCopyBody` 统一决定每条复制出来的正文。
++  - 普通文本消息保持原样（发送者、发送时间、正文、引用行）；图片、视频、语音在没有文字说明时复制为界面语言的占位符 `[图片]` / `[视频]` / `[语音消息]`（新字符串 `copy_image_placeholder`、`copy_video_placeholder`、`copy_voice_placeholder`），有说明文字时占位符单独一行、说明在下一行，不丢失用户输入；文件仍复制文件名。
++  - 系统消息（`RcvGroupEventContent`、`SndGroupEventContent`、`RcvConnEventContent`、`SndConnEventContent`、`RcvDirectEventContent`、聊天/群功能与偏好变更、通话、群邀请、E2EE 信息等）复制为「时间」换行「事件描述」两行，没有发送者行；收到的群事件保留界面里显示在事件前的成员名（例如「已连接」单独出现没有主语），自己的事件不加名字。连续的合并事件按「逐条」复制，不按界面折叠后的一行复制，因为复制跟随用户勾选的内容。
++  - 单条右键菜单同步补齐：原来菜单只在 `msgContent != null` 的分支里给 Copy，系统消息完全没有复制项；新增 `SpecialItemDropdownMenu`（Copy、Info、Delete、Select），覆盖事件、功能变更、E2EE 信息、通话、群邀请等分支，避免改动普通消息菜单里的回复/编辑/转发等条件。
++  - 当选中项全部无法产出文本（例如只选了已删除消息）时，点击复制不再静默复制空字符串，而是提示 `nothing_to_copy`（「没有可复制的内容」）。
++  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`（`canCopyChatItem`、`ciCopyBody`、`ciTextWithQuote`、`chatItemsToText`、新增 `copyItemsText`）、`.../views/chat/SelectableChatItemToolbars.kt`（复制按钮启用逻辑）、`.../views/chat/ChatView.kt`（`copyItems` 与空内容提示）、`.../views/chat/item/ChatItemView.kt`（`SpecialItemDropdownMenu`、`SpecialItemCopyAction`、通话与邀请分支）、`moko-resources/{base,zh-rCN}/strings.xml`（4 个新字符串）。
++  - 文档：`product/views/chat.md`（单条 Copy 与多选 Copy 两行）、`product/rules.md`（RULE-26 第 4 条改写并新增 4a、4b）、`spec/client/chat-view.md`（多选复制小节与右键菜单 Copy 行）、`spec/impact.md`、`product/concepts.md`（PC42 源文件清单）、`plans/2026-11-17-copy-special-messages.md`。
++  - 测试：扩充 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`（新增 9 个用例：特殊条目可复制、连接事件只带时间、群事件保留成员名、混选不再整体禁用、图片无说明占位符、图片有说明保留说明、视频与语音占位符、文本消息行为不变、全部不可复制时结果为空），`./gradlew :common:desktopTest --tests "chat.simplex.app.SelectedMessagesCopyTest"` 通过。差异补丁见 `diff/0036-copy-special-messages.patch`。
+ 
+ - [x] 在桌面端选择换行键组合（比如用回车键发送，控制加回车换行，或者反过来，又或者把控制改成上挡之类的，总之是两个下拉菜单，分别控制发送以及换行，但是不知道放哪，可以在设置页面里开一个新的分类）
+   - **已实现（基于 7.0.4）**：设置页新增桌面端专属「消息发送」分类，内含「发送消息的快捷键」与「换行的快捷键」两个下拉菜单，均提供 `Enter`、`Shift + Enter`、`Ctrl + Enter`、`Alt + Enter` 四种组合。
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -393,6 +393,10 @@
+   <string name="copy_verb">Copy</string>
+   <string name="copy_quote_with_author">[Quote: “%1$s”——%2$s]</string>
+   <string name="copy_quote">[Quote: “%1$s”]</string>
++  <string name="copy_image_placeholder">[image]</string>
++  <string name="copy_video_placeholder">[video]</string>
++  <string name="copy_voice_placeholder">[voice message]</string>
++  <string name="nothing_to_copy">Nothing to copy</string>
+   <string name="save_simplex_name_question">Save SimpleX name?</string>
+   <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
+   <string name="channel_simplex_name">Channel SimpleX name</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -336,6 +336,10 @@
+     <string name="copy_verb">复制</string>
+     <string name="copy_quote_with_author">[引用：“%1$s”——%2$s]</string>
+     <string name="copy_quote">[引用：“%1$s”]</string>
++    <string name="copy_image_placeholder">[图片]</string>
++    <string name="copy_video_placeholder">[视频]</string>
++    <string name="copy_voice_placeholder">[语音消息]</string>
++    <string name="nothing_to_copy">没有可复制的内容</string>
+     <string name="hide_verb">隐藏</string>
+     <string name="how_to">如何</string>
+     <string name="icon_descr_help">帮助</string>
+diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
+--- a/apps/multiplatform/product/rules.md
++++ b/apps/multiplatform/product/rules.md
+@@ -546,9 +546,28 @@
+    `displayName` passed in as `ownName` — the same name the chat shows for the message. Only channel
+    posts have no sender name.
+ 
+-4. **Only copyable items are copied.** `canCopyChatItem` excludes live (voice) dummy items and reports,
+-   and `chatItemsToText` skips deleted items, so a selection never yields empty paragraphs. The action is
+-   capped at 200 items — the delete limit — and is disabled when nothing copyable is selected.
++4. **Every selectable item is copyable, and the whole selection is enough.** `canCopyChatItem` only
++   excludes live (voice) dummy items, reports and deleted items; a special item (re-negotiated encryption,
++   connection and group member events, feature and preference changes, calls, invitations, decryption
++   errors) is copied through `ciCopyBody` as `content.text(isChannel)`, i.e. the description the chat
++   renders. The copy action is enabled whenever something is selected (`recheckItems` MUST NOT require all
++   of the selected items to be copyable), so one special item never disables copying the rest; the copy
++   itself skips the items that yield no text, and when none does `copyItems` shows `nothing_to_copy`
++   instead of putting an empty string on the clipboard and reporting success. The action is capped at 200
++   items — the delete limit — like delete.
++
++4a. **An attachment copies what the chat shows.** A message copies its text; an image, a video or a voice
++   message without text copies a placeholder in the interface language (`copy_image_placeholder`,
++   `copy_video_placeholder`, `copy_voice_placeholder`), and a caption the user typed stays under the
++   placeholder on the next line. A file without text keeps copying its name. The single-item Copy and the
++   multi-select Copy MUST use the same `ciCopyBody`, so they never disagree.
++
++4b. **A special item is one entry, and keeps its name.** Its entry is the bare send time and then the
++   description (`time` + newline + text) with no sender line, but a received group event keeps the member
++   name the chat puts in front of it (`memberDisplayName`, only for the event contents the chat renders
++   with that name), because a description such as “已连接” has no subject on its own. Consecutive events
++   are copied one entry per item, NOT merged into the single line the chat view collapses them into: the
++   copy follows what the user ticked.
+ 
+ 5. **Conversation order, oldest first.** `ChatModel.chatItems` is stored oldest first (the chat view
+    reverses it only for rendering with `reverseLayout`), so `selectedChatItemsInOrder` filters that list
+@@ -565,10 +584,11 @@
+ 
+ Enforcement:
+ - `common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt` (`ciSenderName`,
+-  `dirSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `canCopyChatItem`, `chatItemToText`,
+-  `chatItemsToText`, `selectedChatItemsInOrder`)
++  `dirSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`,
++  `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`)
+ - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt` (single-message
+-  copy passes `ciTextWithQuote`)
++  copy passes `ciTextWithQuote`; `SpecialItemDropdownMenu` shows Copy for the items outside the
++  normal-message menu)
+ - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt` (the copy
+   button and its enablement in `recheckItems`)
+ - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt` (the `copyItems` lambda)
+diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
+--- a/apps/multiplatform/spec/impact.md
++++ b/apps/multiplatform/spec/impact.md
+@@ -72,7 +72,7 @@
+ |-------------|--------------------------|------------|-------|
+ | `App.kt` | PC1 through PC48 | High | Root composable — navigation scaffold for all features |
+ | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
+-| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
++| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
+ | `model/SimpleXAPI.kt` | PC1 through PC48 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
+ | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
+ | `platform/Core.kt` | PC1 through PC48 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
+diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
+--- a/apps/multiplatform/product/concepts.md
++++ b/apps/multiplatform/product/concepts.md
+@@ -60,7 +60,7 @@
+ | PC39 | Servers Import and Export | [views/settings.md](views/settings.md) | [spec/api.md](../spec/api.md), [spec/state.md](../spec/state.md) | `common/.../views/usersettings/networkAndServers/ServersBackup.kt` (`ServersBackup`, `ServersBackupItem`, `serversBackupOf`, `exportServersBackup`, `parseServersBackup`, `mergeServersBackup`, `importedServerMetadata`), `common/.../views/usersettings/networkAndServers/NetworkAndServers.kt` (`ServersImportExportSection`), `common/.../platform/Files.kt` (`rememberFileChooserLauncher`, `copyBytesToFile`) | N/A (client-only) |
+ | PC40 | Chat List Group Connection Rate | [views/chat-list.md](views/chat-list.md), [views/group-info.md](views/group-info.md) | [spec/client/chat-list.md](../spec/client/chat-list.md), [spec/state.md](../spec/state.md) | `common/.../views/chatlist/ChatPreviewView.kt` (`chatPreviewTitle` group branch dot), `common/.../views/chatlist/ChatListView.kt` (background member prefetch), `common/.../views/chat/group/GroupChatInfoView.kt` (`GroupMembersConnectionRateDot`, `groupMembersConnection`, `groupMembersConnectionRate`, `groupMembersSectionVisible`), `common/.../model/ChatModel.kt` (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), `common/.../model/SimpleXAPI.kt` (`CR.GroupMemberUpdated` cache refresh) | N/A (client-only) |
+ | PC41 | Favorites Pinned First | [views/chat-list.md](views/chat-list.md), [views/settings.md](views/settings.md) | [spec/client/chat-list.md](../spec/client/chat-list.md), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppPreferences.favoritesAsPinned`), `common/.../model/ChatModel.kt` (`isFavoriteChat`, `favoritesPinnedFirst`), `common/.../views/chatlist/ChatListView.kt` (ordering), `common/.../views/usersettings/SettingsView.kt` (toggle) | N/A (client-only) |
+-| PC42 | Selected Messages Copy | [README.md](README.md) (Messaging) | [spec/client/chat-view.md](../spec/client/chat-view.md) | `common/.../model/ChatModel.kt` (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), `common/.../views/chat/SelectableChatItemToolbars.kt` (copy button), `common/.../views/chat/ChatView.kt` (`copyItems` lambda) | N/A (client-only) |
++| PC42 | Selected Messages Copy | [README.md](README.md) (Messaging) | [spec/client/chat-view.md](../spec/client/chat-view.md) | `common/.../model/ChatModel.kt` (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`), `common/.../views/chat/SelectableChatItemToolbars.kt` (copy button and enablement), `common/.../views/chat/ChatView.kt` (`copyItems` lambda), `common/.../views/chat/item/ChatItemView.kt` (single-item Copy, `SpecialItemDropdownMenu`) | N/A (client-only) |
+ | PC43 | Time Format | [views/settings.md](views/settings.md) | [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/state.md](../spec/state.md), [spec/architecture.md](../spec/architecture.md) | `common/.../model/SimpleXAPI.kt` (`TimeFormat`, `AppPreferences.timeFormat`), `common/.../model/ChatModel.kt` (`uses24HourFormat`, `timeOfDayPattern`, `getTimestampText`, `localTimestamp`), `common/.../platform/TimeFormat.kt` (+ `.android.kt`, `.desktop.kt`) (`systemUses24HourFormat`), `common/.../views/usersettings/SettingsView.kt` (dropdown) | N/A (client-only) |
+ | PC44 | Range Selection | [views/chat.md](views/chat.md) | [spec/client/chat-view.md](../spec/client/chat-view.md) | `common/.../views/chat/ChatSelectionRange.kt` (`mergedItemChatItemIds`, `selectionRangeRows`, `selectionToHereIds`, `selectionToHereAddsItems`, `visibleEdgeRows`), `common/.../views/chat/ChatView.kt` (`selectionAnchor`, `SelectToHereButton`) | N/A (client-only) |
+ | PC45 | Rainbow Mode | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../ui/theme/Rainbow.kt` (`shiftHue`, `rainbowColors`, `rainbowAppColors`, `rainbowTextColor`, `rainbowCycleMillis`, `rainbowUpdateMillis`, `rainbowChatColorsActive`, `LocalRainbowPhase`, `rememberRainbowPhaseTimer`, `rememberRainbowPhase`, `rememberRainbowChatColors`, `rememberRainbowMessageTextColor`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme` publishes the phase, `SimpleXThemeOverride` applies it), `common/.../views/usersettings/Appearance.kt` (`CustomizeThemeColorsSection`), `common/.../views/chat/item/TextItemView.kt` (`MarkdownText` text color), `common/.../model/SimpleXAPI.kt` (`rainbowThemeColors`, `rainbowSpeed`, `rainbowChatColors`, `rainbowMessageText`, `rainbowLowPerformance`, `RainbowSpeed`) | N/A (client-only) |
+diff --git a/apps/multiplatform/plans/2026-11-17-copy-special-messages.md b/apps/multiplatform/plans/2026-11-17-copy-special-messages.md
+new file mode 100644
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-11-17-copy-special-messages.md
+@@ -0,0 +1,101 @@
++# Copying selections that contain special messages
++
++Date: 2026-11-17 · Baseline: SimpleX Chat 7.1.4 · Scope: `apps/multiplatform` (client only)
++
++## 1. Problem statement
++
++The multi-select copy button does nothing at all when the selection contains a special item:
++re-negotiation of the encryption (ratchet sync), connection and address changes, member added /
++connected / removed, feature and preference changes, calls, group invitations, and media with no
++caption.
++
++Root cause is the enablement, not the copy itself. `recheckItems` in `SelectableChatItemToolbars.kt`
++folds every selected item with `canCopyChatItem(ci)`, which requires `content.msgContent != null`.
++A single special item in the selection therefore disables the button (`enabled = false`), so the click
++is swallowed and nothing happens — not even a copy of the other, normal messages.
++
++There is a second, related gap: the same `msgContent != null` condition is what makes the single-item
++context menu show **Copy** at all, so a special item has no Copy action there either.
++
++## 2. Requirements (confirmed with the user)
++
++1. Every item that can be selected must be copyable; the button must never be disabled just because one
++   of the selected items is special.
++2. A normal message is copied exactly as it is shown today (sender, send time, latest text, quote line).
++3. Media without text is copied as a placeholder the user recognises, e.g. `[语音消息]` / `[图片]`,
++   following the interface language.
++4. Special items are copied as `time` + newline + the event description, i.e. the same two-line shape as
++   a normal message, only without a sender name. They are copied one by one, NOT merged the way the
++   chat view merges consecutive events.
++5. Media with a caption keeps the caption under the placeholder.
++6. The single-item context menu gets the same Copy action for special items.
++7. When the selection yields nothing at all (e.g. only deleted items), show a toast saying there is
++   nothing to copy, instead of silently doing nothing.
++8. Full workflow: implementation, tests, product/spec docs, plan record and a `diff/` patch.
++
++## 3. Design
++
++### 3.1 One copyable-text resolver
++
++`ciCopyBody(ci, isChannel)` replaces the body of `chatItemToText`. It keeps the existing header rule
++(`sender, time` or `time`) and derives the body from the content:
++
++| Content | Body |
++|---|---|
++| text, link, chat-link or file message | the existing `ChatItem.text(isChannel)` (the text, or the file name when there is none) |
++| `MCImage` / `MCVideo` / `MCVoice` | the placeholder `[image]` / `[video]` / `[voice message]` (new strings `copy_image_placeholder`, `copy_video_placeholder`, `copy_voice_placeholder`), with the caption on the next line when the user typed one — the placeholder always stands for the attachment itself, so a captioned image does not lose it |
++| event / feature / preference content | `content.text(isChannel)`, i.e. exactly the description the chat renders; a received group event is prefixed by the member name the chat shows (`memberDisplayName`), because event texts such as “已连接” have no subject. Event items have NO sender name in the header (the chat has no sender row for them), so the timestamp line is bare |
++| call / invitation / decryption error / moderated content | `content.text(isChannel)`, the description the chat renders, with the usual `sender, time` header because the chat shows a sender row for these |
++
++Media body: the placeholder is what the user sees for the attachment itself; a caption (the user's own
++text) is never dropped.
++
++### 3.2 Enablement and the empty result
++
++`canCopyChatItem` becomes "the item is not live, not a report, not deleted, and its content produces
++some text". Deleted items keep being skipped from the copied text (`chatItemsToText`), and the header
++alone never counts as text. `recheckItems` therefore enables the button whenever something is selected,
++instead of requiring ALL of the selected items to be copyable.
++
++Because the button can now be enabled while the selection still copies to nothing (the reachable case
++is a selection of deleted items, which the chat still lets the user tick), `copyItems` checks the
++composed text and shows `nothing_to_copy` instead of putting an empty string on the clipboard and
++claiming "Copied to clipboard".
++
++### 3.3 Single-item Copy
++
++The condition `cItem.content.msgContent != null && ...` of `MsgContentItemDropdownMenu` in
++`ChatItemView.kt` guards the whole normal-message menu (reactions, reply, edit, forward, select), so it
++MUST NOT be widened. Instead `SpecialItemDropdownMenu` (Copy, Info, Delete, Select) is used by the event,
++feature, call and invitation branches, and `DeleteItemMenu` gains the same Copy for the decryption-error,
++preference and invalid-JSON branches. Copy reuses the same resolver through `ciTextWithQuote`, so the
++single-item and the multi-item forms agree.
++
++## 4. Implementation steps
++
++1. `model/ChatModel.kt`: rewrite `canCopyChatItem`, add `ciCopyBody` (body plus the event/media rules),
++   keep `chatItemToText` / `chatItemsToText` / `selectedChatItemsInOrder` signatures, add
++   `copyItemsText` (the selection → text entry point used by the view).
++2. `SelectableChatItemToolbars.kt`: enable Copy for any non-empty selection and let the copy itself skip
++   the items that yield no text; the 200-item cap stays as the delete limit.
++3. `views/chat/ChatView.kt`: `copyItems` composes with `copyItemsText` and warns when empty.
++4. `views/chat/item/ChatItemView.kt`: Copy for special items in the context menu.
++5. `moko-resources/base/strings.xml` + `zh-rCN/strings.xml`: the placeholders and `nothing_to_copy`.
++6. Tests in `common/src/commonTest/.../SelectedMessagesCopyTest.kt`.
++7. Docs: `product/views/chat.md`, `product/rules.md` (RULE-26), `spec/client/chat-view.md`,
++   `spec/impact.md`, `product/concepts.md` (PC42), `TODO.md`.
++
++## 5. Adversarial self-review
++
++- A channel post is a received group item without a sender name (`ciSenderName` returns null) — the
++  header correctly degrades to the bare time.
++- A received group event shows the member name in the chat as a separate styled prefix; the copy
++  prefixes `memberDisplayName` only for `CIDirection.GroupRcv`, which is exactly where the chat shows
++  it, and skips it for an own (sent) event, which the chat does not name.
++- The merged-events display groups consecutive `MemberConnected` items into one line; the copy stays
++  per item by design (requirement 4), so a selection of three connected members yields three lines
++  while the chat shows one. This is the documented trade-off: the copy follows what the user ticked.
++- Reports are still excluded: their content is not the user's message and `MCReport` text would leak
++  a report body into a copy the user did not intend.
++- Live (voice being recorded) dummies stay excluded: they have no final text.
++- Copying must not trigger a network call: everything comes from the `ChatItem` in the model.

@@ -366,10 +366,16 @@ fun ChatView(
                   copyItems = {
                     val itemIds = selectedChatItems.value
                     if (itemIds != null) {
-                      val items = selectedChatItemsInOrder(chatsCtx.chatItems.value, itemIds)
                       val ownName = chatModel.currentUser.value?.profile?.displayName
-                      clipboard.setText(AnnotatedString(chatItemsToText(items, chatInfo, ownName) { getTimestampText(it) }))
-                      showToast(generalGetString(MR.strings.copied))
+                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { getTimestampText(it) }
+                      // The button is enabled as soon as one item is copyable, but a selection can still
+                      // consist of items that yield nothing (deleted ones), so say so instead of silently copying "".
+                      if (text.isEmpty()) {
+                        showToast(generalGetString(MR.strings.nothing_to_copy))
+                      } else {
+                        clipboard.setText(AnnotatedString(text))
+                        showToast(generalGetString(MR.strings.copied))
+                      }
                     }
                   },
                   forwardItems = {

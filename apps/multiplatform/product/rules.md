@@ -546,9 +546,28 @@ the model — no API call, no core change, no new stored state:
    `displayName` passed in as `ownName` — the same name the chat shows for the message. Only channel
    posts have no sender name.
 
-4. **Only copyable items are copied.** `canCopyChatItem` excludes live (voice) dummy items and reports,
-   and `chatItemsToText` skips deleted items, so a selection never yields empty paragraphs. The action is
-   capped at 200 items — the delete limit — and is disabled when nothing copyable is selected.
+4. **Every selectable item is copyable, and the whole selection is enough.** `canCopyChatItem` only
+   excludes live (voice) dummy items, reports and deleted items; a special item (re-negotiated encryption,
+   connection and group member events, feature and preference changes, calls, invitations, decryption
+   errors) is copied through `ciCopyBody` as `content.text(isChannel)`, i.e. the description the chat
+   renders. The copy action is enabled whenever something is selected (`recheckItems` MUST NOT require all
+   of the selected items to be copyable), so one special item never disables copying the rest; the copy
+   itself skips the items that yield no text, and when none does `copyItems` shows `nothing_to_copy`
+   instead of putting an empty string on the clipboard and reporting success. The action is capped at 200
+   items — the delete limit — like delete.
+
+4a. **An attachment copies what the chat shows.** A message copies its text; an image, a video or a voice
+   message without text copies a placeholder in the interface language (`copy_image_placeholder`,
+   `copy_video_placeholder`, `copy_voice_placeholder`), and a caption the user typed stays under the
+   placeholder on the next line. A file without text keeps copying its name. The single-item Copy and the
+   multi-select Copy MUST use the same `ciCopyBody`, so they never disagree.
+
+4b. **A special item is one entry, and keeps its name.** Its entry is the bare send time and then the
+   description (`time` + newline + text) with no sender line, but a received group event keeps the member
+   name the chat puts in front of it (`memberDisplayName`, only for the event contents the chat renders
+   with that name), because a description such as “已连接” has no subject on its own. Consecutive events
+   are copied one entry per item, NOT merged into the single line the chat view collapses them into: the
+   copy follows what the user ticked.
 
 5. **Conversation order, oldest first.** `ChatModel.chatItems` is stored oldest first (the chat view
    reverses it only for rendering with `reverseLayout`), so `selectedChatItemsInOrder` filters that list
@@ -565,10 +584,11 @@ the model — no API call, no core change, no new stored state:
 
 Enforcement:
 - `common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt` (`ciSenderName`,
-  `dirSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `canCopyChatItem`, `chatItemToText`,
-  `chatItemsToText`, `selectedChatItemsInOrder`)
+  `dirSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`,
+  `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`)
 - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt` (single-message
-  copy passes `ciTextWithQuote`)
+  copy passes `ciTextWithQuote`; `SpecialItemDropdownMenu` shows Copy for the items outside the
+  normal-message menu)
 - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt` (the copy
   button and its enablement in `recheckItems`)
 - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt` (the `copyItems` lambda)

@@ -380,9 +380,39 @@ fun ChatItemView(
               }
             }
 
+            // Copy for any item outside the normal-message menu below: an event, a feature change, an E2EE
+            // info row, a call or an invitation. Only items that yield some text get it.
+            @Composable
+            fun SpecialItemCopyAction(clipboard: ClipboardManager) {
+              if (canCopyChatItem(cItem, cInfo.isChannel)) {
+                ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
+                  copyItemToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
+                  showMenu.value = false
+                })
+              }
+            }
+
             @Composable
             fun DeleteItemMenu() {
+              val clipboard = LocalClipboardManager.current
               DefaultDropdownMenu(showMenu) {
+                SpecialItemCopyAction(clipboard)
+                DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
+                if (cItem.canBeDeletedForSelf) {
+                  Divider()
+                  SelectItemAction(showMenu, selectChatItem)
+                }
+              }
+            }
+
+            // Menu of the special items (events, features, preferences, E2EE info, calls, invitations): they
+            // have no reply, forward, edit or reactions, but the user can still copy and select them.
+            @Composable
+            fun SpecialItemDropdownMenu() {
+              val clipboard = LocalClipboardManager.current
+              DefaultDropdownMenu(showMenu) {
+                SpecialItemCopyAction(clipboard)
+                ItemInfoAction(cInfo, cItem, showItemDetails, showMenu)
                 DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
                 if (cItem.canBeDeletedForSelf) {
                   Divider()
@@ -618,11 +648,11 @@ fun ChatItemView(
               }
             }
 
-            @Composable fun CallItem(status: CICallStatus, duration: Int) {
+            @Composable fun CallItem(status: CICallStatus, duration: Int, menu: @Composable () -> Unit) {
               CompositionLocalProvider(LocalBubbleLayout provides false) {
                 CICallItemView(cInfo, cItem, status, duration, showTimestamp = showTimestamp, acceptCall, cInfo.timedMessagesTTL)
               }
-              DeleteItemMenu()
+              menu()
             }
 
             fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
@@ -731,8 +761,8 @@ fun ChatItemView(
                 is CIContent.RcvMsgContent -> ContentItem()
                 is CIContent.SndDeleted -> LegacyDeletedItem()
                 is CIContent.RcvDeleted -> LegacyDeletedItem()
-                is CIContent.SndCall -> CallItem(c.status, c.duration)
-                is CIContent.RcvCall -> CallItem(c.status, c.duration)
+                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
+                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
                 is CIContent.RcvIntegrityError -> {
                   IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
                   DeleteItemMenu()
@@ -746,15 +776,15 @@ fun ChatItemView(
                 }
                 is CIContent.RcvGroupInvitation -> {
                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
-                  DeleteItemMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndGroupInvitation -> {
                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
-                  DeleteItemMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvDirectEventContent -> {
                   EventItemView()
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvGroupEventContent -> {
                   when (c.rcvGroupEvent) {
@@ -762,30 +792,30 @@ fun ChatItemView(
                     is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
                     else -> EventItemView()
                   }
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndGroupEventContent -> {
                   when (c.sndGroupEvent) {
                     is SndGroupEvent.UserPendingReview -> PendingReviewEventItemView()
                     else -> EventItemView()
                   }
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvConnEventContent -> {
                   EventItemView()
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndConnEventContent -> {
                   EventItemView()
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvChatFeature -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndChatFeature -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvChatPreference -> {
                   val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
@@ -794,23 +824,23 @@ fun ChatItemView(
                 }
                 is CIContent.SndChatPreference -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvGroupFeature -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndGroupFeature -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvChatFeatureRejected -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, Color.Red, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.RcvGroupFeatureRejected -> {
                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, Color.Red, revealed = revealed, showMenu = showMenu)
-                  MsgContentItemDropdownMenu()
+                  SpecialItemDropdownMenu()
                 }
                 is CIContent.SndModerated -> DeletedItem()
                 is CIContent.RcvModerated -> DeletedItem()

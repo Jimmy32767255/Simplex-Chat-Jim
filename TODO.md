@@ -6,6 +6,17 @@
 
 ## feat & add:
 
+- [x] 多选消息复制在选中特殊消息（重新协商加密、连接变化、删除群成员等）时没有反应
+  - **已实现（基于 7.1.4）**：根因不在复制本身，而在按钮的启用逻辑：`SelectableChatItemToolbars.kt` 的 `recheckItems` 用 `canCopyChatItem` 对选中项逐条取「与」，只要有一条不是普通消息（`msgContent == null`）就把复制按钮整体置灰，点击自然没有任何反应。现在改为：只要有选中项按钮就可用，复制时逐条跳过产不出文本的条目（例如已删除消息），不会因为其中一条特殊消息而整体失效。
+  - `canCopyChatItem` 的判据从「必须有 `msgContent`」改为「该条目有可复制文本」，只排除已删除、举报、语音占位（live dummy）这几类；`ChatModel.kt` 新增 `ciCopyBody` 统一决定每条复制出来的正文。
+  - 普通文本消息保持原样（发送者、发送时间、正文、引用行）；图片、视频、语音在没有文字说明时复制为界面语言的占位符 `[图片]` / `[视频]` / `[语音消息]`（新字符串 `copy_image_placeholder`、`copy_video_placeholder`、`copy_voice_placeholder`），有说明文字时占位符单独一行、说明在下一行，不丢失用户输入；文件仍复制文件名。
+  - 系统消息（`RcvGroupEventContent`、`SndGroupEventContent`、`RcvConnEventContent`、`SndConnEventContent`、`RcvDirectEventContent`、聊天/群功能与偏好变更、通话、群邀请、E2EE 信息等）复制为「时间」换行「事件描述」两行，没有发送者行；收到的群事件保留界面里显示在事件前的成员名（例如「已连接」单独出现没有主语），自己的事件不加名字。连续的合并事件按「逐条」复制，不按界面折叠后的一行复制，因为复制跟随用户勾选的内容。
+  - 单条右键菜单同步补齐：原来菜单只在 `msgContent != null` 的分支里给 Copy，系统消息完全没有复制项；新增 `SpecialItemDropdownMenu`（Copy、Info、Delete、Select），覆盖事件、功能变更、E2EE 信息、通话、群邀请等分支，避免改动普通消息菜单里的回复/编辑/转发等条件。
+  - 当选中项全部无法产出文本（例如只选了已删除消息）时，点击复制不再静默复制空字符串，而是提示 `nothing_to_copy`（「没有可复制的内容」）。
+  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`（`canCopyChatItem`、`ciCopyBody`、`ciTextWithQuote`、`chatItemsToText`、新增 `copyItemsText`）、`.../views/chat/SelectableChatItemToolbars.kt`（复制按钮启用逻辑）、`.../views/chat/ChatView.kt`（`copyItems` 与空内容提示）、`.../views/chat/item/ChatItemView.kt`（`SpecialItemDropdownMenu`、`SpecialItemCopyAction`、通话与邀请分支）、`moko-resources/{base,zh-rCN}/strings.xml`（4 个新字符串）。
+  - 文档：`product/views/chat.md`（单条 Copy 与多选 Copy 两行）、`product/rules.md`（RULE-26 第 4 条改写并新增 4a、4b）、`spec/client/chat-view.md`（多选复制小节与右键菜单 Copy 行）、`spec/impact.md`、`product/concepts.md`（PC42 源文件清单）、`plans/2026-11-17-copy-special-messages.md`。
+  - 测试：扩充 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`（新增 9 个用例：特殊条目可复制、连接事件只带时间、群事件保留成员名、混选不再整体禁用、图片无说明占位符、图片有说明保留说明、视频与语音占位符、文本消息行为不变、全部不可复制时结果为空），`./gradlew :common:desktopTest --tests "chat.simplex.app.SelectedMessagesCopyTest"` 通过。差异补丁见 `diff/0036-copy-special-messages.patch`。
+
 - [x] 在桌面端选择换行键组合（比如用回车键发送，控制加回车换行，或者反过来，又或者把控制改成上挡之类的，总之是两个下拉菜单，分别控制发送以及换行，但是不知道放哪，可以在设置页面里开一个新的分类）
   - **已实现（基于 7.0.4）**：设置页新增桌面端专属「消息发送」分类，内含「发送消息的快捷键」与「换行的快捷键」两个下拉菜单，均提供 `Enter`、`Shift + Enter`、`Ctrl + Enter`、`Alt + Enter` 四种组合。
   - 新增枚举 `ChatEnterKeyCombination` 与偏好项 `messageSendKey`（默认 `Enter`）/ `messageNewlineKey`（默认 `Shift + Enter`），位置：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`。使用 `mkSafeEnumPreference` 存储，遇到不认识的旧值会安全回退到默认值，便于日后升级。
