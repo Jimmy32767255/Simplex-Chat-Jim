@@ -33,10 +33,22 @@ Main screen of the SimpleX Chat Android and Desktop apps. Displays all conversat
 | Active call indicator | Trailing (Desktop, one-hand UI) | `ActiveCallInteractiveArea` shown when a call is active |
 | Updating progress | Trailing | Shows progress circle/indicator during database updates |
 | Stopped indicator | Trailing | Red warning icon when chat engine is stopped |
+| Destroy data button | Trailing | Red delete-forever icon; shown only while the chat engine runs and a profile exists. Opens the destructive confirmation below |
 
 The toolbar supports two layout modes controlled by `appPrefs.oneHandUI`:
 - **Standard (top)**: `DefaultAppBar` at top with `NavigationButtonMenu` leading, title center, buttons trailing. FAB at bottom-right for new chat.
 - **One-hand UI (bottom)**: Toolbar at bottom of screen with `Column(Modifier.align(Alignment.BottomCenter))`; list rendered with `reverseLayout = true`; no FAB (new chat button is inline in toolbar).
+
+### Destroy All Data
+
+A red delete-forever button at the trailing edge of the toolbar deletes everything stored locally, without entering a passcode and without any delay:
+
+1. Tapping it opens a destructive confirmation dialog ("Destroy all data?"). Nothing is deleted unless the user confirms; `Cancel` dismisses it.
+2. Confirm stops the chat engine, deletes the chat and agent databases, attachments, wallpapers, assets, temporary directories and notifications through the core (`apiDeleteStorage` plus the client-side file cleanup).
+3. Both passcodes are removed with the data — the app passcode and the self-destruct passcode — and the app lock is turned off, so the new passcode is set up from scratch.
+4. The app returns to onboarding (`Step1_SimpleXInfo`): a new profile is created there, and the onboarding flow asks to set a new passcode.
+
+The button is hidden while the app is starting, on the onboarding screens, and when the chat engine is stopped, because there is no profile to destroy in those states. If deleting fails, an error alert is shown and the app keeps running with its data.
 
 ### Search Bar (`ChatListSearchBar`)
 

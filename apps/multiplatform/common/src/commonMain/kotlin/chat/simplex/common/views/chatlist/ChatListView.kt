@@ -685,6 +685,19 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
         }
       }
     }
+
+    if (destroyDataAvailable(chatModel)) {
+      barButtons.add {
+        IconButton(onClick = { showDestroyAllDataAlert() }) {
+          Icon(
+            painterResource(MR.images.ic_delete_forever),
+            stringResource(MR.strings.destroy_all_data),
+            tint = MaterialTheme.colors.error,
+            modifier = Modifier.size(22.dp * fontSizeSqrtMultiplier)
+          )
+        }
+      }
+    }
   }
 
   val clipboard = LocalClipboardManager.current

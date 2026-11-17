@@ -206,6 +206,7 @@ Import, export, encryption, and storage management.
 | Device-to-device migration | Migrate full profile between devices | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateFromDevice.kt` |
 | Receive migration | Accept incoming device migration transfer | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateToDevice.kt` |
 | Database utilities | Key storage, password management, helper functions | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt` |
+| Destroy all data | Toolbar button that wipes every local database, file and passcode after one confirmation, then returns the app to onboarding | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` |
 
 ### 10. Desktop Features
 

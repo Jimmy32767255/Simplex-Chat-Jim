@@ -198,6 +198,17 @@
   - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/`（`TranslationModels.kt`、`TranslationLang.kt`、`TranslationApi.kt`、`TranslationHttp.kt`（`expect` suspend httpGetText/httpPostJson）+ desktop/android actual、`TranslationService.kt`）；`.../model/SimpleXAPI.kt`（`AppPreferences` 的四个翻译偏好与 `SHARED_PREFS_*` 常量）、`.../views/chat/ComposeView.kt`（`ComposeState.translateOriginal`/`translateResult`）；聊天侧 UI（消息菜单项、发送键翻译键、气泡译文、自动翻译可见区）在 `.../views/chat/`（`SendMsgView.kt`、`ChatItemView.kt`、`FramedItemView.kt` 及翻译界面），设置侧在 `.../views/usersettings/SettingsView.kt` 与 `TranslationSettingsView.kt`；`MR/base/strings.xml` 与 `MR/zh-rCN/strings.xml`。
   - 文档：`product/concepts.md`（PC47）、`product/rules.md`（RULE-31）、`product/README.md`、`product/views/{chat,settings}.md`、`spec/impact.md`（PC47）、`spec/state.md`、`spec/client/{chat-view,compose,translation}.md`、`plans/2026-11-04-in-app-chat-translation.md`。
 
+- [x] 在主页右上角添加一个销毁按钮，点击弹出二次确认弹窗，确定后调用自毁相关的销毁接口清空所有数据
+  - 已实现（基于 7.1.4）：主页（聊天列表）工具栏最右侧新增红色垃圾桶按钮（图标 `ic_delete_forever`），只在聊天引擎运行且已创建资料时显示；启动中、引导页、聊天停止时不显示，因为那时没有可销毁的资料。
+  - 点击后弹出破坏性确认框（标题 `destroy_all_data_question`、正文 `destroy_all_data_desc`、确认按钮 `destroy_all_data_confirm`），点「取消」不做任何事。按你后来的要求，确认框没有倒计时，也不要求输入密码，确认本身就是唯一门槛。
+  - 确认后的顺序：等待初始化完成 → 停止聊天引擎 → 复用 `deleteChatAsync()`（内部调用核心 `apiDeleteStorage`，即 `Archive.hs` 的 `deleteStorage`：关闭并删除 chat/agent 数据库及其 `.bak`/`.exported`、附件、素材与核心临时目录）→ 删除应用密码与自毁密码，重置 `selfDestruct`、`selfDestructDisplayName`、`performLA`、`chatStopped` → 清空当前用户与资料列表，把 `onboardingStage` 设为 `Step1_SimpleXInfo` → 关闭所有弹窗与提示 → `reinitChatController()` 在全新空库上重新初始化，回到引导页。
+  - 与自毁密码流程的区别：原有自毁流程会把自毁密码当作新的应用密码，并原地创建一个空白资料；本按钮不保留任何凭据，直接回到引导页重新创建资料、重新设置密码。
+  - 失败语义：任何异常只弹出 `error_destroying_data` 提示，应用继续运行，不会留下静默的半销毁状态；核心删除是单条命令，客户端文件删除可重复执行。
+  - 未修改核心（Haskell）与网络协议，未新增偏好或数据库字段，未改 `AppSettings` 跨设备导入/导出结构。
+  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`（`canDestroyData`、`destroyDataAvailable`、`showDestroyAllDataAlert`、`destroyAllData`）；`.../views/chatlist/ChatListView.kt`（工具栏按钮）；`moko-resources/{base,zh-rCN}/strings.xml`（5 条新字符串）。
+  - 文档：`spec/client/chat-list.md`（新增第 11 节）、`product/views/chat-list.md`（工具栏一行与「Destroy All Data」小节）、`product/rules.md`（第 21 节 RULE-33）、`product/concepts.md`（PC49）、`product/README.md`、`spec/impact.md`（PC49 与 `DataDestruction.kt` 行）、`spec/README.md`（概念数 49）、`plans/2026-11-17-destroy-all-data.md`。
+  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt`（4 个用例：运行中且有资料才可用、停止时不可用、未创建资料时不可用、状态加载中不可用）；这些用例全部通过，`:common:compileKotlinDesktop` 通过。全量 `desktopTest` 共 466 个用例，仅 `SelectedMessagesCopyTest.testSpecialItemInSelectionNoLongerBlocksTheOthers` 失败——它属于工作区里另一项未完成功能（复制特殊消息），与本次改动无关。差异补丁见 `diff/`。
+
 ## mod:
 
 none

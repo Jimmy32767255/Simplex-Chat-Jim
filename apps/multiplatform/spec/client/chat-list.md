@@ -16,6 +16,7 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatLis
 8. [UserPicker](#8-userpicker)
 9. [Source Files](#9-source-files)
 10. [Crowdfunding Banner](#10-crowdfunding-banner)
+11. [Destroy All Data](#11-destroy-all-data)
 
 ---
 
@@ -33,7 +34,7 @@ ChatListView
 |   |-- UserProfileButton         (opens UserPicker)
 |   |-- Title ("Your chats")
 |   |-- SubscriptionStatusIndicator
-|   +-- NewChatButton / StoppedIndicator
+|   +-- NewChatButton / StoppedIndicator / DestroyDataButton
 |-- ChatListWithLoadingScreen
 |   |-- ChatList (LazyColumnWithScrollBar)
 |   |   |-- Spacer (top/bottom padding)
@@ -408,3 +409,25 @@ Tapping the card runs `openGetStake()`, which opens `GetStakeView(showFirstImage
 ### Shared card chrome
 
 `Modifier.bannerCard(onTap)` (size state, gradient brush, `heightIn`, `clip`, `background`, `clickable`) and `BannerDismissButton` are declared separately from `GetStakeBanner` so other banners can adopt the same chrome; the paddings stay with the caller. The gradient reuses `gradientPoints`, `lightStops` and `darkStops` from `views/newchat/OnboardingCards.kt`.
+
+---
+
+<a id="destroy-all-data"></a>
+
+## 11. Destroy All Data
+
+Source: [`views/helpers/DataDestruction.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt)
+
+The toolbar's trailing delete-forever button ([`ChatListView.kt#L689-L700`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt#L689-L700)) is the local data destruction entry point. It is rendered only when [`destroyDataAvailable()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt#L15-L16) is true, i.e. [`canDestroyData()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt#L12-L13) sees a running chat engine and a created profile; starting up, onboarding and a stopped engine hide it, since there is nothing to destroy then.
+
+Tapping it calls [`showDestroyAllDataAlert()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt#L18-L25), a standard `AlertManager` confirmation with `destructive = true`, the `destroy_all_data_question` / `destroy_all_data_desc` strings and the `destroy_all_data_confirm` button. There is no delay and no passcode entry in the dialog: `Cancel` dismisses it, and only the confirm runs [`destroyAllData()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt#L34-L63).
+
+`destroyAllData()` runs in `withLongRunningApi` and:
+
+1. waits while `chatModel.ctrlInitInProgress` is true, then stops the chat engine with `apiStopChat()` when it is running;
+2. calls [`deleteChatAsync()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/database/DatabaseView.kt#L549-L554) — which sends `apiDeleteStorage()` (core `APIDeleteStorage` → `deleteStorage` in `src/Simplex/Chat/Archive.hs`, closing the stores and removing both databases, their `.bak`/`.exported` copies, attachments, assets and the core temp directory), removes the database passphrase and runs `deleteChatDatabaseFilesAndState()`;
+3. removes the app passcode (`ksAppPassword`) and the self-destruct passcode (`ksSelfDestructPassword`), and resets `selfDestruct`, `selfDestructDisplayName`, `performLA` and `chatStopped`, so no credential or self-destruct configuration survives the wipe;
+4. clears `currentUser` / `users` / `localUserCreated`, sets `onboardingStage` to `OnboardingStage.Step1_SimpleXInfo` and closes modals and alerts;
+5. calls [`reinitChatController()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/localauth/LocalAuthView.kt#L104-L113), which initializes a fresh empty database. With no active user the app lands on onboarding, where the profile and the passcode are created from scratch.
+
+This deliberately differs from the self-destruct passcode flow (`deleteStorageAndRestart` in `LocalAuthView.kt`), which reuses the self-destruct passcode as the new app passcode and creates a blank profile in place: the destroy button carries nothing over and always returns to onboarding. Errors are caught and shown as the `error_destroying_data` alert; the app keeps running with its data if the wipe fails midway.

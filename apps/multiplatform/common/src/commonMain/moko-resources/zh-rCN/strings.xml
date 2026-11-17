@@ -592,6 +592,11 @@
     <string name="profile_is_only_shared_with_your_contacts">该资料仅与你的联系人共享。</string>
     <string name="chat_preferences_on">开启</string>
     <string name="delete_chat_profile_action_cannot_be_undone_warning">此操作无法撤消——你的个人资料、联系人、消息和文件将不可逆地丢失。</string>
+    <string name="destroy_all_data">销毁所有数据</string>
+    <string name="destroy_all_data_question">销毁所有数据？</string>
+    <string name="destroy_all_data_desc">此操作无法撤消——你的个人资料、联系人、消息、文件以及两个密码都将被永久删除，应用将返回引导页。</string>
+    <string name="destroy_all_data_confirm">销毁</string>
+    <string name="error_destroying_data">销毁数据出错</string>
     <string name="messages_section_description">此设置适用于你当前聊天资料中的消息</string>
     <string name="database_restore_error">恢复数据库错误</string>
     <string name="restore_database_alert_confirm">恢复</string>
