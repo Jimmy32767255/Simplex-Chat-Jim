@@ -1,0 +1,548 @@
+diff --git a/TODO.md b/TODO.md
+index 23a815e18..e23a16fdb 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -13,6 +13,19 @@
+   - 输入框改动：`apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt`；设置界面改动：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt`。
+   - 未加入 `AppSettings` 跨设备导入/导出结构（该设置与设备、输入方式相关），因此备份格式保持不变。
+   - 测试：新增 `ChatEnterKeyCombinationTest`，`./gradlew :common:desktopTest` 全部通过。差异补丁见 `diff/`。
++- [x] PC 端自定义数据目录和下载目录
++  - **已实现（基于 7.1.4）**：设置页在桌面端「消息发送」区块之后新增「存储」区块（`DesktopStorageSection`），包含数据文件夹、下载文件夹和「保存时不再询问」三项；安卓不显示（应用私有存储）。
++  - 数据文件夹的解析顺序固定为：启动参数 `--data-dir <路径>`（或 `--data-dir=<路径>`）→ 配置文件里的指针 `<配置目录>/data_dir` → 平台默认目录。指针必须放在配置目录而不是数据目录，否则把数据搬走时指针本身也会跟着丢。解析出的目录在进程内固定：数据库、附件、壁纸、核心临时目录、单实例锁都由它派生，所以改完只能重启，界面在每次更改或重置后都会明确提示重启，而不是假装已生效。
++  - 切换时先做校验，四种情况直接拒绝并说明原因：与当前目录相同、位于当前数据目录内部、是当前数据目录的上级、目标目录非空。随后弹窗让用户选「复制数据」或「使用空文件夹」；复制保留原目录不动，跳过 `simplex.started` 单实例锁与 `simplex.show` 信号文件（它们只描述当前这次运行），并且**只有在复制成功后才写入指针**，所以复制中途失败时下次启动仍会回到原目录。迁移完成后不删除旧目录，作为反悔的兜底。
++  - 若目录来自 `--data-dir`，该参数每次启动都会覆盖指针，因此界面会直接说明「参数优先」，而不是写入一个下次启动会被忽略的设置。链接参数解析也同步剥离了 `--data-dir`，避免它的值被当成第二个参数导致启动链接丢失。
++  - 下载文件夹（偏好键 `"DesktopDownloadDir"`）是保存对话框的默认打开位置；留空时保持系统对话框上次的位置。配置的目录若已不存在（例如挂载卷被卸载），会回退到平台默认的 `~/Downloads`，而不是每次保存都失败。「保存时不再询问」（偏好键 `"DesktopSaveWithoutAsking"`，默认关闭）只有在已设置下载文件夹时才生效，避免默认目录被静默改变；静默保存时同名文件（包括同名文件夹）会自动加数字后缀，**永不覆盖**。
++  - 静默保存只作用于聊天附件：`FileChooserLauncher.attachmentSave` 由 `rememberSaveFileLauncher` 置位，数据库备份与主题导出仍保留确认对话框。
++  - 两个偏好都没有加入 `AppSettings`（都是与具体机器相关的路径），备份格式不变。
++  - 改动文件：新增 `apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt`（参数解析、指针读写、目录解析、迁移校验与复制）、`.../platform/DownloadDir.kt`（下载目录解析与防覆盖命名）、`.../views/usersettings/DesktopStorageSection.kt`（存储区块）、`.../views/usersettings/DataDirActions.kt`（校验、迁移确认、写指针、重启提示）。
++  - 修改文件：`.../platform/Files.desktop.kt`（`dataDir` 改用解析结果、`attachmentSave`、对话框初始目录、静默保存）、`.../platform/Files.kt` 与 `.../platform/Files.android.kt`（新增 `attachmentSave`）、`.../views/chat/item/CIFileView.kt`（标记附件保存）、`.../DesktopApp.kt`（`DialogParams.initialDir`）、`.../views/helpers/DefaultDialog.desktop.kt`（两个分支都支持初始目录）、`.../model/SimpleXAPI.kt`（`downloadDir`、`saveWithoutAsking`）、`.../AppLinks.kt`、`apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`（在任何 `dataDir` 读取前设置 `desktopLaunchArgs`）、`.../views/usersettings/SettingsView.kt` 与 `SettingsView.android.kt`（`DesktopStorageSection` 的 expect/actual）、`moko-resources/{base,zh-rCN}/strings.xml`。
++  - 文档：`spec/services/files.md`（新增 Data folder resolution 与 Download folder 小节，`dataDir` 行改写）、`spec/state.md`（新增 Desktop Storage 偏好小节）、`product/views/settings.md`（新增 Storage Section 与平台差异行）、`product/rules.md`（RULE-32）、`product/concepts.md`（PC48）、`product/README.md`、`spec/impact.md`（PC48 与新增源文件行）、`spec/README.md`（概念数量）、`plans/2026-11-17-desktop-data-and-download-folders.md`。
++  - 测试：新增 `apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`（12 个用例：两种参数写法与缺值、最后一个参数生效且不误读、链接参数剥离、参数/指针/默认的优先级、指针等于默认、空白或缺失指针、指针往返与重置无残留临时文件、四种拒绝原因、复制时不带单实例锁、静默保存的同名/同名文件夹/空名处理）；`./gradlew :common:desktopTest` 全套通过（48 个测试类、450 个用例、0 失败），`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均通过。差异补丁见 `diff/0034-desktop-data-and-download-folders.patch`。
++
+ - [x] 一键更改群中所有人的接收地址（其实就是重建所有连接，基本上相当于重新进群）
+   - **已实现（基于 7.0.4）**：群资料页成员列表下方新增「更改所有成员的接收地址」一行（仅普通群显示，频道/中继群不显示），点击后先弹确认框。
+   - 确认后对每一个拥有活动连接的成员依次调用既有的 `apiSwitchGroupMember`，并把返回的连接状态通过 `updateGroupMemberConnectionStats` 写回模型（主、副聊天上下文都会更新），行为与成员详情页里单个成员的「更改接收地址」完全一致。
+@@ -204,6 +217,15 @@ none
+ 
+ ## bug fix:
+ 
++- [x] 聊天输入框的预览键没有正确调整输入框边界，输入长文本时文字被埋在按钮下面
++  - 原因：发送键、预览键、翻译键共处输入框右下角的一行按钮，画在文本之上，靠给文本加右侧内边距来避开。这个内边距在两端都是写死的 50dp（`PlatformTextField.desktop.kt` 的 `startEndPadding`、`PlatformTextField.android.kt` 的 `paddingEnd`），只够一个 36dp 按钮。本仓库在原版「发送键 + 50dp 预留」的基础上加了预览键（PC46）与翻译键（PC47），三个按钮同时出现时行宽约 108dp，长文本换行后的最后几行因此落在按钮下方。
++  - 修复：不再猜按钮宽度，而是由 `SendMsgView` 给右下角按钮容器加 `onSizeChanged` 实测其宽度，经纯函数 `textEndPadding()`（`maxOf(50dp, 实测 + 14dp)`）换算成文本右侧留白后传给 `PlatformTextField`；50dp 是原有单按钮时的最小留白，14dp 是文字与按钮的间距，所以单个按钮的观感不变、按钮越多留白越宽。
++  - `endPadding` 成为 `PlatformTextField` 的 `expect` 参数（默认 50dp），两个 actual 都改为使用调用方的值，不再各自决定宽度：桌面端保留 RTL + 空文本 + 语音按钮时的 95dp 特殊值并取 `maxOf(endPadding, 95.dp)`，不缩小既有行为；Android 的 `EditText` 内边距原先只在 `factory` 里设置一次，按钮行随输入变化后不会更新，因此在 `AndroidView` 的 update 块里同步 `setPaddingRelative`。
++  - 未改核心与 `AppSettings`，未新增偏好与 MR 字符串，纯 UI 布局修正，便于日后跟随官方版本升级。
++  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt`（`MIN_TEXT_END_PADDING`、`ACTION_BUTTONS_TEXT_GAP`、`textEndPadding()`、`actionAreaWidth` 状态与测量）、`.../commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt`（`endPadding` expect 参数）、`.../desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt`、`.../androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`。
++  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt`（4 个用例：单按钮保持原 50dp、按钮行越宽留白越大、窄区域回退到最小值、结果稳定）；`./gradlew :common:compileKotlinDesktop`、`:common:compileDebugKotlinAndroid` 均通过；`./gradlew :common:desktopTest` 全套通过（49 个测试类、454 个用例、0 失败）。
++  - 文档：`spec/client/compose.md`（Layout 的 PlatformTextField 与 Action area、源文件表）、`spec/impact.md`（四个源文件行）、`product/views/chat.md`（Compose Bar 的 Text field 行）、`plans/2026-11-17-compose-action-buttons-inset.md`。差异补丁见 `diff/0035-compose-action-buttons-inset.patch`。
++
+ - [x] 翻译功能三处问题：中文界面仍显示英文文案、除 AI 之外的所有翻译方式都失败、设置里多出一个「自定义」服务提供商
+   - 原因一（文案）：`TranslationStrings.isZh()` 只读 `appLanguage` 偏好，偏好为 `null`（默认「跟随系统」）或字面量 `"system"` 时一律判为非中文，于是中文系统的用户看到的全是英文。
+   - 原因二（必应）：代码走的是 `edge.microsoft.com/translate/auth` 取令牌 + `api-edge.cognitive.microsofttranslator.com/translate` 翻译的两步流程，而这两个端点在 2026 年已下线（实测 `/translate/auth` 直连与代理均返回 404），因此必应必然失败。
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+index 71d7ff3cb..d8f492c47 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.compose.ui.text.TextRange
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.text.font.FontStyle
++import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.viewinterop.AndroidView
+@@ -56,6 +57,7 @@ actual fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  endPadding: Dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+@@ -65,10 +67,10 @@ actual fun PlatformTextField(
+   val cs = composeState.value
+   val textColor = MaterialTheme.colors.onBackground
+   val hintColor = MaterialTheme.colors.secondary
+-  val padding = PaddingValues(0.dp, 7.dp, 50.dp, 0.dp)
++  val padding = PaddingValues(0.dp, 7.dp, endPadding, 0.dp)
+   val paddingStart = 0
+   val paddingTop = with(LocalDensity.current) { 7.dp.roundToPx() }
+-  val paddingEnd = with(LocalDensity.current) { 50.dp.roundToPx() }
++  val paddingEnd = with(LocalDensity.current) { endPadding.roundToPx() }
+   val paddingBottom = with(LocalDensity.current) { 7.dp.roundToPx() }
+   var showKeyboard by remember { mutableStateOf(false) }
+   var freeFocus by remember { mutableStateOf(false) }
+@@ -178,6 +180,8 @@ actual fun PlatformTextField(
+     it.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+     it.isFocusable = composeState.value.preview !is ComposePreview.VoicePreview
+     it.isFocusableInTouchMode = it.isFocusable
++    // the button area over the field changes with the composition, so its width must follow it
++    it.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
+     if (cs.message.text != it.text.toString() || cs.message.selection.start != it.selectionStart || cs.message.selection.end != it.selectionEnd) {
+       it.setText(cs.message.text)
+       it.setSelection(cs.message.selection.start, cs.message.selection.end)
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
+index 6b301b9df..4f4146122 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
+@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
+ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.text.TextRange
+ import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
+ import chat.simplex.common.views.chat.ComposeMessage
+ import chat.simplex.common.views.chat.ComposeState
+ import java.net.URI
+@@ -18,6 +20,9 @@ expect fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  // Width of the button area drawn over the bottom-right corner of the field. Text is inset by it so
++  // that wrapped lines never end up under the buttons.
++  endPadding: Dp = 50.dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+index e17b1172c..ab3bf20c9 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.graphics.*
+ import androidx.compose.ui.graphics.painter.Painter
++import androidx.compose.ui.layout.onSizeChanged
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.unit.*
+@@ -31,6 +33,20 @@ import dev.icerock.moko.resources.compose.painterResource
+ import kotlinx.coroutines.*
+ import java.net.URI
+ 
++// Keeps the text clear of a single action button even when the measured area is narrower.
++private val MIN_TEXT_END_PADDING = 50.dp
++// Breathing room between the buttons and the text that wraps around them.
++private val ACTION_BUTTONS_TEXT_GAP = 14.dp
++
++/**
++ * Width the text must keep free on the right for the action buttons drawn over it.
++ *
++ * The buttons share one row in the bottom-right corner and their number changes with the composition,
++ * so the inset is derived from the measured row instead of a constant: the field's text is wrapped
++ * by the layout, and a too narrow constant puts the last lines under the buttons.
++ */
++internal fun textEndPadding(measuredActionArea: Dp): Dp = maxOf(MIN_TEXT_END_PADDING, measuredActionArea + ACTION_BUTTONS_TEXT_GAP)
++
+ // Spec: spec/client/compose.md#SendMsgView
+ @Composable
+ fun SendMsgView(
+@@ -77,6 +93,11 @@ fun SendMsgView(
+         cs.endLiveDisabled ||
+         !sendButtonEnabled
+     val clicksOnTextFieldDisabled = !sendMsgEnabled || cs.preview is ComposePreview.VoicePreview || cs.inProgress
++    // The action buttons are drawn over the bottom-right corner of the field, so the text keeps clear of
++    // their measured width. It changes with the composition (voice, preview, translation, live message),
++    // and a fixed inset left long wrapped lines hidden under the extra buttons.
++    val actionAreaWidth = remember { mutableStateOf(MIN_TEXT_END_PADDING) }
++    val density = LocalDensity.current
+     PlatformTextField(
+       composeState,
+       sendMsgEnabled,
+@@ -86,6 +107,7 @@ fun SendMsgView(
+       showDeleteTextButton,
+       if (clicksOnTextFieldDisabled) "" else placeholder,
+       showVoiceButton,
++      endPadding = actionAreaWidth.value,
+       onMessageChange,
+       editPrevMessage,
+       onFilesPasted,
+@@ -121,7 +143,12 @@ fun SendMsgView(
+     if (showDeleteTextButton.value) {
+       DeleteTextButton(composeState)
+     }
+-    Box(Modifier.align(Alignment.BottomEnd).padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)) {
++    Box(
++      Modifier
++        .align(Alignment.BottomEnd)
++        .padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)
++        .onSizeChanged { actionAreaWidth.value = textEndPadding(with(density) { it.width.toDp() }) }
++    ) {
+       val sendButtonSize = remember { Animatable(36f) }
+       val sendButtonAlpha = remember { Animatable(1f) }
+       val scope = rememberCoroutineScope()
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt
+new file mode 100644
+index 000000000..81ba076fb
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt
+@@ -0,0 +1,33 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.chat.textEndPadding
++import androidx.compose.ui.unit.dp
++import kotlin.test.*
++
++class ComposeTextEndPaddingTest {
++  @Test
++  fun singleButtonKeepsTheOriginalInset() {
++    // One 36 dp action button used to be covered by the 50 dp constant; that must not regress
++    assertEquals(50.dp, textEndPadding(36.dp))
++  }
++
++  @Test
++  fun insetGrowsWithTheNumberOfButtons() {
++    // Preview + translate + send: three 36 dp buttons side by side must all stay clear of the text
++    val threeButtons = textEndPadding(108.dp)
++    assertTrue(threeButtons > 108.dp, "text must end before the button row starts")
++    assertTrue(threeButtons > textEndPadding(72.dp), "a wider row needs more room")
++  }
++
++  @Test
++  fun narrowAreaFallsBackToTheMinimum() {
++    // A single button in a row narrower than the field still needs the original minimum
++    assertTrue(textEndPadding(0.dp) >= 50.dp)
++    assertEquals(textEndPadding(0.dp), textEndPadding(10.dp))
++  }
++
++  @Test
++  fun insetIsStable() {
++    assertEquals(textEndPadding(108.dp), textEndPadding(108.dp))
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+index fad1e97f9..d4b7644e4 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.*
+ import androidx.compose.ui.text.*
+ import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.input.*
++import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import chat.simplex.common.model.ChatEnterKeyCombination
+@@ -52,6 +53,7 @@ actual fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  endPadding: Dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+@@ -87,10 +89,10 @@ actual fun PlatformTextField(
+   val isLtrGlobally = LocalLayoutDirection.current == LayoutDirection.Ltr
+   // Different padding here is for a text that is considered RTL with non-RTL locale set globally.
+   // In this case padding from right side should be bigger
+-  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) 95.dp else 50.dp
++  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) maxOf(endPadding, 95.dp) else endPadding
+   val startPadding = 0.dp
+-  val endPadding = startEndPadding
+-  val padding = PaddingValues(startPadding, 12.dp, endPadding, 0.dp)
++  val textEndPadding = startEndPadding
++  val padding = PaddingValues(startPadding, 12.dp, textEndPadding, 0.dp)
+   var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = cs.message.text, selection = cs.message.selection)) }
+   val textFieldValue = textFieldValueState.copy(text = cs.message.text, selection = cs.message.selection)
+   val clipboard = LocalClipboardManager.current
+@@ -130,7 +132,7 @@ actual fun PlatformTextField(
+       autoCorrectEnabled = true
+     ),
+     modifier = Modifier
+-      .padding(start = startPadding, end = endPadding)
++      .padding(start = startPadding, end = textEndPadding)
+       .offset(y = (-5).dp)
+       .fillMaxWidth()
+       .focusRequester(focusReq)
+diff --git a/apps/multiplatform/plans/2026-11-17-compose-action-buttons-inset.md b/apps/multiplatform/plans/2026-11-17-compose-action-buttons-inset.md
+new file mode 100644
+index 000000000..0e3586b72
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-11-17-compose-action-buttons-inset.md
+@@ -0,0 +1,49 @@
++# 修复输入框右侧留白未随预览/翻译按钮增长，长文本被压在按钮下
++
++## 1. 问题
++
++聊天页输入框（`SendMsgView` → `PlatformTextField`）把发送键、预览键、翻译键画在输入框右下角之上，靠给文本加右侧内边距来避开它们。
++
++这个内边距在两端都是写死的 50dp：
++
++- `PlatformTextField.desktop.kt`：`startEndPadding = ... 95.dp else 50.dp`；
++- `PlatformTextField.android.kt`：`PaddingValues(0.dp, 7.dp, 50.dp, 0.dp)`、`paddingEnd = 50.dp`。
++
++50dp 只够一个 36dp 圆形按钮。本仓库先后在同一行加了预览键（PC46）和翻译键（PC47），二者与发送键同时出现时按钮行宽约 108dp。文本仍只避开 50dp，于是长文本换行后最后几行落在按钮下面——用户报告的「文字被埋在按钮下面」。
++
++## 2. 方案
++
++不再猜按钮宽度，而是测量真实的按钮行。
++
++1. `SendMsgView` 给右下角按钮容器加 `onSizeChanged`，把实测宽度换算成 dp 写入 `actionAreaWidth` 状态。
++2. 新增纯函数 `textEndPadding(measuredActionArea)`：`maxOf(50dp, measured + 14dp)`。50dp 是原有的最小留白（单按钮时的视觉效果不变），14dp 是文字与按钮之间的呼吸间距。
++3. 把该值作为 `endPadding` 参数传给 `PlatformTextField`（expect + 两个 actual），替换两处写死的 50dp；平台实现不再自己决定宽度。
++4. 桌面端保留 RTL+空文本+语音按钮时的 95dp 特殊值，改为 `maxOf(endPadding, 95.dp)`，不缩小已有行为。
++5. Android 的 `EditText` 内边距原先只在 `factory` 里设置一次，按钮行随输入变化后不会更新；因此在 `AndroidView` 的 update 块里同步 `setPaddingRelative`。
++
++为什么不按按钮个数算：按钮行在不同状态下内容不同（进度圈、举报确认、语音、直播消息、预览/翻译/发送），逐个枚举既易漏也与实际布局脱节；直接测量在新增按钮时自动生效。
++
++## 3. 技术细节
++
++- `textEndPadding()` 放在 `SendMsgView.kt` 顶层，`internal`，可被 `commonTest` 直接测。
++- 状态初值为 `MIN_TEXT_END_PADDING`，首帧与旧行为一致，测量完成后才变化，不会闪烁空白。
++- `endPadding` 在 expect 声明里带默认值 `50.dp`，保持既有调用点语义；两个 actual 不重复默认值。
++- 桌面端参数名 `endPadding` 与原先局部变量同名会遮蔽，故局部变量改名为 `textEndPadding`（值仍是 `startEndPadding`）。
++- 未改核心、未改 `AppSettings`、未新增偏好或 MR 字符串；纯 UI 布局修正。
++
++## 4. 实施步骤
++
++1. `PlatformTextField.kt`：新增 `endPadding: Dp = 50.dp`。
++2. `PlatformTextField.desktop.kt`：接收参数，RTL 分支取 `maxOf(endPadding, 95.dp)`，局部改名。
++3. `PlatformTextField.android.kt`：接收参数，`padding`/`paddingEnd` 用它，并在 update 块同步到 `EditText`。
++4. `SendMsgView.kt`：常量、`textEndPadding()`、`actionAreaWidth` 状态、`onSizeChanged` 测量、传参。
++5. 新增 `ComposeTextEndPaddingTest`（4 用例）。
++6. 编译 desktop + android，跑 `:common:desktopTest`。
++7. 同步 spec/product/TODO，保存 `diff/0035-compose-action-buttons-inset.patch`。
++
++## 5. 影响文档
++
++- `spec/client/compose.md`（Layout 的 PlatformTextField/Action area、源文件表新增 Android actual）
++- `spec/impact.md`（`PlatformTextField.kt`、两个 actual、`SendMsgView.kt` 行）
++- `product/views/chat.md`（Compose Bar 的 Text field 行）
++- `TODO.md`（bug fix 条目）
+diff --git a/apps/multiplatform/product/views/chat.md b/apps/multiplatform/product/views/chat.md
+index ef5283a44..fbd9b4670 100644
+--- a/apps/multiplatform/product/views/chat.md
++++ b/apps/multiplatform/product/views/chat.md
+@@ -94,7 +94,7 @@ Bottom input area for composing messages:
+ 
+ | Element | Description |
+ |---|---|
+-| Text field | `PlatformTextField` with markdown support, `@mention` autocomplete, file paste support |
++| Text field | `PlatformTextField` with markdown support, `@mention` autocomplete, file paste support. The action buttons are drawn over its bottom-right corner, so the text keeps clear of their measured width: the right inset grows with the row (voice, preview, translate, send) instead of staying at a constant, which used to hide the last lines of long messages under the extra buttons |
+ | Attachment button | Opens `ModalBottomSheetLayout` with options: camera, gallery (image/video), file |
+ | Emoji button | Desktop only (Android keyboards have their own emoji panel). Opens a popup with search and categories; a picked emoji is inserted at the cursor and the picker stays open. With text selected the emoji goes after it, as the text field drops its selection when the picker takes focus. Picked emoji are not remembered, for privacy. Esc, a click outside or the button closes it |
+ | Preview button | Eye icon before the send button, shown while there is text to render and the composition is not a voice message. Opens a read-only modal with the message rendered by the same markdown renderer as the chat, so formatting can be checked before sending (RULE-30) |
+diff --git a/apps/multiplatform/spec/client/compose.md b/apps/multiplatform/spec/client/compose.md
+index 097d9a06a..cd586f8f9 100644
+--- a/apps/multiplatform/spec/client/compose.md
++++ b/apps/multiplatform/spec/client/compose.md
+@@ -216,7 +216,7 @@ sealed class ComposeContextItem {
+ 
+ ## 5. SendMsgView
+ 
+-**Location:** [`SendMsgView.kt#L36`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt#L36)
++**Location:** [`SendMsgView.kt#L52`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt#L52)
+ 
+ ```kotlin
+ fun SendMsgView(
+@@ -254,9 +254,9 @@ fun SendMsgView(
+ 
+ The view is a `Box` containing:
+ 
+-1. **PlatformTextField:** Multiline text input (platform-specific `expect`). Handles text changes via `onMessageChange`, up-arrow to `editPrevMessage`, file paste via `onFilesPasted`, and Enter to send.
++1. **PlatformTextField:** Multiline text input (platform-specific `expect`). Handles text changes via `onMessageChange`, up-arrow to `editPrevMessage`, file paste via `onFilesPasted`, and Enter to send. It takes an `endPadding` parameter: the action area is drawn over the field's bottom-right corner, so the text is inset by the measured width of that area plus `ACTION_BUTTONS_TEXT_GAP` (14 dp), never below `MIN_TEXT_END_PADDING` (50 dp) — see [`textEndPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt). The width follows the composition, because the number of buttons in the row changes (voice, preview, translate, send). A fixed inset made long wrapped lines end up under the extra buttons; on desktop an empty field showing the voice button in a right-to-left text keeps the wider 95 dp inset.
+ 2. **DeleteTextButton:** Shown when text is long; clears the field.
+-3. **Action area** (bottom-right, stacked):
++3. **Action area** (bottom-right, stacked in one row over the field, measured by `onSizeChanged` to feed `endPadding`):
+    - **Progress indicator:** Shown when `progressByTimeout` is true.
+    - **Report confirm button:** Checkmark icon when context is `ReportedItem`.
+    - **Voice record button:** Shown when message is empty, not editing/forwarding, no preview active.
+@@ -469,7 +469,7 @@ the left of the preview eye). It translates the current compose text (PC47, RULE
+ | File | Description |
+ |---|---|
+ | `ComposeView.kt` | ComposeState, ComposePreview, ComposeContextItem, ComposeView composable, send logic, link preview, draft persistence |
+-| `SendMsgView.kt` | Text input field, send/voice/live/timed buttons, recording state, preview button (PC46), translate button (PC47) |
++| `SendMsgView.kt` | Text input field and its measured `endPadding` (`textEndPadding`), send/voice/live/timed buttons, recording state, preview button (PC46), translate button (PC47) |
+ | `MessagePreviewView.kt` | Rendered message preview modal, `messagePreviewAvailable`, `MessagePreviewButton` (PC46) |
+ | `ComposeFileView.kt` | File attachment preview (name, cancel) |
+ | `ComposeImageView.kt` | Media attachment preview (thumbnails, cancel) |
+@@ -481,6 +481,7 @@ the left of the preview eye). It translates the current compose text (PC47, RULE
+ | `ComposeContextProfilePickerView.kt` | Profile picker in compose context |
+ | `SelectableChatItemToolbars.kt` | Multi-select mode toolbar (delete, forward, moderate) |
+ | `ComposeEmojiPicker.kt` (+ `.android.kt`, `.desktop.kt`) | Desktop emoji button and picker, emoji insertion |
+-| `platform/PlatformTextField.desktop.kt` | Desktop `PlatformTextField` actual, including configurable send / newline Enter key handling (PC33) |
++| `platform/PlatformTextField.desktop.kt` | Desktop `PlatformTextField` actual, including the caller-provided `endPadding` and configurable send / newline Enter key handling (PC33) |
++| `platform/PlatformTextField.android.kt` | Android `PlatformTextField` actual; applies the caller-provided `endPadding` to the native `EditText`, both on creation and on update |
+ 
+ ---
+diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
+index 242b94506..55b7dcdf6 100644
+--- a/apps/multiplatform/spec/impact.md
++++ b/apps/multiplatform/spec/impact.md
+@@ -57,6 +57,7 @@
+ | PC45 | Rainbow Mode |
+ | PC46 | Message Preview |
+ | PC47 | Chat Translation |
++| PC48 | Desktop Storage Folders |
+ 
+ ---
+ 
+@@ -68,14 +69,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `App.kt` | PC1 through PC47 | High | Root composable — navigation scaffold for all features |
++| `App.kt` | PC1 through PC48 | High | Root composable — navigation scaffold for all features |
+ | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
+-| `model/ChatModel.kt` | PC1 through PC47 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
+-| `model/SimpleXAPI.kt` | PC1 through PC47 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
++| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
++| `model/SimpleXAPI.kt` | PC1 through PC48 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
+ | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
+-| `platform/Core.kt` | PC1 through PC47 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
+-| `platform/AppCommon.kt` | PC1 through PC47 | Medium | Shared app initialization logic |
+-| `platform/Files.kt` | PC10, PC23, PC26, PC39 | Medium | File path resolution, temp dirs, encryption utilities, and the file chooser used by the server export/import |
++| `platform/Core.kt` | PC1 through PC48 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
++| `platform/AppCommon.kt` | PC1 through PC48 | Medium | Shared app initialization logic |
++| `platform/Files.kt` | PC10, PC23, PC26, PC39, PC48 | Medium | File path resolution, temp dirs, encryption utilities, and the file chooser used by the server export/import and silent attachment saves (`attachmentSave`) |
+ | `platform/NtfManager.kt` | PC18 | High | Notification manager expect declarations |
+ | `platform/Notifications.kt` | PC18 | Medium | Notification channel and permission abstractions |
+ | `platform/SimplexService.kt` | PC18 | Medium | Background service expect declarations |
+@@ -85,8 +86,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ | `platform/Share.kt` | PC10, PC12 | Low | Share sheet abstractions |
+ | `platform/TimeFormat.kt` | PC43 | Low | `systemUses24HourFormat` expect declaration (+ Android/desktop actuals) — the OS 12/24-hour setting |
+ | `platform/Images.kt` | PC10, PC19, PC36 | Low | Image processing utilities, incl. the `copyImageToClipboard` expect declaration |
+-| `platform/Platform.kt` | PC1 through PC47 | Low | Platform detection and capability flags |
+-| `platform/PlatformTextField.kt` | PC4 | Low | Native text input expect declarations |
++| `platform/Platform.kt` | PC1 through PC48 | Low | Platform detection and capability flags |
++| `platform/DataDir.kt` (desktop) | PC48 | High | Data folder resolution (`--data-dir`, pointer file, default), migration checks and copying — runs before the core opens the database |
++| `platform/DownloadDir.kt` (desktop) | PC48 | Medium | Download folder resolution and non-overwriting silent save targets |
++| `platform/PlatformTextField.kt` | PC4, PC46 | Low | Native text input expect declarations, incl. the `endPadding` the compose bar passes so text stays clear of the action buttons |
+ | `platform/Back.kt` | PC1 | Low | Back navigation handling |
+ | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
+ | `platform/ScrollableColumn.kt` | PC1 | Low | Scrollable list abstractions |
+@@ -129,7 +132,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ | `views/chat/ChatView.kt` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC11, PC32, PC38, PC44 | High | Core conversation UI — most messaging features; the chat title shows the dot of the open chat's connection; the multi-select overlay renders the "select to here" pills at both list edges and keeps `selectionAnchor` |
+ | `views/chat/ChatSelectionRange.kt` | PC44 | Low | Pure range helpers for "select to here": row-id expansion, range rows, ids to add and the visible top/bottom rows |
+ | `views/chat/ComposeView.kt` | PC4, PC6, PC9, PC10, PC11 | High | Message composition — send path for all messages |
+-| `views/chat/SendMsgView.kt` | PC4, PC9, PC46, PC47 | Medium | Send button and voice record toggle; the preview button sits before the send button and the translation button sits to its left |
++| `views/chat/SendMsgView.kt` | PC4, PC9, PC46, PC47 | Medium | Send button and voice record toggle; the preview button sits before the send button and the translation button sits to its left; the action row is measured (`textEndPadding`) to inset the text field |
+ | `views/chat/MessagePreviewView.kt` | PC46 | Low | Read-only rendered message preview: availability predicate, modal and toolbar button |
+ | `views/chat/ComposeEmojiPicker.kt` | PC4 | Low | Emoji button expect declaration, emoji insertion |
+ | `views/chat/ComposeVoiceView.kt` | PC9 | Medium | Voice message recording UI |
+@@ -228,7 +231,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47 | Medium | Settings navigation hub, incl. the desktop message-sending section, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
++| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47, PC48 | Medium | Settings navigation hub, incl. the desktop message-sending and storage sections, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
++| `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
++| `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
+ | `views/usersettings/Appearance.kt` | PC24, PC32, PC45 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
+ | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
+ | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
+@@ -294,9 +299,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `views/helpers/AlertManager.kt` | PC1 through PC47 | Medium | Modal alert system used across all features |
+-| `views/helpers/ModalView.kt` | PC1 through PC47 | Medium | Modal navigation stack |
+-| `views/helpers/Utils.kt` | PC1 through PC47 | Low | Shared formatting, clipboard, and utility functions |
++| `views/helpers/AlertManager.kt` | PC1 through PC48 | Medium | Modal alert system used across all features |
++| `views/helpers/ModalView.kt` | PC1 through PC48 | Medium | Modal navigation stack |
++| `views/helpers/Utils.kt` | PC1 through PC48 | Low | Shared formatting, clipboard, and utility functions |
+ | `views/helpers/DatabaseUtils.kt` | PC23 | Medium | Keystore passphrase and database helpers |
+ | `views/helpers/LinkPreviews.kt` | PC11 | Medium | Link preview fetching and rendering |
+ | `views/helpers/LocalAuthentication.kt` | PC22 | Medium | Biometric/passcode authentication expect |
+@@ -363,8 +368,8 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `SimplexApp.kt` | PC1 through PC47 | High | Application class — initializes core, preferences, and notification channels |
+-| `MainActivity.kt` | PC1 through PC47 | High | Single-activity host — intent handling, lifecycle, deep links |
++| `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
++| `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
+ | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
+ | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
+ | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
+@@ -378,7 +383,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `platform/AppCommon.android.kt` | PC1 through PC47 | Medium | Android app initialization actual declarations |
++| `platform/AppCommon.android.kt` | PC1 through PC48 | Medium | Android app initialization actual declarations |
+ | `platform/SimplexService.android.kt` | PC18 | Medium | Android foreground service actual implementation |
+ | `platform/Files.android.kt` | PC10, PC23, PC26 | Medium | Android file paths and content-URI resolution |
+ | `platform/Cryptor.android.kt` | PC23 | Medium | Android Keystore encryption actual implementation |
+@@ -386,7 +391,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+ | `platform/VideoPlayer.android.kt` | PC10 | Low | Android ExoPlayer actual implementation |
+ | `platform/Notifications.android.kt` | PC18 | Medium | Android notification channel creation |
+ | `platform/Images.android.kt` | PC10, PC19, PC36 | Low | Android bitmap processing, incl. the FileProvider-backed image clipboard |
+-| `platform/PlatformTextField.android.kt` | PC4 | Low | Android native text field actual implementation |
++| `platform/PlatformTextField.android.kt` | PC4, PC46 | Low | Android native text field actual implementation, applying the caller-provided text inset |
+ | `platform/Share.android.kt` | PC10 | Low | Android share intent actual implementation |
+ | `translation/TranslationHttp.android.kt` | PC47 | Low | Android actual of the translation `httpGetText`/`httpPostJson` expect |
+ | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
+@@ -446,7 +451,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `Main.kt` | PC1 through PC47 | High | JVM entry point — Haskell init, migrations, app launch |
++| `Main.kt` | PC1 through PC48 | High | JVM entry point — Haskell init, migrations, app launch |
+ 
+ ### 3.2 Desktop Platform Implementations (desktopMain)
+ 
+@@ -461,7 +466,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+ | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
+ | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
+ | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
+-| `platform/AppCommon.desktop.kt` | PC1 through PC47 | Medium | Desktop app initialization actual declarations |
++| `platform/AppCommon.desktop.kt` | PC1 through PC48 | Medium | Desktop app initialization actual declarations |
+ | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
+ | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
+ | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
+@@ -471,7 +476,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+ | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
+ | `platform/Images.desktop.kt` | PC10, PC36 | Low | Desktop image processing, incl. the AWT image clipboard |
+ | `platform/AnimatedImage.desktop.kt` | PC10 | Low | Desktop animated image frame decoding (bounded) |
+-| `platform/PlatformTextField.desktop.kt` | PC4, PC32, PC33 | Low | Desktop text field actual implementation, including the configurable send / newline Enter keys |
++| `platform/PlatformTextField.desktop.kt` | PC4, PC32, PC33, PC46 | Low | Desktop text field actual implementation, including the caller-provided text inset and the configurable send / newline Enter keys |
+ | `platform/Share.desktop.kt` | PC10 | Low | Desktop clipboard/share |
+ | `translation/TranslationHttp.desktop.kt` | PC47 | Low | Desktop actual of the translation `httpGetText`/`httpPostJson` expect |
+ | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |
+@@ -526,13 +531,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `src/Simplex/Chat.hs` | PC1 through PC47 | High | Main chat module — top-level orchestration |
+-| `src/Simplex/Chat/Controller.hs` | PC1 through PC47 | High | Command processor — all API commands dispatched here |
+-| `src/Simplex/Chat/Types.hs` | PC1 through PC47 | High | Core data types shared across all features |
+-| `src/Simplex/Chat/Core.hs` | PC1 through PC47 | High | Chat engine lifecycle (start, stop, subscribe) |
+-| `src/Simplex/Chat/Library/Commands.hs` | PC1 through PC47 | High | API command handler implementations |
+-| `src/Simplex/Chat/Library/Internal.hs` | PC1 through PC47 | High | Internal helpers for command processing |
+-| `src/Simplex/Chat/Library/Subscriber.hs` | PC1 through PC47 | High | Event subscriber — incoming message routing |
++| `src/Simplex/Chat.hs` | PC1 through PC48 | High | Main chat module — top-level orchestration |
++| `src/Simplex/Chat/Controller.hs` | PC1 through PC48 | High | Command processor — all API commands dispatched here |
++| `src/Simplex/Chat/Types.hs` | PC1 through PC48 | High | Core data types shared across all features |
++| `src/Simplex/Chat/Core.hs` | PC1 through PC48 | High | Chat engine lifecycle (start, stop, subscribe) |
++| `src/Simplex/Chat/Library/Commands.hs` | PC1 through PC48 | High | API command handler implementations |
++| `src/Simplex/Chat/Library/Internal.hs` | PC1 through PC48 | High | Internal helpers for command processing |
++| `src/Simplex/Chat/Library/Subscriber.hs` | PC1 through PC48 | High | Event subscriber — incoming message routing |
+ | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
+ | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
+ | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
+@@ -542,8 +547,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
+ | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
+ | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
+-| `src/Simplex/Chat/Store.hs` | PC1 through PC47 | High | Database store interface |
+-| `src/Simplex/Chat/Store/Shared.hs` | PC1 through PC47 | Medium | Shared store utilities |
++| `src/Simplex/Chat/Store.hs` | PC1 through PC48 | High | Database store interface |
++| `src/Simplex/Chat/Store/Shared.hs` | PC1 through PC48 | Medium | Shared store utilities |
+ | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
+ | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
+ | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
+@@ -572,11 +577,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
+ | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
+ | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
+-| `src/Simplex/Chat/Mobile.hs` | PC1 through PC47 | High | C FFI exports — JNI bridge target |
++| `src/Simplex/Chat/Mobile.hs` | PC1 through PC48 | High | C FFI exports — JNI bridge target |
+ | `src/Simplex/Chat/Mobile/File.hs` | PC10 | Medium | Mobile file read/write FFI |
+-| `src/Simplex/Chat/Mobile/Shared.hs` | PC1 through PC47 | Medium | Shared FFI helpers |
++| `src/Simplex/Chat/Mobile/Shared.hs` | PC1 through PC48 | Medium | Shared FFI helpers |
+ | `src/Simplex/Chat/Mobile/WebRTC.hs` | PC17 | Low | WebRTC FFI helpers |
+-| `src/Simplex/Chat/View.hs` | PC1 through PC47 | Low | Terminal view rendering (not used by mobile/desktop UI) |
++| `src/Simplex/Chat/View.hs` | PC1 through PC48 | Low | Terminal view rendering (not used by mobile/desktop UI) |
+ | `src/Simplex/Chat/Stats.hs` | PC25 | Low | Server statistics tracking |
+ | `src/Simplex/Chat/Util.hs` | — | Low | General Haskell utilities |
+ | `src/Simplex/Chat/Styled.hs` | — | Low | Terminal styled text (not used by mobile/desktop UI) |

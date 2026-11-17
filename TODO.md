@@ -204,6 +204,15 @@ none
 
 ## bug fix:
 
+- [x] 聊天输入框的预览键没有正确调整输入框边界，输入长文本时文字被埋在按钮下面
+  - 原因：发送键、预览键、翻译键共处输入框右下角的一行按钮，画在文本之上，靠给文本加右侧内边距来避开。这个内边距在两端都是写死的 50dp（`PlatformTextField.desktop.kt` 的 `startEndPadding`、`PlatformTextField.android.kt` 的 `paddingEnd`），只够一个 36dp 按钮。本仓库在原版「发送键 + 50dp 预留」的基础上加了预览键（PC46）与翻译键（PC47），三个按钮同时出现时行宽约 108dp，长文本换行后的最后几行因此落在按钮下方。
+  - 修复：不再猜按钮宽度，而是由 `SendMsgView` 给右下角按钮容器加 `onSizeChanged` 实测其宽度，经纯函数 `textEndPadding()`（`maxOf(50dp, 实测 + 14dp)`）换算成文本右侧留白后传给 `PlatformTextField`；50dp 是原有单按钮时的最小留白，14dp 是文字与按钮的间距，所以单个按钮的观感不变、按钮越多留白越宽。
+  - `endPadding` 成为 `PlatformTextField` 的 `expect` 参数（默认 50dp），两个 actual 都改为使用调用方的值，不再各自决定宽度：桌面端保留 RTL + 空文本 + 语音按钮时的 95dp 特殊值并取 `maxOf(endPadding, 95.dp)`，不缩小既有行为；Android 的 `EditText` 内边距原先只在 `factory` 里设置一次，按钮行随输入变化后不会更新，因此在 `AndroidView` 的 update 块里同步 `setPaddingRelative`。
+  - 未改核心与 `AppSettings`，未新增偏好与 MR 字符串，纯 UI 布局修正，便于日后跟随官方版本升级。
+  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt`（`MIN_TEXT_END_PADDING`、`ACTION_BUTTONS_TEXT_GAP`、`textEndPadding()`、`actionAreaWidth` 状态与测量）、`.../commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt`（`endPadding` expect 参数）、`.../desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt`、`.../androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`。
+  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt`（4 个用例：单按钮保持原 50dp、按钮行越宽留白越大、窄区域回退到最小值、结果稳定）；`./gradlew :common:compileKotlinDesktop`、`:common:compileDebugKotlinAndroid` 均通过；`./gradlew :common:desktopTest` 全套通过（49 个测试类、454 个用例、0 失败）。
+  - 文档：`spec/client/compose.md`（Layout 的 PlatformTextField 与 Action area、源文件表）、`spec/impact.md`（四个源文件行）、`product/views/chat.md`（Compose Bar 的 Text field 行）、`plans/2026-11-17-compose-action-buttons-inset.md`。差异补丁见 `diff/0035-compose-action-buttons-inset.patch`。
+
 - [x] 翻译功能三处问题：中文界面仍显示英文文案、除 AI 之外的所有翻译方式都失败、设置里多出一个「自定义」服务提供商
   - 原因一（文案）：`TranslationStrings.isZh()` 只读 `appLanguage` 偏好，偏好为 `null`（默认「跟随系统」）或字面量 `"system"` 时一律判为非中文，于是中文系统的用户看到的全是英文。
   - 原因二（必应）：代码走的是 `edge.microsoft.com/translate/auth` 取令牌 + `api-edge.cognitive.microsofttranslator.com/translate` 翻译的两步流程，而这两个端点在 2026 年已下线（实测 `/translate/auth` 直连与代理均返回 404），因此必应必然失败。

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import chat.simplex.common.model.ChatEnterKeyCombination
@@ -52,6 +53,7 @@ actual fun PlatformTextField(
   showDeleteTextButton: MutableState<Boolean>,
   placeholder: String,
   showVoiceButton: Boolean,
+  endPadding: Dp,
   onMessageChange: (ComposeMessage) -> Unit,
   onUpArrow: () -> Unit,
   onFilesPasted: (List<URI>) -> Unit,
@@ -87,10 +89,10 @@ actual fun PlatformTextField(
   val isLtrGlobally = LocalLayoutDirection.current == LayoutDirection.Ltr
   // Different padding here is for a text that is considered RTL with non-RTL locale set globally.
   // In this case padding from right side should be bigger
-  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) 95.dp else 50.dp
+  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) maxOf(endPadding, 95.dp) else endPadding
   val startPadding = 0.dp
-  val endPadding = startEndPadding
-  val padding = PaddingValues(startPadding, 12.dp, endPadding, 0.dp)
+  val textEndPadding = startEndPadding
+  val padding = PaddingValues(startPadding, 12.dp, textEndPadding, 0.dp)
   var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = cs.message.text, selection = cs.message.selection)) }
   val textFieldValue = textFieldValueState.copy(text = cs.message.text, selection = cs.message.selection)
   val clipboard = LocalClipboardManager.current
@@ -130,7 +132,7 @@ actual fun PlatformTextField(
       autoCorrectEnabled = true
     ),
     modifier = Modifier
-      .padding(start = startPadding, end = endPadding)
+      .padding(start = startPadding, end = textEndPadding)
       .offset(y = (-5).dp)
       .fillMaxWidth()
       .focusRequester(focusReq)

@@ -216,7 +216,7 @@ sealed class ComposeContextItem {
 
 ## 5. SendMsgView
 
-**Location:** [`SendMsgView.kt#L36`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt#L36)
+**Location:** [`SendMsgView.kt#L52`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt#L52)
 
 ```kotlin
 fun SendMsgView(
@@ -254,9 +254,9 @@ fun SendMsgView(
 
 The view is a `Box` containing:
 
-1. **PlatformTextField:** Multiline text input (platform-specific `expect`). Handles text changes via `onMessageChange`, up-arrow to `editPrevMessage`, file paste via `onFilesPasted`, and Enter to send.
+1. **PlatformTextField:** Multiline text input (platform-specific `expect`). Handles text changes via `onMessageChange`, up-arrow to `editPrevMessage`, file paste via `onFilesPasted`, and Enter to send. It takes an `endPadding` parameter: the action area is drawn over the field's bottom-right corner, so the text is inset by the measured width of that area plus `ACTION_BUTTONS_TEXT_GAP` (14 dp), never below `MIN_TEXT_END_PADDING` (50 dp) — see [`textEndPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt). The width follows the composition, because the number of buttons in the row changes (voice, preview, translate, send). A fixed inset made long wrapped lines end up under the extra buttons; on desktop an empty field showing the voice button in a right-to-left text keeps the wider 95 dp inset.
 2. **DeleteTextButton:** Shown when text is long; clears the field.
-3. **Action area** (bottom-right, stacked):
+3. **Action area** (bottom-right, stacked in one row over the field, measured by `onSizeChanged` to feed `endPadding`):
    - **Progress indicator:** Shown when `progressByTimeout` is true.
    - **Report confirm button:** Checkmark icon when context is `ReportedItem`.
    - **Voice record button:** Shown when message is empty, not editing/forwarding, no preview active.
@@ -469,7 +469,7 @@ the left of the preview eye). It translates the current compose text (PC47, RULE
 | File | Description |
 |---|---|
 | `ComposeView.kt` | ComposeState, ComposePreview, ComposeContextItem, ComposeView composable, send logic, link preview, draft persistence |
-| `SendMsgView.kt` | Text input field, send/voice/live/timed buttons, recording state, preview button (PC46), translate button (PC47) |
+| `SendMsgView.kt` | Text input field and its measured `endPadding` (`textEndPadding`), send/voice/live/timed buttons, recording state, preview button (PC46), translate button (PC47) |
 | `MessagePreviewView.kt` | Rendered message preview modal, `messagePreviewAvailable`, `MessagePreviewButton` (PC46) |
 | `ComposeFileView.kt` | File attachment preview (name, cancel) |
 | `ComposeImageView.kt` | Media attachment preview (thumbnails, cancel) |
@@ -481,6 +481,7 @@ the left of the preview eye). It translates the current compose text (PC47, RULE
 | `ComposeContextProfilePickerView.kt` | Profile picker in compose context |
 | `SelectableChatItemToolbars.kt` | Multi-select mode toolbar (delete, forward, moderate) |
 | `ComposeEmojiPicker.kt` (+ `.android.kt`, `.desktop.kt`) | Desktop emoji button and picker, emoji insertion |
-| `platform/PlatformTextField.desktop.kt` | Desktop `PlatformTextField` actual, including configurable send / newline Enter key handling (PC33) |
+| `platform/PlatformTextField.desktop.kt` | Desktop `PlatformTextField` actual, including the caller-provided `endPadding` and configurable send / newline Enter key handling (PC33) |
+| `platform/PlatformTextField.android.kt` | Android `PlatformTextField` actual; applies the caller-provided `endPadding` to the native `EditText`, both on creation and on update |
 
 ---

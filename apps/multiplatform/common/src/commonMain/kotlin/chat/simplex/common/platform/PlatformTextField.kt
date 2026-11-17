@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import chat.simplex.common.views.chat.ComposeMessage
 import chat.simplex.common.views.chat.ComposeState
 import java.net.URI
@@ -18,6 +20,9 @@ expect fun PlatformTextField(
   showDeleteTextButton: MutableState<Boolean>,
   placeholder: String,
   showVoiceButton: Boolean,
+  // Width of the button area drawn over the bottom-right corner of the field. Text is inset by it so
+  // that wrapped lines never end up under the buttons.
+  endPadding: Dp = 50.dp,
   onMessageChange: (ComposeMessage) -> Unit,
   onUpArrow: () -> Unit,
   onFilesPasted: (List<URI>) -> Unit,

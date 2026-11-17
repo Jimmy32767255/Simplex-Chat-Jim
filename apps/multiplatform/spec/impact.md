@@ -86,7 +86,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `platform/TimeFormat.kt` | PC43 | Low | `systemUses24HourFormat` expect declaration (+ Android/desktop actuals) — the OS 12/24-hour setting |
 | `platform/Images.kt` | PC10, PC19, PC36 | Low | Image processing utilities, incl. the `copyImageToClipboard` expect declaration |
 | `platform/Platform.kt` | PC1 through PC47 | Low | Platform detection and capability flags |
-| `platform/PlatformTextField.kt` | PC4 | Low | Native text input expect declarations |
+| `platform/PlatformTextField.kt` | PC4, PC46 | Low | Native text input expect declarations, incl. the `endPadding` the compose bar passes so text stays clear of the action buttons |
 | `platform/Back.kt` | PC1 | Low | Back navigation handling |
 | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
 | `platform/ScrollableColumn.kt` | PC1 | Low | Scrollable list abstractions |
@@ -129,7 +129,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/chat/ChatView.kt` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC11, PC32, PC38, PC44 | High | Core conversation UI — most messaging features; the chat title shows the dot of the open chat's connection; the multi-select overlay renders the "select to here" pills at both list edges and keeps `selectionAnchor` |
 | `views/chat/ChatSelectionRange.kt` | PC44 | Low | Pure range helpers for "select to here": row-id expansion, range rows, ids to add and the visible top/bottom rows |
 | `views/chat/ComposeView.kt` | PC4, PC6, PC9, PC10, PC11 | High | Message composition — send path for all messages |
-| `views/chat/SendMsgView.kt` | PC4, PC9, PC46, PC47 | Medium | Send button and voice record toggle; the preview button sits before the send button and the translation button sits to its left |
+| `views/chat/SendMsgView.kt` | PC4, PC9, PC46, PC47 | Medium | Send button and voice record toggle; the preview button sits before the send button and the translation button sits to its left; the action row is measured (`textEndPadding`) to inset the text field |
 | `views/chat/MessagePreviewView.kt` | PC46 | Low | Read-only rendered message preview: availability predicate, modal and toolbar button |
 | `views/chat/ComposeEmojiPicker.kt` | PC4 | Low | Emoji button expect declaration, emoji insertion |
 | `views/chat/ComposeVoiceView.kt` | PC9 | Medium | Voice message recording UI |
@@ -386,7 +386,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
 | `platform/VideoPlayer.android.kt` | PC10 | Low | Android ExoPlayer actual implementation |
 | `platform/Notifications.android.kt` | PC18 | Medium | Android notification channel creation |
 | `platform/Images.android.kt` | PC10, PC19, PC36 | Low | Android bitmap processing, incl. the FileProvider-backed image clipboard |
-| `platform/PlatformTextField.android.kt` | PC4 | Low | Android native text field actual implementation |
+| `platform/PlatformTextField.android.kt` | PC4, PC46 | Low | Android native text field actual implementation, applying the caller-provided text inset |
 | `platform/Share.android.kt` | PC10 | Low | Android share intent actual implementation |
 | `translation/TranslationHttp.android.kt` | PC47 | Low | Android actual of the translation `httpGetText`/`httpPostJson` expect |
 | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
@@ -471,7 +471,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
 | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
 | `platform/Images.desktop.kt` | PC10, PC36 | Low | Desktop image processing, incl. the AWT image clipboard |
 | `platform/AnimatedImage.desktop.kt` | PC10 | Low | Desktop animated image frame decoding (bounded) |
-| `platform/PlatformTextField.desktop.kt` | PC4, PC32, PC33 | Low | Desktop text field actual implementation, including the configurable send / newline Enter keys |
+| `platform/PlatformTextField.desktop.kt` | PC4, PC32, PC33, PC46 | Low | Desktop text field actual implementation, including the caller-provided text inset and the configurable send / newline Enter keys |
 | `platform/Share.desktop.kt` | PC10 | Low | Desktop clipboard/share |
 | `translation/TranslationHttp.desktop.kt` | PC47 | Low | Desktop actual of the translation `httpGetText`/`httpPostJson` expect |
 | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |

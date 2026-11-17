@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
@@ -30,6 +32,20 @@ import dev.icerock.moko.resources.compose.stringResource
 import dev.icerock.moko.resources.compose.painterResource
 import kotlinx.coroutines.*
 import java.net.URI
+
+// Keeps the text clear of a single action button even when the measured area is narrower.
+private val MIN_TEXT_END_PADDING = 50.dp
+// Breathing room between the buttons and the text that wraps around them.
+private val ACTION_BUTTONS_TEXT_GAP = 14.dp
+
+/**
+ * Width the text must keep free on the right for the action buttons drawn over it.
+ *
+ * The buttons share one row in the bottom-right corner and their number changes with the composition,
+ * so the inset is derived from the measured row instead of a constant: the field's text is wrapped
+ * by the layout, and a too narrow constant puts the last lines under the buttons.
+ */
+internal fun textEndPadding(measuredActionArea: Dp): Dp = maxOf(MIN_TEXT_END_PADDING, measuredActionArea + ACTION_BUTTONS_TEXT_GAP)
 
 // Spec: spec/client/compose.md#SendMsgView
 @Composable
@@ -77,6 +93,11 @@ fun SendMsgView(
         cs.endLiveDisabled ||
         !sendButtonEnabled
     val clicksOnTextFieldDisabled = !sendMsgEnabled || cs.preview is ComposePreview.VoicePreview || cs.inProgress
+    // The action buttons are drawn over the bottom-right corner of the field, so the text keeps clear of
+    // their measured width. It changes with the composition (voice, preview, translation, live message),
+    // and a fixed inset left long wrapped lines hidden under the extra buttons.
+    val actionAreaWidth = remember { mutableStateOf(MIN_TEXT_END_PADDING) }
+    val density = LocalDensity.current
     PlatformTextField(
       composeState,
       sendMsgEnabled,
@@ -86,6 +107,7 @@ fun SendMsgView(
       showDeleteTextButton,
       if (clicksOnTextFieldDisabled) "" else placeholder,
       showVoiceButton,
+      endPadding = actionAreaWidth.value,
       onMessageChange,
       editPrevMessage,
       onFilesPasted,
@@ -121,7 +143,12 @@ fun SendMsgView(
     if (showDeleteTextButton.value) {
       DeleteTextButton(composeState)
     }
-    Box(Modifier.align(Alignment.BottomEnd).padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)) {
+    Box(
+      Modifier
+        .align(Alignment.BottomEnd)
+        .padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)
+        .onSizeChanged { actionAreaWidth.value = textEndPadding(with(density) { it.width.toDp() }) }
+    ) {
       val sendButtonSize = remember { Animatable(36f) }
       val sendButtonAlpha = remember { Animatable(1f) }
       val scope = rememberCoroutineScope()

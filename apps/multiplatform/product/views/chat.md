@@ -94,7 +94,7 @@ Bottom input area for composing messages:
 
 | Element | Description |
 |---|---|
-| Text field | `PlatformTextField` with markdown support, `@mention` autocomplete, file paste support |
+| Text field | `PlatformTextField` with markdown support, `@mention` autocomplete, file paste support. The action buttons are drawn over its bottom-right corner, so the text keeps clear of their measured width: the right inset grows with the row (voice, preview, translate, send) instead of staying at a constant, which used to hide the last lines of long messages under the extra buttons |
 | Attachment button | Opens `ModalBottomSheetLayout` with options: camera, gallery (image/video), file |
 | Emoji button | Desktop only (Android keyboards have their own emoji panel). Opens a popup with search and categories; a picked emoji is inserted at the cursor and the picker stays open. With text selected the emoji goes after it, as the text field drops its selection when the picker takes focus. Picked emoji are not remembered, for privacy. Esc, a click outside or the button closes it |
 | Preview button | Eye icon before the send button, shown while there is text to render and the composition is not a voice message. Opens a read-only modal with the message rendered by the same markdown renderer as the chat, so formatting can be checked before sending (RULE-30) |
