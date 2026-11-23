@@ -25,6 +25,8 @@ import java.io.File
 
 fun main(args: Array<String>) {
   try {
+    // Must be set before any read of dataDir (single-instance lock, core, files).
+    desktopLaunchArgs = args
     val link = linkFromArgs(args)
     if (!acquireSingleInstance(link)) return
     if (desktopPlatform.isLinux()) rejectWebFonts(dataDir)

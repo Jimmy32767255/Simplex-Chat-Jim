@@ -57,9 +57,9 @@ fun FrameWindowScope.FileDialogChooser(
   onResult: (result: List<File>) -> Unit
 ) {
   if (desktopPlatform.isLinux() || desktopPlatform.isWindows()) {
-    FileDialogChooserMultiple(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.fileFilterDescription, onResult)
+    FileDialogChooserMultiple(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.fileFilterDescription, params.initialDir, onResult)
   } else {
-    FileDialogAwt(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, onResult)
+    FileDialogAwt(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.initialDir, onResult)
   }
 }
 
@@ -71,6 +71,7 @@ fun FrameWindowScope.FileDialogChooserMultiple(
   allowMultiple: Boolean,
   fileFilter: ((File?) -> Boolean)? = null,
   fileFilterDescription: String? = null,
+  initialDir: File? = null,
   onResult: (result: List<File>) -> Unit
 ) {
   val scope = rememberCoroutineScope()
@@ -94,6 +95,10 @@ fun FrameWindowScope.FileDialogChooserMultiple(
       fileChooser.dialogTitle = title
       fileChooser.isMultiSelectionEnabled = allowMultiple && isLoad
       fileChooser.isAcceptAllFileFilterUsed = fileFilter == null
+      // Set before the selected file, so opening a folder that contains the name keeps that file chosen.
+      if (initialDir != null && initialDir.isDirectory) {
+        fileChooser.currentDirectory = initialDir
+      }
       // Only install the glob bypass for the real file-save case (filename != null). When filename
       // is null the dialog runs in DIRECTORIES_ONLY mode (e.g. "Save QR code as image"), where the
       // Save button must approve the selected directory — the literal-filename handler would instead
@@ -112,7 +117,7 @@ fun FrameWindowScope.FileDialogChooserMultiple(
         fileChooser.showOpenDialog(window)
       } else {
         if (filename != null) {
-          fileChooser.selectedFile = File(filename)
+          fileChooser.selectedFile = if (initialDir != null && initialDir.isDirectory) File(initialDir, filename) else File(filename)
         } else {
           fileChooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
         }
@@ -176,6 +181,7 @@ private fun FrameWindowScope.FileDialogAwt(
   filename: String?,
   allowMultiple: Boolean,
   fileFilter: ((File?) -> Boolean)? = null,
+  initialDir: File? = null,
   onResult: (result: List<File>) -> Unit
 ) = AwtWindow(
   create = {
@@ -195,6 +201,11 @@ private fun FrameWindowScope.FileDialogAwt(
       this.isMultipleMode = allowMultiple && isLoad
       if (!isLoad && filename != null) {
         this.file = filename
+      }
+      // FileDialog has a single "directory" field; set it before the file so the name is kept.
+      if (initialDir != null && initialDir.isDirectory) {
+        this.directory = initialDir.absolutePath
+        if (!isLoad && filename != null) this.file = filename
       }
       if (fileFilter != null) {
         this.setFilenameFilter { dir, file ->

@@ -814,3 +814,79 @@ Enforcement:
 - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt`
   (`ComposeState.translateOriginal`, `translateResult`)
 - Test: `common/src/commonTest/kotlin/chat/simplex/app/Translation*.kt`
+
+## 20. Desktop Storage Folders
+
+### RULE-32: The Data Folder Is Decided Before Anything Uses It, Saves Never Lose Files
+
+1. **Resolution happens once, in one order.** The data folder MUST be resolved before the
+   single-instance lock, the core database and the attachment folders are touched, in this order:
+   `--data-dir` argument, then the pointer file in the config folder, then the platform default. The
+   pointer MUST NOT live inside the data folder, otherwise moving the data would lose the pointer.
+
+2. **Changing the folder requires a restart.** The settings MUST NOT pretend to apply the change
+   immediately: the database, attachments, wallpapers and core temp folder keep using the folder the
+   process started with. The app states the restart requirement after every change or reset.
+
+3. **Nothing is lost on a failed switch.** The source folder MUST stay intact, the pointer MUST be
+   written only after a successful copy, and copying MUST skip the single-instance lock and show
+   signals (`simplex.started`, `simplex.show`) because they describe the running instance only.
+
+4. **Unusable targets are refused, not merged.** The same folder, a folder nested in the current
+   data folder, a parent of it, and a non-empty folder MUST be rejected with an explanation. A launch
+   argument overrides the pointer, so the app MUST explain that instead of storing a pointer that the
+   next start would ignore.
+
+5. **A silent save never overwrites.** Silent saves MUST go to a user-chosen download folder (the
+   platform default alone is not enough) and MUST pick a new name when one is taken by a file or a
+   folder. Only chat attachments may save silently; the database archive and theme export MUST keep
+   the confirmation dialog.
+
+Enforcement:
+- `common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt` (`resolveDataDir`,
+  `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`,
+  `checkDataDirMove`, `copyDataDir`, `dataDirCopyExclusions`)
+- `common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt` (`configuredDownloadDir`,
+  `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`)
+- `common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt` (`dataDir` from
+  `resolveDataDir`, `FileChooserLauncher.attachmentSave`, dialog `initialDir`)
+- `common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt` and
+  `DataDirActions.kt` (the settings rows, validation, copy confirmation and restart notice)
+- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`desktopLaunchArgs` set before any read
+  of `dataDir`)
+- Test: `common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`
+
+## 21. Destroy All Data
+
+### RULE-33: Destruction Is Confirmed, Total, and Ends at Onboarding
+
+1. **One confirmation, no other prerequisites.** The toolbar destroy button MUST open a destructive
+   confirmation dialog and MUST delete nothing unless the user confirms. It MUST NOT require the app
+   passcode or the self-destruct passcode, and MUST NOT add an artificial delay: the confirmation is
+   the only gate.
+
+2. **Everything local is destroyed.** Confirming MUST delete the chat and agent databases, their
+   backup and exported copies, attachments, wallpapers, assets, temporary directories and app
+   notifications through the core `apiDeleteStorage` call plus the client-side file cleanup. A
+   partially deleted state is not acceptable.
+
+3. **No credential survives the wipe.** The app passcode and the self-destruct passcode MUST both be
+   removed, and `selfDestruct`, `selfDestructDisplayName`, `performLA` and `chatStopped` MUST be
+   reset. Carrying a passcode over to the new profile is forbidden — that behaviour belongs to the
+   self-destruct passcode flow, which this action deliberately does not reuse.
+
+4. **The app returns to onboarding.** The user, the profiles and the onboarding stage MUST be reset
+   to `OnboardingStage.Step1_SimpleXInfo`, and the controller MUST be re-initialized on a fresh empty
+   database, so the next profile and the next passcode are created from scratch.
+
+5. **Failures keep the app usable.** If the wipe fails, an error alert MUST be shown and the app MUST
+   keep running with its data instead of leaving a half-destroyed state silently.
+
+Enforcement:
+- `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`
+  (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt` (the toolbar
+  button, shown only when `destroyDataAvailable()` is true)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/database/DatabaseView.kt`
+  (`deleteChatAsync` and `deleteChatDatabaseFilesAndState` reused for the wipe)
+- Test: `common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt`

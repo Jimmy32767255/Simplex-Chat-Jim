@@ -6,6 +6,8 @@
 2. [File Size Constants](#2-file-size-constants)
 3. [CryptoFile](#3-cryptofile)
 4. [File Storage Paths](#4-file-storage-paths)
+   - [Data folder resolution](#dataDirResolution)
+   - [Download folder](#downloadDir)
 5. [API Commands](#5-api-commands)
 6. [Auto-Receive Logic](#6-auto-receive-logic)
 7. [Source Files](#7-source-files)
@@ -131,7 +133,7 @@ All functions delegate to native C library functions through the chat core JNI b
 
 | Property | Value |
 |---|---|
-| `dataDir` | `desktopPlatform.dataPath` (XDG_DATA_HOME on Linux, AppData on Windows, Application Support on macOS) |
+| `dataDir` | Resolved once at startup: `--data-dir` argument, else the pointer file, else `desktopPlatform.dataPath` (XDG_DATA_HOME on Linux, AppData on Windows, Application Support on macOS) — see [Data folder resolution](#dataDirResolution) |
 | `tmpDir` | `java.io.tmpdir/simplex` (deleted on exit) |
 | `filesDir` | `dataDir/simplex_v1_files` |
 | `appFilesDir` | Same as `filesDir` |
@@ -141,6 +143,47 @@ All functions delegate to native C library functions through the chat core JNI b
 | `preferencesDir` | `desktopPlatform.configPath` |
 | `databaseExportDir` | Same as `tmpDir` |
 | `remoteHostsDir` | `dataDir/remote_hosts` |
+
+<a id="dataDirResolution"></a>
+
+### Data folder resolution (desktop)
+
+[`DataDir.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt) picks the
+data folder before anything reads `dataDir` — the single-instance lock, the core database path and the
+attachment folders all derive from it, so the folder is fixed for the whole process and changing it
+requires a restart. The order is:
+
+| Priority | Source | Where |
+|---|---|---|
+| 1 | `--data-dir <path>` / `--data-dir=<path>` | Launch argument, also stripped from link detection (`argsWithoutDataDir`) |
+| 2 | Pointer file | `<configPath>/data_dir`, one line with the absolute path |
+| 3 | Platform default | `desktopPlatform.dataPath` |
+
+The pointer lives in the config folder, which does not depend on the data folder — otherwise moving
+the data would lose the pointer itself. A pointer equal to the default path is reported as `DEFAULT`,
+so "Reset to default location" and the extra row disappear once the user is back on the default.
+`writeDataDirPointer` writes through a temporary file and a move; passing `null` deletes the pointer.
+
+`checkDataDirMove` rejects a folder that is the same one, nested inside the current data folder or a
+parent of it, and a folder that is not empty (`DataDirMoveCheck`). `copyDataDir` copies the tree
+without `simplex.started` (`dataDirCopyExclusions`): that lock and the `simplex.show` signals describe
+the running instance only. The pointer is written only after a successful copy, so a failed or
+interrupted copy leaves the next start on the current folder.
+
+<a id="downloadDir"></a>
+
+### Download folder (desktop)
+
+[`DownloadDir.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt)
+backs the desktop storage settings. `downloadDir` is the folder that the save dialog opens in; when it
+is null the dialog keeps its own last location. `saveWithoutAsking` makes chat attachments save
+directly into that folder, which is only possible when `downloadDir` is set — the platform default
+alone is not enough, so an unset folder never changes where files go silently.
+
+Silent saves go through `silentSaveTarget`: a name already taken by a file or a folder gets a numeric
+suffix (`uniqueCombine`), so a silent save never overwrites. Only chat attachments are silent —
+`FileChooserLauncher.attachmentSave` is set by `rememberSaveFileLauncher`; the database archive and
+theme export keep the dialog.
 
 ### Helper functions (common)
 

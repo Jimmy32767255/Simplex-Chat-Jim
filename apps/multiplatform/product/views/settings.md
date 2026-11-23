@@ -20,6 +20,7 @@ Configure all aspects of app behavior including notifications, network/servers, 
 | App section | Device settings, app version | App updates (`AppUpdater`), device settings, app version |
 | Notifications | Full notification mode selection (instant/periodic/off) | Notification settings |
 | Message sending keys | Not available (IME decides) | "Message sending" section with send / newline Enter key dropdowns |
+| Data and download folders | Not available (app-private storage) | "Storage" section with data folder, download folder and silent save |
 | Use from desktop/mobile | "Use from desktop" option in UserPicker | "Link a mobile" / "Linked mobiles" option in UserPicker |
 | Database migration | "Migrate to another device" with auth | Same |
 
@@ -244,6 +245,35 @@ Rendered only when `appPlatform.isDesktop`. Both rows offer the same four combin
 | Insert newline with | `messageNewlineKey` | `Shift + Enter` | Enter combination that inserts a newline at the caret |
 
 The two combinations are always kept distinct: choosing the combination already used by the other row swaps the two values. Any other Enter combination, including `Cmd`/`Win` + `Enter`, does nothing; a plain `Enter` (no modifier) always inserts a newline when it is not the send key, so a newline is never unreachable.
+
+### Storage Section (desktop only)
+
+Rendered only when `appPlatform.isDesktop`, right after the message-sending section. It covers where
+the app keeps its data and where saved files go. See [spec/services/files.md](../../spec/services/files.md#dataDirResolution)
+for the resolution rules and [spec/state.md](../../spec/state.md#desktopStorage) for the preferences.
+
+| Row | Description |
+|---|---|
+| Data folder | Shows the absolute path in use; opens a folder chooser. The app asks whether to copy the existing data or to start with the empty folder, then states that a restart is required. |
+| Reset to default location | Shown only when a folder other than the platform default is in use; removes the pointer. |
+| Download folder | Folder the save dialog opens in; opens a folder chooser. When unset the value row shows the folder that would be used. |
+| Reset to last used location | Shown only when a download folder is set; the save dialog goes back to its own last location. |
+| Save without asking | Toggle (`saveWithoutAsking`, off by default). Chat attachments are written into the download folder without a dialog. |
+
+Rules for changing the data folder:
+
+- The folder is fixed for the running process: the database, attachments, wallpapers, core temp
+  folder and single-instance lock all derive from it. The restart notice is therefore part of the
+  flow, not an optional hint.
+- Rejected folders are reported instead of being applied: the folder already in use, a folder inside
+  the current one, a parent of it, and a folder that is not empty.
+- Copying keeps the source intact and writes the pointer only after a successful copy, so an
+  interrupted copy leaves the next start on the current data folder. `simplex.started` is never
+  copied — it belongs to the running instance.
+- When the folder came from the `--data-dir` launch argument, the argument wins on every start; the
+  app explains that instead of writing a setting that would appear to have no effect.
+- Silent saves never overwrite: an existing name gets a numeric suffix. Only chat attachments are
+  silent — the database archive and theme export keep the confirmation dialog.
 
 ### Chat Translation Section (`TranslationSettingsView`)
 

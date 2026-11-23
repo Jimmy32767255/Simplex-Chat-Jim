@@ -290,6 +290,8 @@ data class DialogParams(
   val allowMultiple: Boolean = false,
   val fileFilter: ((File?) -> Boolean)? = null,
   val fileFilterDescription: String = "",
+  // Folder the dialog opens in; null keeps the chooser's own last location.
+  val initialDir: File? = null,
 )
 
 class DialogState<T> {

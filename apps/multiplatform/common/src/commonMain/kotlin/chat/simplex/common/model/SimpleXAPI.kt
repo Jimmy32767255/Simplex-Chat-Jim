@@ -343,6 +343,10 @@ class AppPreferences {
 
   val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
 
+  // Spec: spec/state.md#desktopStorage
+  val downloadDir = mkStrPreference(SHARED_PREFS_DESKTOP_DOWNLOAD_DIR, null)
+  val saveWithoutAsking = mkBoolPreference(SHARED_PREFS_DESKTOP_SAVE_WITHOUT_ASKING, false)
+
   val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
   val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
   val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
@@ -643,6 +647,8 @@ class AppPreferences {
     private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
     private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
     private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
+    private const val SHARED_PREFS_DESKTOP_DOWNLOAD_DIR = "DesktopDownloadDir"
+    private const val SHARED_PREFS_DESKTOP_SAVE_WITHOUT_ASKING = "DesktopSaveWithoutAsking"
     private const val SHARED_PREFS_SERVER_METADATA = "ServerMetadata"
     private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
     private const val SHARED_PREFS_DESKTOP_MESSAGE_SEND_KEY = "DesktopMessageSendKey"

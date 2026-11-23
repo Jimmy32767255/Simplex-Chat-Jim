@@ -179,6 +179,7 @@ fun SettingsLayout(
           setMessageEnterKey(send = false, selected = it)
         }
       }
+      DesktopStorageSection()
     }
 
     if (crowdfundingAvailable()) {
@@ -255,6 +256,10 @@ expect fun AdvancedSettingsAppSection(
 // Shutdown is only available on Android; on desktop the app is closed via the window.
 @Composable
 expect fun AppShutdownItem()
+
+// Data and download folders are desktop-only; Android keeps them inside the app's own storage.
+@Composable
+expect fun DesktopStorageSection()
 
 @Composable private fun DatabaseItem(encrypted: Boolean, saved: Boolean, openDatabaseView: () -> Unit, stopped: Boolean) {
   SectionItemView(openDatabaseView) {

@@ -1,5 +1,6 @@
 package chat.simplex.common
 
+import chat.simplex.common.platform.argsWithoutDataDir
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.views.chatlist.isAppLink
 import chat.simplex.common.views.chatlist.isConnectionLink
@@ -12,8 +13,9 @@ internal const val MAX_LINK_BYTES = 8192
 internal fun isAcceptedLink(uri: String): Boolean =
   uri.toByteArray(Charsets.UTF_8).size <= MAX_LINK_BYTES && (isAppLink(uri) || isConnectionLink(uri))
 
+// --data-dir is removed first, otherwise its value counts as a second argument and the link is lost.
 fun linkFromArgs(args: Array<String>): String? =
-  args.singleOrNull()?.takeIf(::isAcceptedLink)
+  argsWithoutDataDir(args).singleOrNull()?.takeIf(::isAcceptedLink)
 
 // The link is stored before showWindow, so a failure to show the window cannot lose it.
 internal fun openDesktopLink(uri: String) {

@@ -24,6 +24,19 @@
   - 输入框改动：`apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt`；设置界面改动：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt`。
   - 未加入 `AppSettings` 跨设备导入/导出结构（该设置与设备、输入方式相关），因此备份格式保持不变。
   - 测试：新增 `ChatEnterKeyCombinationTest`，`./gradlew :common:desktopTest` 全部通过。差异补丁见 `diff/`。
+- [x] PC 端自定义数据目录和下载目录
+  - **已实现（基于 7.1.4）**：设置页在桌面端「消息发送」区块之后新增「存储」区块（`DesktopStorageSection`），包含数据文件夹、下载文件夹和「保存时不再询问」三项；安卓不显示（应用私有存储）。
+  - 数据文件夹的解析顺序固定为：启动参数 `--data-dir <路径>`（或 `--data-dir=<路径>`）→ 配置文件里的指针 `<配置目录>/data_dir` → 平台默认目录。指针必须放在配置目录而不是数据目录，否则把数据搬走时指针本身也会跟着丢。解析出的目录在进程内固定：数据库、附件、壁纸、核心临时目录、单实例锁都由它派生，所以改完只能重启，界面在每次更改或重置后都会明确提示重启，而不是假装已生效。
+  - 切换时先做校验，四种情况直接拒绝并说明原因：与当前目录相同、位于当前数据目录内部、是当前数据目录的上级、目标目录非空。随后弹窗让用户选「复制数据」或「使用空文件夹」；复制保留原目录不动，跳过 `simplex.started` 单实例锁与 `simplex.show` 信号文件（它们只描述当前这次运行），并且**只有在复制成功后才写入指针**，所以复制中途失败时下次启动仍会回到原目录。迁移完成后不删除旧目录，作为反悔的兜底。
+  - 若目录来自 `--data-dir`，该参数每次启动都会覆盖指针，因此界面会直接说明「参数优先」，而不是写入一个下次启动会被忽略的设置。链接参数解析也同步剥离了 `--data-dir`，避免它的值被当成第二个参数导致启动链接丢失。
+  - 下载文件夹（偏好键 `"DesktopDownloadDir"`）是保存对话框的默认打开位置；留空时保持系统对话框上次的位置。配置的目录若已不存在（例如挂载卷被卸载），会回退到平台默认的 `~/Downloads`，而不是每次保存都失败。「保存时不再询问」（偏好键 `"DesktopSaveWithoutAsking"`，默认关闭）只有在已设置下载文件夹时才生效，避免默认目录被静默改变；静默保存时同名文件（包括同名文件夹）会自动加数字后缀，**永不覆盖**。
+  - 静默保存只作用于聊天附件：`FileChooserLauncher.attachmentSave` 由 `rememberSaveFileLauncher` 置位，数据库备份与主题导出仍保留确认对话框。
+  - 两个偏好都没有加入 `AppSettings`（都是与具体机器相关的路径），备份格式不变。
+  - 改动文件：新增 `apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt`（参数解析、指针读写、目录解析、迁移校验与复制）、`.../platform/DownloadDir.kt`（下载目录解析与防覆盖命名）、`.../views/usersettings/DesktopStorageSection.kt`（存储区块）、`.../views/usersettings/DataDirActions.kt`（校验、迁移确认、写指针、重启提示）。
+  - 修改文件：`.../platform/Files.desktop.kt`（`dataDir` 改用解析结果、`attachmentSave`、对话框初始目录、静默保存）、`.../platform/Files.kt` 与 `.../platform/Files.android.kt`（新增 `attachmentSave`）、`.../views/chat/item/CIFileView.kt`（标记附件保存）、`.../DesktopApp.kt`（`DialogParams.initialDir`）、`.../views/helpers/DefaultDialog.desktop.kt`（两个分支都支持初始目录）、`.../model/SimpleXAPI.kt`（`downloadDir`、`saveWithoutAsking`）、`.../AppLinks.kt`、`apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`（在任何 `dataDir` 读取前设置 `desktopLaunchArgs`）、`.../views/usersettings/SettingsView.kt` 与 `SettingsView.android.kt`（`DesktopStorageSection` 的 expect/actual）、`moko-resources/{base,zh-rCN}/strings.xml`。
+  - 文档：`spec/services/files.md`（新增 Data folder resolution 与 Download folder 小节，`dataDir` 行改写）、`spec/state.md`（新增 Desktop Storage 偏好小节）、`product/views/settings.md`（新增 Storage Section 与平台差异行）、`product/rules.md`（RULE-32）、`product/concepts.md`（PC48）、`product/README.md`、`spec/impact.md`（PC48 与新增源文件行）、`spec/README.md`（概念数量）、`plans/2026-11-17-desktop-data-and-download-folders.md`。
+  - 测试：新增 `apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`（12 个用例：两种参数写法与缺值、最后一个参数生效且不误读、链接参数剥离、参数/指针/默认的优先级、指针等于默认、空白或缺失指针、指针往返与重置无残留临时文件、四种拒绝原因、复制时不带单实例锁、静默保存的同名/同名文件夹/空名处理）；`./gradlew :common:desktopTest` 全套通过（48 个测试类、450 个用例、0 失败），`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均通过。差异补丁见 `diff/0034-desktop-data-and-download-folders.patch`。
+
 - [x] 一键更改群中所有人的接收地址（其实就是重建所有连接，基本上相当于重新进群）
   - **已实现（基于 7.0.4）**：群资料页成员列表下方新增「更改所有成员的接收地址」一行（仅普通群显示，频道/中继群不显示），点击后先弹确认框。
   - 确认后对每一个拥有活动连接的成员依次调用既有的 `apiSwitchGroupMember`，并把返回的连接状态通过 `updateGroupMemberConnectionStats` 写回模型（主、副聊天上下文都会更新），行为与成员详情页里单个成员的「更改接收地址」完全一致。

@@ -504,6 +504,22 @@ Desktop-only Enter key bindings for the compose field. Values are `ChatEnterKeyC
 | `messageSendKey` | `ChatEnterKeyCombination` | `ENTER` | Enter combination that sends the message |
 | `messageNewlineKey` | `ChatEnterKeyCombination` | `SHIFT_ENTER` | Enter combination that inserts a newline |
 
+<a id="desktopStorage"></a>
+
+#### Desktop Storage (client-only)
+
+Desktop-only data and download folders (see [services/files.md](services/files.md#dataDir) and
+`product/views/settings.md`). Neither key is part of `AppSettings`: both are machine-specific paths.
+
+| Key | Pref name | Type | Default | Purpose |
+|---|---|---|---|---|
+| `downloadDir` | `"DesktopDownloadDir"` | `SharedPreference<String?>` | `null` | Folder the save dialog opens in; `null` keeps the chooser's last location |
+| `saveWithoutAsking` | `"DesktopSaveWithoutAsking"` | `SharedPreference<Boolean>` | `false` | Save chat attachments into `downloadDir` without the dialog; only effective while `downloadDir` is set |
+
+The data folder is **not** a preference: it is resolved from the launch argument, the
+`<configPath>/data_dir` pointer file and the platform default, in that order, before any other code
+reads `dataDir` (`DataDir.kt`, [services/files.md](services/files.md#dataDirResolution)).
+
 #### Chat Translation (client-only)
 
 In-app chat translation configuration (see [client/translation.md](client/translation.md) and

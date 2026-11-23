@@ -53,6 +53,9 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
 
 actual class FileChooserLauncher actual constructor() {
   private lateinit var launcher: ManagedActivityResultLauncher<String, Uri?>
+  // Desktop-only: Android always uses the system create-document dialog.
+  actual var attachmentSave: Boolean = false
+  actual var chooseDirectory: Boolean = false
 
   constructor(launcher: ManagedActivityResultLauncher<String, Uri?>): this() {
     this.launcher = launcher

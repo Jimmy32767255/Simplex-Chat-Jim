@@ -334,8 +334,8 @@ expect fun SaveOrOpenFileMenu(
 )
 
 @Composable
-fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
-  rememberFileChooserLauncher(false, ciFile) { to: URI? ->
+fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher {
+  val launcher = rememberFileChooserLauncher(false, ciFile) { to: URI? ->
     val filePath = getLoadedFilePath(ciFile)
     if (filePath != null && to != null) {
       if (ciFile?.fileSource?.cryptoArgs != null) {
@@ -356,6 +356,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
       }
     }
   }
+  // Chat attachments may be saved silently into the download folder; other saves keep the dialog.
+  SideEffect { launcher.attachmentSave = true }
+  return launcher
+}
 
 object CIFileViewScope {
   @Composable

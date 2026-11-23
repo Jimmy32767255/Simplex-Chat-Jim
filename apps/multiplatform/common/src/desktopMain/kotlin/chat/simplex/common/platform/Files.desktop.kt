@@ -9,7 +9,8 @@ import java.awt.Desktop
 import java.io.*
 import java.net.URI
 
-actual val dataDir: File = File(desktopPlatform.dataPath)
+// Spec: spec/services/files.md#dataDirResolution — resolved once, before the core opens the database.
+actual val dataDir: File = resolveDataDir(File(desktopPlatform.dataPath), desktopLaunchArgs, dataDirPointerFile).dir
 // No deleteOnExit() here: a transient second instance also inits this val, and its exit
 // would delete the shared folder while the primary runs. Registered in Main instead.
 actual val tmpDir: File = File(System.getProperty("java.io.tmpdir") + File.separator + "simplex")
@@ -58,6 +59,8 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
 
 actual class FileChooserLauncher actual constructor() {
   var getContent: Boolean = false
+  actual var attachmentSave: Boolean = false
+  actual var chooseDirectory: Boolean = false
   lateinit var onResult: (URI?) -> Unit
 
   constructor(getContent: Boolean, onResult: (URI?) -> Unit): this() {
@@ -76,8 +79,22 @@ actual class FileChooserLauncher actual constructor() {
       res = simplexWindowState.openDialog.awaitResult(params)
     } else {
       val filename = saveDialogFileName(input)
-      res = simplexWindowState.saveDialog.awaitResult(DialogParams(filename = filename))
-      if (res != null && res.isDirectory) {
+      val silentDir = if (attachmentSave) silentSaveDir() else null
+      if (silentDir != null) {
+        val target = silentSaveTarget(silentDir, filename)
+        showToast(generalGetString(MR.strings.file_saved_to).format(target.absolutePath))
+        onResult(target.toURI())
+        return
+      }
+      res = simplexWindowState.saveDialog.awaitResult(
+        DialogParams(
+          filename = if (chooseDirectory) null else filename,
+          initialDir = configuredDownloadDir()?.takeIf { it.isDirectory },
+        )
+      )
+      // A folder is the answer itself when a folder was asked for; for files the chooser may return
+      // the parent folder, in which case the name goes inside it.
+      if (res != null && res.isDirectory && !chooseDirectory) {
         res = File(res, filename)
       }
     }

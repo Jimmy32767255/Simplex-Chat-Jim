@@ -182,6 +182,15 @@ expect fun rememberFileChooserLauncher(getContent: Boolean, rememberedValue: Any
 expect fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): FileChooserMultipleLauncher
 
 expect class FileChooserLauncher() {
+  /**
+  * Attachments only: other saves (database archive, theme) must keep the dialog.
+  * */
+  var attachmentSave: Boolean
+  /**
+  * The desktop chooser only picks folders when the filename is null, so the intent is explicit
+  * rather than inferred from an empty name.
+  * */
+  var chooseDirectory: Boolean
   suspend fun launch(input: String)
 }
 

@@ -224,6 +224,8 @@ Desktop-specific functionality not present on Android.
 | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
 | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
 | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
+| Data folder | Custom data folder (`--data-dir`, stored pointer, default), with an optional copy and a restart notice | `common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt` |
+| Download folder | Save dialog folder and silent attachment saves that never overwrite | `common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt` |
 
 ---
 

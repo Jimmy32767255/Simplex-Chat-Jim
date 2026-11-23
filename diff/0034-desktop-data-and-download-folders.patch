@@ -1,0 +1,1452 @@
+diff --git a/TODO.md b/TODO.md
+index 23a815e18..a49c5d03c 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -13,6 +13,19 @@
+   - 输入框改动：`apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt`；设置界面改动：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt`。
+   - 未加入 `AppSettings` 跨设备导入/导出结构（该设置与设备、输入方式相关），因此备份格式保持不变。
+   - 测试：新增 `ChatEnterKeyCombinationTest`，`./gradlew :common:desktopTest` 全部通过。差异补丁见 `diff/`。
++- [x] PC 端自定义数据目录和下载目录
++  - **已实现（基于 7.1.4）**：设置页在桌面端「消息发送」区块之后新增「存储」区块（`DesktopStorageSection`），包含数据文件夹、下载文件夹和「保存时不再询问」三项；安卓不显示（应用私有存储）。
++  - 数据文件夹的解析顺序固定为：启动参数 `--data-dir <路径>`（或 `--data-dir=<路径>`）→ 配置文件里的指针 `<配置目录>/data_dir` → 平台默认目录。指针必须放在配置目录而不是数据目录，否则把数据搬走时指针本身也会跟着丢。解析出的目录在进程内固定：数据库、附件、壁纸、核心临时目录、单实例锁都由它派生，所以改完只能重启，界面在每次更改或重置后都会明确提示重启，而不是假装已生效。
++  - 切换时先做校验，四种情况直接拒绝并说明原因：与当前目录相同、位于当前数据目录内部、是当前数据目录的上级、目标目录非空。随后弹窗让用户选「复制数据」或「使用空文件夹」；复制保留原目录不动，跳过 `simplex.started` 单实例锁与 `simplex.show` 信号文件（它们只描述当前这次运行），并且**只有在复制成功后才写入指针**，所以复制中途失败时下次启动仍会回到原目录。迁移完成后不删除旧目录，作为反悔的兜底。
++  - 若目录来自 `--data-dir`，该参数每次启动都会覆盖指针，因此界面会直接说明「参数优先」，而不是写入一个下次启动会被忽略的设置。链接参数解析也同步剥离了 `--data-dir`，避免它的值被当成第二个参数导致启动链接丢失。
++  - 下载文件夹（偏好键 `"DesktopDownloadDir"`）是保存对话框的默认打开位置；留空时保持系统对话框上次的位置。配置的目录若已不存在（例如挂载卷被卸载），会回退到平台默认的 `~/Downloads`，而不是每次保存都失败。「保存时不再询问」（偏好键 `"DesktopSaveWithoutAsking"`，默认关闭）只有在已设置下载文件夹时才生效，避免默认目录被静默改变；静默保存时同名文件（包括同名文件夹）会自动加数字后缀，**永不覆盖**。
++  - 静默保存只作用于聊天附件：`FileChooserLauncher.attachmentSave` 由 `rememberSaveFileLauncher` 置位，数据库备份与主题导出仍保留确认对话框。
++  - 两个偏好都没有加入 `AppSettings`（都是与具体机器相关的路径），备份格式不变。
++  - 改动文件：新增 `apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt`（参数解析、指针读写、目录解析、迁移校验与复制）、`.../platform/DownloadDir.kt`（下载目录解析与防覆盖命名）、`.../views/usersettings/DesktopStorageSection.kt`（存储区块）、`.../views/usersettings/DataDirActions.kt`（校验、迁移确认、写指针、重启提示）。
++  - 修改文件：`.../platform/Files.desktop.kt`（`dataDir` 改用解析结果、`attachmentSave`、对话框初始目录、静默保存）、`.../platform/Files.kt` 与 `.../platform/Files.android.kt`（新增 `attachmentSave`）、`.../views/chat/item/CIFileView.kt`（标记附件保存）、`.../DesktopApp.kt`（`DialogParams.initialDir`）、`.../views/helpers/DefaultDialog.desktop.kt`（两个分支都支持初始目录）、`.../model/SimpleXAPI.kt`（`downloadDir`、`saveWithoutAsking`）、`.../AppLinks.kt`、`apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`（在任何 `dataDir` 读取前设置 `desktopLaunchArgs`）、`.../views/usersettings/SettingsView.kt` 与 `SettingsView.android.kt`（`DesktopStorageSection` 的 expect/actual）、`moko-resources/{base,zh-rCN}/strings.xml`。
++  - 文档：`spec/services/files.md`（新增 Data folder resolution 与 Download folder 小节，`dataDir` 行改写）、`spec/state.md`（新增 Desktop Storage 偏好小节）、`product/views/settings.md`（新增 Storage Section 与平台差异行）、`product/rules.md`（RULE-32）、`product/concepts.md`（PC48）、`product/README.md`、`spec/impact.md`（PC48 与新增源文件行）、`spec/README.md`（概念数量）、`plans/2026-11-17-desktop-data-and-download-folders.md`。
++  - 测试：新增 `apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`（12 个用例：两种参数写法与缺值、最后一个参数生效且不误读、链接参数剥离、参数/指针/默认的优先级、指针等于默认、空白或缺失指针、指针往返与重置无残留临时文件、四种拒绝原因、复制时不带单实例锁、静默保存的同名/同名文件夹/空名处理）；`./gradlew :common:desktopTest` 全套通过（48 个测试类、450 个用例、0 失败），`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均通过。差异补丁见 `diff/0034-desktop-data-and-download-folders.patch`。
++
+ - [x] 一键更改群中所有人的接收地址（其实就是重建所有连接，基本上相当于重新进群）
+   - **已实现（基于 7.0.4）**：群资料页成员列表下方新增「更改所有成员的接收地址」一行（仅普通群显示，频道/中继群不显示），点击后先弹确认框。
+   - 确认后对每一个拥有活动连接的成员依次调用既有的 `apiSwitchGroupMember`，并把返回的连接状态通过 `updateGroupMemberConnectionStats` 写回模型（主、副聊天上下文都会更新），行为与成员详情页里单个成员的「更改接收地址」完全一致。
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
+index 03012e318..7760ad985 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
+@@ -53,6 +53,9 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
+ 
+ actual class FileChooserLauncher actual constructor() {
+   private lateinit var launcher: ManagedActivityResultLauncher<String, Uri?>
++  // Desktop-only: Android always uses the system create-document dialog.
++  actual var attachmentSave: Boolean = false
++  actual var chooseDirectory: Boolean = false
+ 
+   constructor(launcher: ManagedActivityResultLauncher<String, Uri?>): this() {
+     this.launcher = launcher
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt
+index 4da9bf03b..64679f6c2 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt
+@@ -33,6 +33,9 @@ actual fun AppShutdownItem() {
+   SettingsActionItem(painterResource(MR.images.ic_power_settings_new), stringResource(MR.strings.settings_shutdown), ::shutdownAppAlert)
+ }
+ 
++@Composable
++actual fun DesktopStorageSection() {}
++
+ fun restartApp() {
+   ProcessPhoenix.triggerRebirth(androidAppContext)
+   shutdownApp()
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 1aed6e277..59116a688 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -342,6 +342,10 @@ class AppPreferences {
+ 
+   val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
+ 
++  // Spec: spec/state.md#desktopStorage
++  val downloadDir = mkStrPreference(SHARED_PREFS_DESKTOP_DOWNLOAD_DIR, null)
++  val saveWithoutAsking = mkBoolPreference(SHARED_PREFS_DESKTOP_SAVE_WITHOUT_ASKING, false)
++
+   val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
+   val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
+   val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
+@@ -642,6 +646,8 @@ class AppPreferences {
+     private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
+     private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
+     private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
++    private const val SHARED_PREFS_DESKTOP_DOWNLOAD_DIR = "DesktopDownloadDir"
++    private const val SHARED_PREFS_DESKTOP_SAVE_WITHOUT_ASKING = "DesktopSaveWithoutAsking"
+     private const val SHARED_PREFS_SERVER_METADATA = "ServerMetadata"
+     private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
+     private const val SHARED_PREFS_DESKTOP_MESSAGE_SEND_KEY = "DesktopMessageSendKey"
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
+index 6dfbeceff..f9ae1dace 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
+@@ -182,6 +182,15 @@ expect fun rememberFileChooserLauncher(getContent: Boolean, rememberedValue: Any
+ expect fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): FileChooserMultipleLauncher
+ 
+ expect class FileChooserLauncher() {
++  /**
++  * Attachments only: other saves (database archive, theme) must keep the dialog.
++  * */
++  var attachmentSave: Boolean
++  /**
++  * The desktop chooser only picks folders when the filename is null, so the intent is explicit
++  * rather than inferred from an empty name.
++  * */
++  var chooseDirectory: Boolean
+   suspend fun launch(input: String)
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
+index 1aac4a960..fd2168215 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
+@@ -333,8 +333,8 @@ expect fun SaveOrOpenFileMenu(
+ )
+ 
+ @Composable
+-fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
+-  rememberFileChooserLauncher(false, ciFile) { to: URI? ->
++fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher {
++  val launcher = rememberFileChooserLauncher(false, ciFile) { to: URI? ->
+     val filePath = getLoadedFilePath(ciFile)
+     if (filePath != null && to != null) {
+       if (ciFile?.fileSource?.cryptoArgs != null) {
+@@ -355,6 +355,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
+       }
+     }
+   }
++  // Chat attachments may be saved silently into the download folder; other saves keep the dialog.
++  SideEffect { launcher.attachmentSave = true }
++  return launcher
++}
+ 
+ object CIFileViewScope {
+   @Composable
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index c70e4f47c..cc07da509 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -179,6 +179,7 @@ fun SettingsLayout(
+           setMessageEnterKey(send = false, selected = it)
+         }
+       }
++      DesktopStorageSection()
+     }
+ 
+     if (crowdfundingAvailable()) {
+@@ -256,6 +257,10 @@ expect fun AdvancedSettingsAppSection(
+ @Composable
+ expect fun AppShutdownItem()
+ 
++// Data and download folders are desktop-only; Android keeps them inside the app's own storage.
++@Composable
++expect fun DesktopStorageSection()
++
+ @Composable private fun DatabaseItem(encrypted: Boolean, saved: Boolean, openDatabaseView: () -> Unit, stopped: Boolean) {
+   SectionItemView(openDatabaseView) {
+     Row(
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index b95afa17a..f62b21847 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -3435,4 +3435,28 @@
+   <string name="shift_enter_key_combination">Shift + Enter</string>
+   <string name="ctrl_enter_key_combination">Ctrl + Enter</string>
+   <string name="alt_enter_key_combination">Alt + Enter</string>
++  <string name="settings_desktop_storage">Storage</string>
++  <string name="data_directory">Data folder</string>
++  <string name="data_directory_default">Default location</string>
++  <string name="data_directory_footer">Where the database, attachments and wallpapers are kept. Changing it requires restarting the app.</string>
++  <string name="data_directory_restart_required">Restart the app to use the new data folder.</string>
++  <string name="data_directory_move_title">Move the data folder?</string>
++  <string name="data_directory_move_text">Copy the existing data to the new folder? Otherwise the app will start with an empty folder there, and the current data stays untouched.</string>
++  <string name="data_directory_move_copy">Copy data</string>
++  <string name="data_directory_move_empty">Use empty folder</string>
++  <string name="data_directory_same">The selected folder is already in use.</string>
++  <string name="data_directory_not_empty">The selected folder is not empty. Choose an empty folder or its parent.</string>
++  <string name="data_directory_inside_source">The new folder cannot be inside the current data folder.</string>
++  <string name="data_directory_source_inside_target">The current data folder cannot be inside the new folder.</string>
++  <string name="data_directory_copy_failed">Could not copy the data: %s</string>
++  <string name="data_directory_copied">Data copied to %s</string>
++  <string name="data_directory_reset">Reset to default location</string>
++  <string name="data_directory_cannot_create">Could not create the folder: %s</string>
++  <string name="data_directory_arg_overrides">The folder was set by the --data-dir launch argument, which takes precedence over this setting. Restart the app without the argument to choose a folder here.</string>
++  <string name="download_directory">Download folder</string>
++  <string name="download_directory_footer">Saves open in this folder. Leave empty to use the last used location.</string>
++  <string name="download_directory_reset">Reset to last used location</string>
++  <string name="save_without_asking">Save without asking</string>
++  <string name="save_without_asking_footer">Attachments are saved into the download folder without a confirmation dialog. Existing files are never overwritten.</string>
++  <string name="file_saved_to">Saved to %s</string>
+ </resources>
+\ No newline at end of file
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index f08d53aa4..a7e3df43f 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -3076,4 +3076,28 @@
+     <string name="shift_enter_key_combination">Shift + Enter</string>
+     <string name="ctrl_enter_key_combination">Ctrl + Enter</string>
+     <string name="alt_enter_key_combination">Alt + Enter</string>
++    <string name="settings_desktop_storage">存储</string>
++    <string name="data_directory">数据文件夹</string>
++    <string name="data_directory_default">默认位置</string>
++    <string name="data_directory_footer">数据库、附件和壁纸都保存在这里。更改后需要重启应用才会生效。</string>
++    <string name="data_directory_restart_required">重启应用后才会使用新的数据文件夹。</string>
++    <string name="data_directory_move_title">要移动数据文件夹吗？</string>
++    <string name="data_directory_move_text">要把现有数据复制到新文件夹吗？否则应用会在新位置以空文件夹启动，当前数据保持不动。</string>
++    <string name="data_directory_move_copy">复制数据</string>
++    <string name="data_directory_move_empty">使用空文件夹</string>
++    <string name="data_directory_same">所选文件夹就是当前使用的文件夹。</string>
++    <string name="data_directory_not_empty">所选文件夹不是空的。请选择空文件夹或它的上级目录。</string>
++    <string name="data_directory_inside_source">新文件夹不能位于当前数据文件夹内部。</string>
++    <string name="data_directory_source_inside_target">当前数据文件夹不能位于新文件夹内部。</string>
++    <string name="data_directory_copy_failed">复制数据失败：%s</string>
++    <string name="data_directory_copied">数据已复制到 %s</string>
++    <string name="data_directory_reset">恢复默认位置</string>
++    <string name="data_directory_cannot_create">无法创建文件夹：%s</string>
++    <string name="data_directory_arg_overrides">数据文件夹由启动参数 --data-dir 指定，优先级高于此设置。请在不带该参数的情况下重启应用，再在这里选择文件夹。</string>
++    <string name="download_directory">下载文件夹</string>
++    <string name="download_directory_footer">保存对话框会打开这个文件夹。留空则使用上次使用的位置。</string>
++    <string name="download_directory_reset">恢复为上次使用的位置</string>
++    <string name="save_without_asking">保存时不再询问</string>
++    <string name="save_without_asking_footer">附件会直接保存到下载文件夹，不再弹出对话框。已存在的文件永远不会被覆盖。</string>
++    <string name="file_saved_to">已保存到 %s</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/AppLinks.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/AppLinks.kt
+index 067d4edfd..4443c290f 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/AppLinks.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/AppLinks.kt
+@@ -1,5 +1,6 @@
+ package chat.simplex.common
+ 
++import chat.simplex.common.platform.argsWithoutDataDir
+ import chat.simplex.common.platform.chatModel
+ import chat.simplex.common.views.chatlist.isAppLink
+ import chat.simplex.common.views.chatlist.isConnectionLink
+@@ -12,8 +13,9 @@ internal const val MAX_LINK_BYTES = 8192
+ internal fun isAcceptedLink(uri: String): Boolean =
+   uri.toByteArray(Charsets.UTF_8).size <= MAX_LINK_BYTES && (isAppLink(uri) || isConnectionLink(uri))
+ 
++// --data-dir is removed first, otherwise its value counts as a second argument and the link is lost.
+ fun linkFromArgs(args: Array<String>): String? =
+-  args.singleOrNull()?.takeIf(::isAcceptedLink)
++  argsWithoutDataDir(args).singleOrNull()?.takeIf(::isAcceptedLink)
+ 
+ // The link is stored before showWindow, so a failure to show the window cannot lose it.
+ internal fun openDesktopLink(uri: String) {
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
+index 0a197f4da..fd47d8078 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
+@@ -288,6 +288,8 @@ data class DialogParams(
+   val allowMultiple: Boolean = false,
+   val fileFilter: ((File?) -> Boolean)? = null,
+   val fileFilterDescription: String = "",
++  // Folder the dialog opens in; null keeps the chooser's own last location.
++  val initialDir: File? = null,
+ )
+ 
+ class DialogState<T> {
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt
+new file mode 100644
+index 000000000..cca556fc4
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt
+@@ -0,0 +1,145 @@
++package chat.simplex.common.platform
++
++import java.io.File
++import java.io.IOException
++import java.nio.file.Files
++import java.nio.file.StandardCopyOption
++
++// Spec: spec/services/files.md#dataDirResolution
++internal const val DATA_DIR_ARG = "--data-dir"
++internal const val DATA_DIR_POINTER_FILE = "data_dir"
++
++/**
++* Pickers write the chosen folder here, so the pointer survives moving the data itself: the config
++* folder must not depend on the data folder, otherwise moving the data would lose the pointer.
++* */
++internal val dataDirPointerFile: File get() = File(desktopPlatform.configPath, DATA_DIR_POINTER_FILE)
++
++// Set from main before anything reads `dataDir`; the data folder is fixed for the whole process.
++internal var desktopLaunchArgs: Array<String> = emptyArray()
++
++internal enum class DataDirSource { ARGUMENT, POINTER, DEFAULT }
++
++internal data class ResolvedDataDir(val dir: File, val source: DataDirSource)
++
++internal fun parseDataDirArg(args: Array<String>): String? {
++  var result: String? = null
++  var i = 0
++  while (i < args.size) {
++    val arg = args[i]
++    when {
++      arg == DATA_DIR_ARG -> {
++        // A missing value would otherwise silently make the next flag the folder.
++        result = args.getOrNull(i + 1)?.takeIf { it.isNotBlank() && !it.startsWith("--") }
++        i += 2
++      }
++      arg.startsWith("$DATA_DIR_ARG=") -> {
++        result = arg.removePrefix("$DATA_DIR_ARG=").takeIf { it.isNotBlank() }
++        i++
++      }
++      else -> i++
++    }
++  }
++  return result
++}
++
++// The launch link is the only argument that is not a flag, so it has to be picked out of the rest.
++internal fun argsWithoutDataDir(args: Array<String>): Array<String> {
++  val result = ArrayList<String>(args.size)
++  var i = 0
++  while (i < args.size) {
++    val arg = args[i]
++    when {
++      arg == DATA_DIR_ARG -> i += 2
++      arg.startsWith("$DATA_DIR_ARG=") -> i++
++      else -> {
++        result.add(arg)
++        i++
++      }
++    }
++  }
++  return result.toTypedArray()
++}
++
++internal fun readDataDirPointer(pointerFile: File): String? =
++  try {
++    if (pointerFile.isFile) pointerFile.readText().trim().ifEmpty { null } else null
++  } catch (e: IOException) {
++    Log.w(TAG, "data dir: cannot read pointer: ${e.message}")
++    null
++  }
++
++internal fun resolveDataDir(defaultDir: File, args: Array<String>, pointerFile: File): ResolvedDataDir {
++  parseDataDirArg(args)?.let { return ResolvedDataDir(File(it).absoluteFile, DataDirSource.ARGUMENT) }
++  val pointer = readDataDirPointer(pointerFile)?.let { File(it).absoluteFile }
++  if (pointer != null && pointer.path != defaultDir.absoluteFile.path) {
++    return ResolvedDataDir(pointer, DataDirSource.POINTER)
++  }
++  return ResolvedDataDir(defaultDir.absoluteFile, DataDirSource.DEFAULT)
++}
++
++/**
++* Stored with a temporary file and a move so a crash cannot leave a half-written path that reads as
++* a different folder. Passing null removes the pointer and returns to the platform default.
++* */
++internal fun writeDataDirPointer(pointerFile: File, path: String?): Boolean =
++  try {
++    pointerFile.parentFile.mkdirs()
++    if (path == null) {
++      pointerFile.delete()
++    } else {
++      val tmp = File(pointerFile.parentFile, "${pointerFile.name}.tmp")
++      tmp.writeText(path + "\n")
++      Files.move(tmp.toPath(), pointerFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
++    }
++    true
++  } catch (e: IOException) {
++    Log.e(TAG, "data dir: cannot write pointer: ${e.message}")
++    false
++  }
++
++internal enum class DataDirMoveCheck { OK, SAME_DIRECTORY, TARGET_NOT_EMPTY, TARGET_INSIDE_SOURCE, SOURCE_INSIDE_TARGET }
++
++/**
++* [targetEntries] is passed instead of listing the folder here, so the rules are testable without
++* touching the disk.
++* */
++internal fun checkDataDirMove(from: File, to: File, targetEntries: List<String>): DataDirMoveCheck {
++  val source = from.absoluteFile
++  val target = to.absoluteFile
++  return when {
++    source.path == target.path -> DataDirMoveCheck.SAME_DIRECTORY
++    target.startsWith(source) -> DataDirMoveCheck.TARGET_INSIDE_SOURCE
++    source.startsWith(target) -> DataDirMoveCheck.SOURCE_INSIDE_TARGET
++    targetEntries.isNotEmpty() -> DataDirMoveCheck.TARGET_NOT_EMPTY
++    else -> DataDirMoveCheck.OK
++  }
++}
++
++// The lock and the show signals describe this run only, a copy would make a second instance misbehave.
++internal val dataDirCopyExclusions: Set<String> = setOf("simplex.started")
++
++internal fun copyDataDir(from: File, to: File, onCopied: (File) -> Unit = {}) {
++  val source = from.absoluteFile
++  val target = to.absoluteFile
++  source.walkTopDown().forEach { file ->
++    if (file == source) return@forEach
++    val relative = file.relativeTo(source).path
++    if (relative in dataDirCopyExclusions || relative.substringAfterLast(File.separator) in dataDirCopyExclusions) return@forEach
++    val dest = File(target, relative)
++    if (file.isDirectory) {
++      dest.mkdirs()
++    } else if (file.isFile) {
++      dest.parentFile?.mkdirs()
++      Files.copy(file.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
++      onCopied(file)
++    }
++  }
++}
++
++internal fun dataDirEntries(dir: File): List<String> =
++  try {
++    dir.list()?.toList() ?: emptyList()
++  } catch (e: SecurityException) {
++    emptyList()
++  }
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt
+new file mode 100644
+index 000000000..e05abf843
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt
+@@ -0,0 +1,32 @@
++package chat.simplex.common.platform
++
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.views.helpers.uniqueCombine
++import java.io.File
++
++// Spec: spec/services/files.md#downloadDir
++internal fun defaultDownloadDir(): File = File(System.getProperty("user.home"), "Downloads")
++
++internal fun configuredDownloadDir(): File? =
++  appPrefs.downloadDir.get()?.takeIf { it.isNotBlank() }?.let(::File)
++
++// Falls back to the platform default when the configured folder is gone (a removed or unmounted
++// volume), so saving keeps working instead of failing on every file.
++internal fun downloadDirOrDefault(): File {
++  val configured = configuredDownloadDir()
++  if (configured != null && (configured.isDirectory || configured.mkdirs())) return configured
++  return defaultDownloadDir().also { it.mkdirs() }
++}
++
++// Saving without a dialog needs a folder the user chose, so the default folder alone is not enough.
++internal fun silentSaveDir(): File? =
++  if (appPrefs.saveWithoutAsking.get() && configuredDownloadDir() != null) downloadDirOrDefault() else null
++
++/**
++* Silent saves must never overwrite: a name already taken (by a file or a folder) gets a numeric
++* suffix.
++* */
++internal fun silentSaveTarget(dir: File, fileName: String): File {
++  val name = fileName.trim().ifEmpty { "file" }
++  return if (File(dir, name).exists()) File(dir, uniqueCombine(name, dir)) else File(dir, name)
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
+index 970876c7d..21c038fba 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
+@@ -9,7 +9,8 @@ import java.awt.Desktop
+ import java.io.*
+ import java.net.URI
+ 
+-actual val dataDir: File = File(desktopPlatform.dataPath)
++// Spec: spec/services/files.md#dataDirResolution — resolved once, before the core opens the database.
++actual val dataDir: File = resolveDataDir(File(desktopPlatform.dataPath), desktopLaunchArgs, dataDirPointerFile).dir
+ // No deleteOnExit() here: a transient second instance also inits this val, and its exit
+ // would delete the shared folder while the primary runs. Registered in Main instead.
+ actual val tmpDir: File = File(System.getProperty("java.io.tmpdir") + File.separator + "simplex")
+@@ -58,6 +59,8 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
+ 
+ actual class FileChooserLauncher actual constructor() {
+   var getContent: Boolean = false
++  actual var attachmentSave: Boolean = false
++  actual var chooseDirectory: Boolean = false
+   lateinit var onResult: (URI?) -> Unit
+ 
+   constructor(getContent: Boolean, onResult: (URI?) -> Unit): this() {
+@@ -76,8 +79,22 @@ actual class FileChooserLauncher actual constructor() {
+       res = simplexWindowState.openDialog.awaitResult(params)
+     } else {
+       val filename = saveDialogFileName(input)
+-      res = simplexWindowState.saveDialog.awaitResult(DialogParams(filename = filename))
+-      if (res != null && res.isDirectory) {
++      val silentDir = if (attachmentSave) silentSaveDir() else null
++      if (silentDir != null) {
++        val target = silentSaveTarget(silentDir, filename)
++        showToast(generalGetString(MR.strings.file_saved_to).format(target.absolutePath))
++        onResult(target.toURI())
++        return
++      }
++      res = simplexWindowState.saveDialog.awaitResult(
++        DialogParams(
++          filename = if (chooseDirectory) null else filename,
++          initialDir = configuredDownloadDir()?.takeIf { it.isDirectory },
++        )
++      )
++      // A folder is the answer itself when a folder was asked for; for files the chooser may return
++      // the parent folder, in which case the name goes inside it.
++      if (res != null && res.isDirectory && !chooseDirectory) {
+         res = File(res, filename)
+       }
+     }
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/helpers/DefaultDialog.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/helpers/DefaultDialog.desktop.kt
+index 7b5d0ae37..da4703966 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/helpers/DefaultDialog.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/helpers/DefaultDialog.desktop.kt
+@@ -57,9 +57,9 @@ fun FrameWindowScope.FileDialogChooser(
+   onResult: (result: List<File>) -> Unit
+ ) {
+   if (desktopPlatform.isLinux() || desktopPlatform.isWindows()) {
+-    FileDialogChooserMultiple(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.fileFilterDescription, onResult)
++    FileDialogChooserMultiple(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.fileFilterDescription, params.initialDir, onResult)
+   } else {
+-    FileDialogAwt(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, onResult)
++    FileDialogAwt(title, isLoad, params.filename, params.allowMultiple, params.fileFilter, params.initialDir, onResult)
+   }
+ }
+ 
+@@ -71,6 +71,7 @@ fun FrameWindowScope.FileDialogChooserMultiple(
+   allowMultiple: Boolean,
+   fileFilter: ((File?) -> Boolean)? = null,
+   fileFilterDescription: String? = null,
++  initialDir: File? = null,
+   onResult: (result: List<File>) -> Unit
+ ) {
+   val scope = rememberCoroutineScope()
+@@ -94,6 +95,10 @@ fun FrameWindowScope.FileDialogChooserMultiple(
+       fileChooser.dialogTitle = title
+       fileChooser.isMultiSelectionEnabled = allowMultiple && isLoad
+       fileChooser.isAcceptAllFileFilterUsed = fileFilter == null
++      // Set before the selected file, so opening a folder that contains the name keeps that file chosen.
++      if (initialDir != null && initialDir.isDirectory) {
++        fileChooser.currentDirectory = initialDir
++      }
+       // Only install the glob bypass for the real file-save case (filename != null). When filename
+       // is null the dialog runs in DIRECTORIES_ONLY mode (e.g. "Save QR code as image"), where the
+       // Save button must approve the selected directory — the literal-filename handler would instead
+@@ -112,7 +117,7 @@ fun FrameWindowScope.FileDialogChooserMultiple(
+         fileChooser.showOpenDialog(window)
+       } else {
+         if (filename != null) {
+-          fileChooser.selectedFile = File(filename)
++          fileChooser.selectedFile = if (initialDir != null && initialDir.isDirectory) File(initialDir, filename) else File(filename)
+         } else {
+           fileChooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+         }
+@@ -176,6 +181,7 @@ private fun FrameWindowScope.FileDialogAwt(
+   filename: String?,
+   allowMultiple: Boolean,
+   fileFilter: ((File?) -> Boolean)? = null,
++  initialDir: File? = null,
+   onResult: (result: List<File>) -> Unit
+ ) = AwtWindow(
+   create = {
+@@ -196,6 +202,11 @@ private fun FrameWindowScope.FileDialogAwt(
+       if (!isLoad && filename != null) {
+         this.file = filename
+       }
++      // FileDialog has a single "directory" field; set it before the file so the name is kept.
++      if (initialDir != null && initialDir.isDirectory) {
++        this.directory = initialDir.absolutePath
++        if (!isLoad && filename != null) this.file = filename
++      }
+       if (fileFilter != null) {
+         this.setFilenameFilter { dir, file ->
+           fileFilter(File(dir.absolutePath + File.separator + file))
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DataDirActions.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DataDirActions.kt
+new file mode 100644
+index 000000000..7edc54fa6
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DataDirActions.kt
+@@ -0,0 +1,128 @@
++package chat.simplex.common.views.usersettings
++
++import androidx.compose.foundation.layout.Row
++import androidx.compose.material.*
++import androidx.compose.runtime.*
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.platform.*
++import chat.simplex.common.views.helpers.*
++import chat.simplex.res.*
++import dev.icerock.moko.resources.StringResource
++import java.io.File
++import java.io.IOException
++
++internal suspend fun FileChooserLauncher.launchDirectory() {
++  chooseDirectory = true
++  launch("")
++}
++
++internal fun dataDirSource(): DataDirSource =
++  resolveDataDir(File(desktopPlatform.dataPath), desktopLaunchArgs, dataDirPointerFile).source
++
++/**
++* Validates the picked folder before touching anything: copying into a nested folder or into an
++* already used one would either loop or mix two profiles. A launch argument wins over the pointer,
++* so switching from it is refused instead of silently doing nothing on the next start.
++* */
++internal fun changeDataDir(target: File, currentDataDir: File) {
++  val check = checkDataDirMove(currentDataDir, target, dataDirEntries(target))
++  when (check) {
++    DataDirMoveCheck.SAME_DIRECTORY -> toast(MR.strings.data_directory_same)
++    DataDirMoveCheck.TARGET_INSIDE_SOURCE -> toast(MR.strings.data_directory_inside_source)
++    DataDirMoveCheck.SOURCE_INSIDE_TARGET -> toast(MR.strings.data_directory_source_inside_target)
++    DataDirMoveCheck.TARGET_NOT_EMPTY -> toast(MR.strings.data_directory_not_empty)
++    DataDirMoveCheck.OK -> {
++      if (parseDataDirArg(desktopLaunchArgs) != null) {
++        // A stored pointer would be ignored while the argument is passed, so say it instead of
++        // writing a setting that appears to have no effect.
++        AlertManager.shared.showAlertDialog(
++          title = generalGetString(MR.strings.data_directory),
++          text = generalGetString(MR.strings.data_directory_arg_overrides),
++        )
++        return
++      }
++      askMoveDataDir(target, currentDataDir)
++    }
++  }
++}
++
++private fun toast(res: StringResource) =
++  AlertManager.shared.showAlertMsg(generalGetString(MR.strings.data_directory), generalGetString(res))
++
++private fun askMoveDataDir(target: File, currentDataDir: File) {
++  AlertManager.shared.showAlertDialogButtons(
++    title = generalGetString(MR.strings.data_directory_move_title),
++    text = generalGetString(MR.strings.data_directory_move_text),
++  ) {
++    Row {
++      TextButton({ AlertManager.shared.hideAlert(); applyDataDir(target, currentDataDir, copyData = false) }) {
++        Text(generalGetString(MR.strings.data_directory_move_empty))
++      }
++      TextButton({ AlertManager.shared.hideAlert(); applyDataDir(target, currentDataDir, copyData = true) }) {
++        Text(generalGetString(MR.strings.data_directory_move_copy))
++      }
++    }
++  }
++}
++
++/**
++* The pointer is written only after a successful copy, so a failed or interrupted copy leaves the
++* app on the current folder on the next start.
++* */
++private fun applyDataDir(target: File, currentDataDir: File, copyData: Boolean) {
++  withLongRunningApi {
++    try {
++      target.mkdirs()
++      if (!target.isDirectory) {
++        AlertManager.shared.showAlertMsg(
++          generalGetString(MR.strings.data_directory),
++          generalGetString(MR.strings.data_directory_cannot_create).format(target.path)
++        )
++        return@withLongRunningApi
++      }
++      if (copyData) {
++        copyDataDir(currentDataDir, target)
++      }
++      if (writeDataDirPointer(dataDirPointerFile, target.path)) {
++        if (copyData) {
++          AlertManager.shared.showAlertMsg(
++            generalGetString(MR.strings.data_directory_move_title),
++            generalGetString(MR.strings.data_directory_copied).format(target.path) + "\n\n" +
++              generalGetString(MR.strings.data_directory_restart_required)
++          )
++        } else {
++          AlertManager.shared.showAlertMsg(
++            generalGetString(MR.strings.data_directory),
++            generalGetString(MR.strings.data_directory_restart_required)
++          )
++        }
++      }
++    } catch (e: IOException) {
++      Log.e(TAG, "data dir: switch failed: ${e.stackTraceToString()}")
++      AlertManager.shared.showAlertMsg(
++        generalGetString(MR.strings.data_directory),
++        generalGetString(MR.strings.data_directory_copy_failed).format(e.message ?: e.toString())
++      )
++    }
++  }
++}
++
++internal fun resetDataDir() {
++  if (writeDataDirPointer(dataDirPointerFile, null)) {
++    AlertManager.shared.showAlertMsg(
++      generalGetString(MR.strings.data_directory),
++      generalGetString(MR.strings.data_directory_restart_required)
++    )
++  }
++}
++
++internal fun setDownloadDir(dir: File) {
++  if (dir.isDirectory || dir.mkdirs()) {
++    appPrefs.downloadDir.set(dir.path)
++  } else {
++    AlertManager.shared.showAlertMsg(
++      generalGetString(MR.strings.download_directory),
++      generalGetString(MR.strings.data_directory_cannot_create).format(dir.path)
++    )
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt
+new file mode 100644
+index 000000000..7589cd07e
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt
+@@ -0,0 +1,90 @@
++package chat.simplex.common.views.usersettings
++
++import SectionDividerSpaced
++import SectionItemView
++import SectionTextFooter
++import SectionView
++import TextIconSpaced
++import androidx.compose.foundation.layout.*
++import androidx.compose.material.*
++import androidx.compose.ui.Modifier
++import androidx.compose.runtime.*
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.platform.*
++import chat.simplex.common.views.helpers.*
++import chat.simplex.res.*
++import dev.icerock.moko.resources.compose.painterResource
++import dev.icerock.moko.resources.compose.stringResource
++import java.io.File
++import java.net.URI
++
++/**
++* Desktop-only "Storage" section: where the data lives and where files are saved.
++* Spec: product/views/settings.md#storage-section-desktop-only
++* */
++@Composable
++actual fun DesktopStorageSection() {
++  val currentDataDir = remember { dataDir }
++  val source = remember { dataDirSource() }
++  val downloadDir = remember { appPrefs.downloadDir.state }
++  val chooseDataDir = rememberFileChooserLauncher(false) { to: URI? ->
++    if (to != null) changeDataDir(File(to.toFile().absolutePath), currentDataDir)
++  }
++  val chooseDownloadDir = rememberFileChooserLauncher(false) { to: URI? ->
++    if (to != null) setDownloadDir(File(to.toFile().absolutePath))
++  }
++
++  SectionDividerSpaced()
++  SectionView(stringResource(MR.strings.settings_desktop_storage)) {
++    SectionItemView({
++      withLongRunningApi { chooseDataDir.launchDirectory() }
++    }) {
++      Icon(painterResource(MR.images.ic_folder_open), null, tint = MaterialTheme.colors.secondary)
++      TextIconSpaced()
++      Column(Modifier.weight(1f)) {
++        Text(stringResource(MR.strings.data_directory))
++        Text(
++          currentDataDir.path,
++          color = MaterialTheme.colors.secondary,
++          style = MaterialTheme.typography.caption,
++          maxLines = 2
++        )
++      }
++    }
++    if (source != DataDirSource.DEFAULT) {
++      SectionItemView({ resetDataDir() }) {
++        Text(stringResource(MR.strings.data_directory_reset), color = MaterialTheme.colors.secondary)
++      }
++    }
++    SectionTextFooter(stringResource(MR.strings.data_directory_footer))
++
++    SectionItemView({
++      withLongRunningApi { chooseDownloadDir.launchDirectory() }
++    }) {
++      Icon(painterResource(MR.images.ic_folder_open), null, tint = MaterialTheme.colors.secondary)
++      TextIconSpaced()
++      Column(Modifier.weight(1f)) {
++        Text(stringResource(MR.strings.download_directory))
++        Text(
++          downloadDir.value ?: downloadDirOrDefault().path,
++          color = MaterialTheme.colors.secondary,
++          style = MaterialTheme.typography.caption,
++          maxLines = 2
++        )
++      }
++    }
++    if (downloadDir.value != null) {
++      SectionItemView({ appPrefs.downloadDir.set(null) }) {
++        Text(stringResource(MR.strings.download_directory_reset), color = MaterialTheme.colors.secondary)
++      }
++    }
++    SectionTextFooter(stringResource(MR.strings.download_directory_footer))
++
++    SettingsPreferenceItem(
++      painterResource(MR.images.ic_download),
++      stringResource(MR.strings.save_without_asking),
++      appPrefs.saveWithoutAsking
++    )
++    SectionTextFooter(stringResource(MR.strings.save_without_asking_footer))
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt b/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt
+new file mode 100644
+index 000000000..40eacc0d7
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt
+@@ -0,0 +1,148 @@
++package chat.simplex.app
++
++import chat.simplex.common.platform.DataDirMoveCheck
++import chat.simplex.common.platform.DataDirSource
++import chat.simplex.common.platform.argsWithoutDataDir
++import chat.simplex.common.platform.checkDataDirMove
++import chat.simplex.common.platform.copyDataDir
++import chat.simplex.common.platform.dataDirCopyExclusions
++import chat.simplex.common.platform.parseDataDirArg
++import chat.simplex.common.platform.readDataDirPointer
++import chat.simplex.common.platform.resolveDataDir
++import chat.simplex.common.platform.silentSaveTarget
++import chat.simplex.common.platform.writeDataDirPointer
++import java.io.File
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++class DataDirTest {
++  @Test
++  fun parsesArgumentInBothForms() {
++    assertEquals("/data/simplex", parseDataDirArg(arrayOf("--data-dir", "/data/simplex")))
++    assertEquals("/data/simplex", parseDataDirArg(arrayOf("--data-dir=/data/simplex")))
++  }
++
++  @Test
++  fun ignoresArgumentWithoutValueOrWithAnotherFlag() {
++    assertNull(parseDataDirArg(arrayOf()))
++    assertNull(parseDataDirArg(arrayOf("--data-dir")))
++    assertNull(parseDataDirArg(arrayOf("--data-dir", "--other")))
++    assertNull(parseDataDirArg(arrayOf("--data-dir=")))
++    assertNull(parseDataDirArg(arrayOf("--data-dir", " ")))
++  }
++
++  @Test
++  fun keepsTheLastWinningArgument() {
++    assertEquals("/b", parseDataDirArg(arrayOf("--data-dir", "/a", "--data-dir=/b")))
++    // skipped values are not re-read as flags
++    assertNull(parseDataDirArg(arrayOf("--data-dir", "--data-dir=/b")))
++  }
++
++  @Test
++  fun stripsTheArgumentFromLinkDetection() {
++    val link = "simplex:/contact#/?v=2-7"
++    assertEquals(listOf(link), argsWithoutDataDir(arrayOf("--data-dir", "/data", link)).toList())
++    assertEquals(listOf(link), argsWithoutDataDir(arrayOf("--data-dir=/data", link)).toList())
++    assertEquals(emptyList(), argsWithoutDataDir(arrayOf("--data-dir", "/data")).toList())
++    assertEquals(listOf(link), argsWithoutDataDir(arrayOf(link)).toList())
++  }
++
++  @Test
++  fun argumentWinsOverPointerAndDefault() = withTempDir { dir ->
++    val pointer = File(dir.toFile(), "data_dir")
++    pointer.writeText("/from/pointer\n")
++    val defaultDir = File(dir.toFile(), "default")
++
++    val byArg = resolveDataDir(defaultDir, arrayOf("--data-dir", "/from/arg"), pointer)
++    assertEquals(DataDirSource.ARGUMENT, byArg.source)
++    assertEquals("/from/arg", byArg.dir.path)
++
++    val byPointer = resolveDataDir(defaultDir, arrayOf(), pointer)
++    assertEquals(DataDirSource.POINTER, byPointer.source)
++    assertEquals("/from/pointer", byPointer.dir.path)
++  }
++
++  @Test
++  fun pointerEqualToDefaultIsReportedAsDefault() = withTempDir { dir ->
++    val defaultDir = File(dir.toFile(), "default")
++    val pointer = File(dir.toFile(), "data_dir")
++    pointer.writeText(defaultDir.path + "\n")
++    assertEquals(DataDirSource.DEFAULT, resolveDataDir(defaultDir, arrayOf(), pointer).source)
++  }
++
++  @Test
++  fun missingOrBlankPointerFallsBackToDefault() = withTempDir { dir ->
++    val defaultDir = File(dir.toFile(), "default")
++    val pointer = File(dir.toFile(), "data_dir")
++    assertEquals(DataDirSource.DEFAULT, resolveDataDir(defaultDir, arrayOf(), pointer).source)
++    pointer.writeText("   \n")
++    assertEquals(DataDirSource.DEFAULT, resolveDataDir(defaultDir, arrayOf(), pointer).source)
++    assertNull(readDataDirPointer(pointer))
++  }
++
++  @Test
++  fun pointerRoundTripAndReset() = withTempDir { dir ->
++    val pointer = File(dir.toFile(), "data_dir")
++    assertTrue(writeDataDirPointer(pointer, "/some/where"))
++    assertEquals("/some/where", readDataDirPointer(pointer))
++    assertTrue(writeDataDirPointer(pointer, "/other"))
++    assertEquals("/other", readDataDirPointer(pointer))
++    assertTrue(writeDataDirPointer(pointer, null))
++    assertNull(readDataDirPointer(pointer))
++    assertEquals(emptyList(), dir.toFile().list()!!.filter { it.endsWith(".tmp") })
++  }
++
++  @Test
++  fun rejectsUnusableTargets() {
++    val source = File("/data/simplex")
++    assertEquals(DataDirMoveCheck.SAME_DIRECTORY, checkDataDirMove(source, File("/data/simplex"), emptyList()))
++    assertEquals(DataDirMoveCheck.TARGET_INSIDE_SOURCE, checkDataDirMove(source, File("/data/simplex/new"), emptyList()))
++    assertEquals(DataDirMoveCheck.SOURCE_INSIDE_TARGET, checkDataDirMove(source, File("/data"), emptyList()))
++    assertEquals(DataDirMoveCheck.TARGET_NOT_EMPTY, checkDataDirMove(source, File("/new"), listOf("something")))
++    assertEquals(DataDirMoveCheck.OK, checkDataDirMove(source, File("/new"), emptyList()))
++  }
++
++  @Test
++  fun copiesTreeButNotTheInstanceLock() = withTempDir { dir ->
++    val source = File(dir.toFile(), "source")
++    val target = File(dir.toFile(), "target")
++    File(source, "simplex_v1_files/nested").mkdirs()
++    File(source, "simplex_v1_chat.db").writeText("db")
++    File(source, "simplex_v1_files/nested/file.bin").writeText("payload")
++    File(source, "simplex.started").writeText("lock")
++
++    copyDataDir(source, target)
++
++    assertEquals("db", File(target, "simplex_v1_chat.db").readText())
++    assertEquals("payload", File(target, "simplex_v1_files/nested/file.bin").readText())
++    assertTrue(!File(target, "simplex.started").exists())
++    assertTrue("simplex.started" in dataDirCopyExclusions)
++    // the source is left untouched, so a failed switch keeps working
++    assertTrue(File(source, "simplex.started").exists())
++  }
++
++  @Test
++  fun silentSaveNeverOverwrites() = withTempDir { dir ->
++    val folder = dir.toFile()
++    assertEquals(File(folder, "report.pdf"), silentSaveTarget(folder, "report.pdf"), "free name is used as is")
++
++    File(folder, "report.pdf").writeText("first")
++    val second = silentSaveTarget(folder, "report.pdf")
++    assertEquals(File(folder, "report_1.pdf"), second)
++    File(folder, "report_1.pdf").writeText("second")
++    assertEquals(File(folder, "report_2.pdf"), silentSaveTarget(folder, "report.pdf"))
++  }
++
++  @Test
++  fun silentSaveAvoidsFoldersAndBlankNames() = withTempDir { dir ->
++    val folder = dir.toFile()
++    File(folder, "taken").mkdirs()
++    assertEquals(File(folder, "taken_1"), silentSaveTarget(folder, "taken"))
++
++    assertEquals(File(folder, "file"), silentSaveTarget(folder, "   "), "blank names fall back to a literal name")
++    File(folder, "file").writeText("x")
++    assertEquals(File(folder, "file_1"), silentSaveTarget(folder, "   "))
++  }
++}
+diff --git a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
+index 46640b3db..3dad6dcb0 100644
+--- a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
++++ b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
+@@ -25,6 +25,8 @@ import java.io.File
+ 
+ fun main(args: Array<String>) {
+   try {
++    // Must be set before any read of dataDir (single-instance lock, core, files).
++    desktopLaunchArgs = args
+     val link = linkFromArgs(args)
+     if (!acquireSingleInstance(link)) return
+     link?.let { chatModel.appOpenUrl.value = null to it }
+diff --git a/apps/multiplatform/plans/2026-11-17-desktop-data-and-download-folders.md b/apps/multiplatform/plans/2026-11-17-desktop-data-and-download-folders.md
+new file mode 100644
+index 000000000..406bda929
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-11-17-desktop-data-and-download-folders.md
+@@ -0,0 +1,116 @@
++# Custom data and download folders on desktop
++
++Date: 2026-11-17 · Baseline: SimpleX Chat 7.1.4 · Scope: `apps/multiplatform` + `desktop/` (client only)
++
++## 1. Problem statement
++
++The desktop app keeps its database, attachments, wallpapers, core temp folder and single-instance lock
++under one folder that was hard-coded in `DesktopPlatform` (`dataPath`: `~/.local/share/simplex`,
++`%AppData%\SimpleX`, or the macOS Application Support folder). Users can only move their data by hand,
++and the app can never live on a different volume — a real limitation when the home partition is small
++or the data belongs on an encrypted, synced or externally mounted disk.
++
++Saving files has a related but separate gap: `FileChooserLauncher` always opens the platform save
++dialog, so there is no "remembered" folder and no way to save a received file without a dialog.
++
++## 2. Requirements (confirmed with the user)
++
++1. Data folder: in-app switch, with the option to copy the existing data or start with the empty
++   folder, and an explicit restart requirement.
++2. Data folder: additionally overridable with a `--data-dir` launch argument.
++3. Download folder: the save dialog opens there, **and** an optional "save without asking" mode.
++4. When switching, the whole data folder moves (database, attachments, wallpapers, remote hosts,
++   core temp) — the config folder stays put.
++5. Full workflow: implementation, tests, product/spec docs, plan record and a `diff/` patch.
++
++## 3. Key constraint: the folder must be known before anything reads it
++
++`dataDir` is an `actual val` evaluated on first access, and everything derives from it: the
++single-instance lock (`simplex.started`), `dbAbsolutePrefixPath` passed to `chatMigrateInit`,
++`filesDir`/`appFilesDir`, `wallpapersDir`, `coreTmpDir`. The Haskell core binds the database path at
++`initChatController`, so the folder cannot change inside a running process; a restart is the only
++correct semantics. That is why the settings flow always ends with a restart notice rather than an
++"applied" message.
++
++The pointer that remembers the chosen folder therefore lives in the **config** folder
++(`<configPath>/data_dir`), which does not depend on the data folder. Storing it inside the data folder
++would lose the pointer exactly when the data moves.
++
++## 4. Design
++
++### Resolution order (`DataDir.kt`)
++
++| Priority | Source | Notes |
++|---|---|---|
++| 1 | `--data-dir <path>` / `--data-dir=<path>` | `parseDataDirArg`; `argsWithoutDataDir` strips it before link detection so a link passed in the same launch is still recognised |
++| 2 | `<configPath>/data_dir` | One line with the absolute path; a blank or unreadable pointer falls back to the default |
++| 3 | `desktopPlatform.dataPath` | The previous hard-coded behaviour |
++
++`desktopLaunchArgs` is set as the first statement of `main` (before `acquireSingleInstance`, which
++already reads `dataDir`). A pointer equal to the default path is reported as `DEFAULT`, so the reset
++row disappears once the user is back on the default. The pointer is written through a temporary file
++and a move; `null` deletes it.
++
++### Switching (`DesktopStorageSection.kt`, `DataDirActions.kt`)
++
++- `checkDataDirMove` rejects the same folder, a folder nested in the current one, a parent of it, and
++  a non-empty folder, each with its own message.
++- The app asks "copy data / use empty folder". Copying keeps the source untouched and excludes
++  `simplex.started` (the running instance's lock) plus the `simplex.show` signals; the pointer is
++  written only after the copy succeeds, so an interrupted copy leaves the next start on the current
++  folder.
++- When the folder came from `--data-dir`, the argument wins on every start; the app explains that
++  instead of writing a pointer the next start would ignore.
++
++### Download folder (`DownloadDir.kt`)
++
++- `downloadDir` (`"DesktopDownloadDir"`) is the save dialog's initial folder; `null` keeps the
++  chooser's own last location. A configured folder that disappeared (unmounted volume) falls back to
++  the platform default instead of failing every save.
++- `saveWithoutAsking` (`"DesktopSaveWithoutAsking"`, off by default) saves chat attachments directly;
++  it requires a configured folder, because the platform default alone should not silently change where
++  files go. `silentSaveTarget` picks a numeric suffix when the name is taken, by a file or a folder.
++- Only attachments are silent: `FileChooserLauncher.attachmentSave` is set by `rememberSaveFileLauncher`.
++  The database archive and theme export keep their dialogs.
++
++None of this is in `AppSettings`: both values are machine-specific paths (same reasoning as the
++desktop Enter-key bindings).
++
++## 5. Files changed
++
++| File | Change |
++|---|---|
++| `common/src/desktopMain/.../platform/DataDir.kt` | New: argument parsing, pointer file, resolution, move checks, copy |
++| `common/src/desktopMain/.../platform/DownloadDir.kt` | New: download folder resolution, silent save target |
++| `common/src/desktopMain/.../platform/Files.desktop.kt` | `dataDir` from `resolveDataDir`; `attachmentSave`; dialog `initialDir`; silent save |
++| `common/src/desktopMain/.../views/usersettings/DesktopStorageSection.kt` | New: storage settings block |
++| `common/src/desktopMain/.../views/usersettings/DataDirActions.kt` | New: validation, copy confirmation, pointer write, restart notice |
++| `common/src/desktopMain/.../views/usersettings/SettingsView.desktop.kt` | (actual `DesktopStorageSection` lives in its own file) |
++| `common/src/commonMain/.../views/usersettings/SettingsView.kt` | `expect fun DesktopStorageSection()`, rendered after the message-sending block |
++| `common/src/androidMain/.../views/usersettings/SettingsView.android.kt` | Empty actual |
++| `common/src/commonMain/.../platform/Files.kt` | `FileChooserLauncher.attachmentSave` |
++| `common/src/androidMain/.../platform/Files.android.kt` | Android actual for the new property |
++| `common/src/commonMain/.../views/chat/item/CIFileView.kt` | `rememberSaveFileLauncher` marks the launcher as an attachment save |
++| `common/src/desktopMain/.../DesktopApp.kt` | `DialogParams.initialDir` |
++| `common/src/desktopMain/.../views/helpers/DefaultDialog.desktop.kt` | Both choosers honour `initialDir` |
++| `common/src/commonMain/.../model/SimpleXAPI.kt` | `downloadDir`, `saveWithoutAsking` |
++| `common/src/desktopMain/.../AppLinks.kt` | `linkFromArgs` strips `--data-dir` |
++| `desktop/src/jvmMain/.../desktop/Main.kt` | `desktopLaunchArgs = args` before any `dataDir` read |
++| `common/src/commonMain/moko-resources/{base,zh-rCN}/strings.xml` | Storage strings |
++
++## 6. Tests
++
++`common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`, 12 cases: both argument forms, missing
++values, last-wins and value-skipping, argument stripping for link detection, priority of argument over
++pointer over default, pointer equal to default, blank/missing pointer, pointer round-trip and reset
++(no leftover `.tmp`), the four rejection reasons, copying a tree without the instance lock, and silent
++save naming for free/taken/folder/blank names.
++
++Full `:common:desktopTest`: 48 classes, 450 tests, 0 failures (desktop + Android compilations also pass).
++
++## 7. Not done / deliberate limits
++
++- No automatic restart: restarting the app from inside itself is platform-specific and risky, so the
++  app asks the user (consistent with the existing database import flows).
++- The config folder is not customisable; that would need a bootstrap file outside both folders.
++- Migrating does not delete the old folder: keeping it is the safety net if the user changes their mind.
+diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
+index 22d151bec..a84051e07 100644
+--- a/apps/multiplatform/product/README.md
++++ b/apps/multiplatform/product/README.md
+@@ -223,6 +223,8 @@ Desktop-specific functionality not present on Android.
+ | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
+ | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
+ | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
++| Data folder | Custom data folder (`--data-dir`, stored pointer, default), with an optional copy and a restart notice | `common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt` |
++| Download folder | Save dialog folder and silent attachment saves that never overwrite | `common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt` |
+ 
+ ---
+ 
+diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
+index 0c9450fe5..8386986ac 100644
+--- a/apps/multiplatform/product/concepts.md
++++ b/apps/multiplatform/product/concepts.md
+@@ -66,6 +66,7 @@ This document provides a structured mapping between product-level concepts, thei
+ | PC45 | Rainbow Mode | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../ui/theme/Rainbow.kt` (`shiftHue`, `rainbowColors`, `rainbowAppColors`, `rainbowTextColor`, `rainbowCycleMillis`, `rainbowUpdateMillis`, `rainbowChatColorsActive`, `LocalRainbowPhase`, `rememberRainbowPhaseTimer`, `rememberRainbowPhase`, `rememberRainbowChatColors`, `rememberRainbowMessageTextColor`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme` publishes the phase, `SimpleXThemeOverride` applies it), `common/.../views/usersettings/Appearance.kt` (`CustomizeThemeColorsSection`), `common/.../views/chat/item/TextItemView.kt` (`MarkdownText` text color), `common/.../model/SimpleXAPI.kt` (`rainbowThemeColors`, `rainbowSpeed`, `rainbowChatColors`, `rainbowMessageText`, `rainbowLowPerformance`, `RainbowSpeed`) | N/A (client-only) |
+ | PC46 | Message Preview | [views/chat.md](views/chat.md) | [spec/client/compose.md](../spec/client/compose.md) | `common/.../views/chat/MessagePreviewView.kt` (`messagePreviewAvailable`, `MessagePreviewView`, `showMessagePreview`, `MessagePreviewButton`), `common/.../views/chat/SendMsgView.kt` (preview button next to the send button) | N/A (client-only) |
+ | PC47 | Chat Translation | [views/chat.md](views/chat.md), [views/settings.md](views/settings.md) | [spec/client/translation.md](../spec/client/translation.md), [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/client/compose.md](../spec/client/compose.md), [spec/state.md](../spec/state.md) | `common/.../translation/` (`TranslationService.kt`, `TranslationModels.kt`, `TranslationLang.kt`, `TranslationApi.kt`, `TranslationHttp.kt`), `common/.../model/SimpleXAPI.kt` (`AppPreferences.translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`), `common/.../views/chat/ComposeView.kt` (`ComposeState.translateOriginal`, `translateResult`), `common/.../views/chat/SendMsgView.kt` (translate button), `common/.../views/chat/item/ChatItemView.kt` and `FramedItemView.kt` (message-menu item and bilingual line below the message), `common/.../views/usersettings/SettingsView.kt` (`TranslationSettingsView` entry) | N/A (client-only) |
++| PC48 | Desktop Storage Folders | [views/settings.md](views/settings.md) | [spec/services/files.md](../spec/services/files.md), [spec/state.md](../spec/state.md) | `common/.../platform/DataDir.kt` (`resolveDataDir`, `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`, `checkDataDirMove`, `copyDataDir`), `common/.../platform/DownloadDir.kt` (`configuredDownloadDir`, `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`), `common/.../platform/Files.desktop.kt` (`dataDir`, `FileChooserLauncher.attachmentSave`), `common/.../views/usersettings/DesktopStorageSection.kt`, `common/.../views/usersettings/DataDirActions.kt`, `common/.../model/SimpleXAPI.kt` (`downloadDir`, `saveWithoutAsking`), `desktop/.../desktop/Main.kt` (`desktopLaunchArgs`) | N/A (client-only) |
+ 
+ **Legend for abbreviated paths:**
+ 
+diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
+index 41369679b..696c46f94 100644
+--- a/apps/multiplatform/product/rules.md
++++ b/apps/multiplatform/product/rules.md
+@@ -794,3 +794,44 @@ Enforcement:
+ - `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt`
+   (`ComposeState.translateOriginal`, `translateResult`)
+ - Test: `common/src/commonTest/kotlin/chat/simplex/app/Translation*.kt`
++
++## 20. Desktop Storage Folders
++
++### RULE-32: The Data Folder Is Decided Before Anything Uses It, Saves Never Lose Files
++
++1. **Resolution happens once, in one order.** The data folder MUST be resolved before the
++   single-instance lock, the core database and the attachment folders are touched, in this order:
++   `--data-dir` argument, then the pointer file in the config folder, then the platform default. The
++   pointer MUST NOT live inside the data folder, otherwise moving the data would lose the pointer.
++
++2. **Changing the folder requires a restart.** The settings MUST NOT pretend to apply the change
++   immediately: the database, attachments, wallpapers and core temp folder keep using the folder the
++   process started with. The app states the restart requirement after every change or reset.
++
++3. **Nothing is lost on a failed switch.** The source folder MUST stay intact, the pointer MUST be
++   written only after a successful copy, and copying MUST skip the single-instance lock and show
++   signals (`simplex.started`, `simplex.show`) because they describe the running instance only.
++
++4. **Unusable targets are refused, not merged.** The same folder, a folder nested in the current
++   data folder, a parent of it, and a non-empty folder MUST be rejected with an explanation. A launch
++   argument overrides the pointer, so the app MUST explain that instead of storing a pointer that the
++   next start would ignore.
++
++5. **A silent save never overwrites.** Silent saves MUST go to a user-chosen download folder (the
++   platform default alone is not enough) and MUST pick a new name when one is taken by a file or a
++   folder. Only chat attachments may save silently; the database archive and theme export MUST keep
++   the confirmation dialog.
++
++Enforcement:
++- `common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt` (`resolveDataDir`,
++  `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`,
++  `checkDataDirMove`, `copyDataDir`, `dataDirCopyExclusions`)
++- `common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt` (`configuredDownloadDir`,
++  `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`)
++- `common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt` (`dataDir` from
++  `resolveDataDir`, `FileChooserLauncher.attachmentSave`, dialog `initialDir`)
++- `common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt` and
++  `DataDirActions.kt` (the settings rows, validation, copy confirmation and restart notice)
++- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`desktopLaunchArgs` set before any read
++  of `dataDir`)
++- Test: `common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`
+diff --git a/apps/multiplatform/product/views/settings.md b/apps/multiplatform/product/views/settings.md
+index c1cfa7b5f..ec8ae4c4e 100644
+--- a/apps/multiplatform/product/views/settings.md
++++ b/apps/multiplatform/product/views/settings.md
+@@ -20,6 +20,7 @@ Configure all aspects of app behavior including notifications, network/servers,
+ | App section | Device settings, app version | App updates (`AppUpdater`), device settings, app version |
+ | Notifications | Full notification mode selection (instant/periodic/off) | Notification settings |
+ | Message sending keys | Not available (IME decides) | "Message sending" section with send / newline Enter key dropdowns |
++| Data and download folders | Not available (app-private storage) | "Storage" section with data folder, download folder and silent save |
+ | Use from desktop/mobile | "Use from desktop" option in UserPicker | "Link a mobile" / "Linked mobiles" option in UserPicker |
+ | Database migration | "Migrate to another device" with auth | Same |
+ 
+@@ -245,6 +246,35 @@ Rendered only when `appPlatform.isDesktop`. Both rows offer the same four combin
+ 
+ The two combinations are always kept distinct: choosing the combination already used by the other row swaps the two values. Any other Enter combination, including `Cmd`/`Win` + `Enter`, does nothing; a plain `Enter` (no modifier) always inserts a newline when it is not the send key, so a newline is never unreachable.
+ 
++### Storage Section (desktop only)
++
++Rendered only when `appPlatform.isDesktop`, right after the message-sending section. It covers where
++the app keeps its data and where saved files go. See [spec/services/files.md](../../spec/services/files.md#dataDirResolution)
++for the resolution rules and [spec/state.md](../../spec/state.md#desktopStorage) for the preferences.
++
++| Row | Description |
++|---|---|
++| Data folder | Shows the absolute path in use; opens a folder chooser. The app asks whether to copy the existing data or to start with the empty folder, then states that a restart is required. |
++| Reset to default location | Shown only when a folder other than the platform default is in use; removes the pointer. |
++| Download folder | Folder the save dialog opens in; opens a folder chooser. When unset the value row shows the folder that would be used. |
++| Reset to last used location | Shown only when a download folder is set; the save dialog goes back to its own last location. |
++| Save without asking | Toggle (`saveWithoutAsking`, off by default). Chat attachments are written into the download folder without a dialog. |
++
++Rules for changing the data folder:
++
++- The folder is fixed for the running process: the database, attachments, wallpapers, core temp
++  folder and single-instance lock all derive from it. The restart notice is therefore part of the
++  flow, not an optional hint.
++- Rejected folders are reported instead of being applied: the folder already in use, a folder inside
++  the current one, a parent of it, and a folder that is not empty.
++- Copying keeps the source intact and writes the pointer only after a successful copy, so an
++  interrupted copy leaves the next start on the current data folder. `simplex.started` is never
++  copied — it belongs to the running instance.
++- When the folder came from the `--data-dir` launch argument, the argument wins on every start; the
++  app explains that instead of writing a setting that would appear to have no effect.
++- Silent saves never overwrite: an existing name gets a numeric suffix. Only chat attachments are
++  silent — the database archive and theme export keep the confirmation dialog.
++
+ ### Chat Translation Section (`TranslationSettingsView`)
+ 
+ A translation sub-page reached from the main settings list (title string `translation_settings`, shown as
+diff --git a/apps/multiplatform/spec/README.md b/apps/multiplatform/spec/README.md
+index 14f74dbcf..1f0901093 100644
+--- a/apps/multiplatform/spec/README.md
++++ b/apps/multiplatform/spec/README.md
+@@ -105,7 +105,7 @@ Common Module (commonMain)
+ | Category | Path | Topic |
+ |---|---|---|
+ | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
+-| Concepts | [product/concepts.md](../product/concepts.md) | 47 product concepts (PC1-PC47) mapped to docs + source |
++| Concepts | [product/concepts.md](../product/concepts.md) | 48 product concepts (PC1-PC48) mapped to docs + source |
+ | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
+ | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
+ | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |
+diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
+index 242b94506..3e7da6c4d 100644
+--- a/apps/multiplatform/spec/impact.md
++++ b/apps/multiplatform/spec/impact.md
+@@ -57,6 +57,7 @@
+ | PC45 | Rainbow Mode |
+ | PC46 | Message Preview |
+ | PC47 | Chat Translation |
++| PC48 | Desktop Storage Folders |
+ 
+ ---
+ 
+@@ -68,14 +69,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `App.kt` | PC1 through PC47 | High | Root composable — navigation scaffold for all features |
++| `App.kt` | PC1 through PC48 | High | Root composable — navigation scaffold for all features |
+ | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
+-| `model/ChatModel.kt` | PC1 through PC47 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
+-| `model/SimpleXAPI.kt` | PC1 through PC47 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
++| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
++| `model/SimpleXAPI.kt` | PC1 through PC48 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
+ | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
+-| `platform/Core.kt` | PC1 through PC47 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
+-| `platform/AppCommon.kt` | PC1 through PC47 | Medium | Shared app initialization logic |
+-| `platform/Files.kt` | PC10, PC23, PC26, PC39 | Medium | File path resolution, temp dirs, encryption utilities, and the file chooser used by the server export/import |
++| `platform/Core.kt` | PC1 through PC48 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
++| `platform/AppCommon.kt` | PC1 through PC48 | Medium | Shared app initialization logic |
++| `platform/Files.kt` | PC10, PC23, PC26, PC39, PC48 | Medium | File path resolution, temp dirs, encryption utilities, and the file chooser used by the server export/import and silent attachment saves (`attachmentSave`) |
+ | `platform/NtfManager.kt` | PC18 | High | Notification manager expect declarations |
+ | `platform/Notifications.kt` | PC18 | Medium | Notification channel and permission abstractions |
+ | `platform/SimplexService.kt` | PC18 | Medium | Background service expect declarations |
+@@ -85,7 +86,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ | `platform/Share.kt` | PC10, PC12 | Low | Share sheet abstractions |
+ | `platform/TimeFormat.kt` | PC43 | Low | `systemUses24HourFormat` expect declaration (+ Android/desktop actuals) — the OS 12/24-hour setting |
+ | `platform/Images.kt` | PC10, PC19, PC36 | Low | Image processing utilities, incl. the `copyImageToClipboard` expect declaration |
+-| `platform/Platform.kt` | PC1 through PC47 | Low | Platform detection and capability flags |
++| `platform/Platform.kt` | PC1 through PC48 | Low | Platform detection and capability flags |
++| `platform/DataDir.kt` (desktop) | PC48 | High | Data folder resolution (`--data-dir`, pointer file, default), migration checks and copying — runs before the core opens the database |
++| `platform/DownloadDir.kt` (desktop) | PC48 | Medium | Download folder resolution and non-overwriting silent save targets |
+ | `platform/PlatformTextField.kt` | PC4 | Low | Native text input expect declarations |
+ | `platform/Back.kt` | PC1 | Low | Back navigation handling |
+ | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
+@@ -228,7 +231,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47 | Medium | Settings navigation hub, incl. the desktop message-sending section, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
++| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47, PC48 | Medium | Settings navigation hub, incl. the desktop message-sending and storage sections, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
++| `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
++| `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
+ | `views/usersettings/Appearance.kt` | PC24, PC32, PC45 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
+ | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
+ | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
+@@ -294,9 +299,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `views/helpers/AlertManager.kt` | PC1 through PC47 | Medium | Modal alert system used across all features |
+-| `views/helpers/ModalView.kt` | PC1 through PC47 | Medium | Modal navigation stack |
+-| `views/helpers/Utils.kt` | PC1 through PC47 | Low | Shared formatting, clipboard, and utility functions |
++| `views/helpers/AlertManager.kt` | PC1 through PC48 | Medium | Modal alert system used across all features |
++| `views/helpers/ModalView.kt` | PC1 through PC48 | Medium | Modal navigation stack |
++| `views/helpers/Utils.kt` | PC1 through PC48 | Low | Shared formatting, clipboard, and utility functions |
+ | `views/helpers/DatabaseUtils.kt` | PC23 | Medium | Keystore passphrase and database helpers |
+ | `views/helpers/LinkPreviews.kt` | PC11 | Medium | Link preview fetching and rendering |
+ | `views/helpers/LocalAuthentication.kt` | PC22 | Medium | Biometric/passcode authentication expect |
+@@ -363,8 +368,8 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `SimplexApp.kt` | PC1 through PC47 | High | Application class — initializes core, preferences, and notification channels |
+-| `MainActivity.kt` | PC1 through PC47 | High | Single-activity host — intent handling, lifecycle, deep links |
++| `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
++| `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
+ | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
+ | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
+ | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
+@@ -378,7 +383,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `platform/AppCommon.android.kt` | PC1 through PC47 | Medium | Android app initialization actual declarations |
++| `platform/AppCommon.android.kt` | PC1 through PC48 | Medium | Android app initialization actual declarations |
+ | `platform/SimplexService.android.kt` | PC18 | Medium | Android foreground service actual implementation |
+ | `platform/Files.android.kt` | PC10, PC23, PC26 | Medium | Android file paths and content-URI resolution |
+ | `platform/Cryptor.android.kt` | PC23 | Medium | Android Keystore encryption actual implementation |
+@@ -446,7 +451,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `Main.kt` | PC1 through PC47 | High | JVM entry point — Haskell init, migrations, app launch |
++| `Main.kt` | PC1 through PC48 | High | JVM entry point — Haskell init, migrations, app launch |
+ 
+ ### 3.2 Desktop Platform Implementations (desktopMain)
+ 
+@@ -461,7 +466,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+ | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
+ | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
+ | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
+-| `platform/AppCommon.desktop.kt` | PC1 through PC47 | Medium | Desktop app initialization actual declarations |
++| `platform/AppCommon.desktop.kt` | PC1 through PC48 | Medium | Desktop app initialization actual declarations |
+ | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
+ | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
+ | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
+@@ -526,13 +531,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ 
+ | Source File | Product Concepts Affected | Risk Level | Notes |
+ |-------------|--------------------------|------------|-------|
+-| `src/Simplex/Chat.hs` | PC1 through PC47 | High | Main chat module — top-level orchestration |
+-| `src/Simplex/Chat/Controller.hs` | PC1 through PC47 | High | Command processor — all API commands dispatched here |
+-| `src/Simplex/Chat/Types.hs` | PC1 through PC47 | High | Core data types shared across all features |
+-| `src/Simplex/Chat/Core.hs` | PC1 through PC47 | High | Chat engine lifecycle (start, stop, subscribe) |
+-| `src/Simplex/Chat/Library/Commands.hs` | PC1 through PC47 | High | API command handler implementations |
+-| `src/Simplex/Chat/Library/Internal.hs` | PC1 through PC47 | High | Internal helpers for command processing |
+-| `src/Simplex/Chat/Library/Subscriber.hs` | PC1 through PC47 | High | Event subscriber — incoming message routing |
++| `src/Simplex/Chat.hs` | PC1 through PC48 | High | Main chat module — top-level orchestration |
++| `src/Simplex/Chat/Controller.hs` | PC1 through PC48 | High | Command processor — all API commands dispatched here |
++| `src/Simplex/Chat/Types.hs` | PC1 through PC48 | High | Core data types shared across all features |
++| `src/Simplex/Chat/Core.hs` | PC1 through PC48 | High | Chat engine lifecycle (start, stop, subscribe) |
++| `src/Simplex/Chat/Library/Commands.hs` | PC1 through PC48 | High | API command handler implementations |
++| `src/Simplex/Chat/Library/Internal.hs` | PC1 through PC48 | High | Internal helpers for command processing |
++| `src/Simplex/Chat/Library/Subscriber.hs` | PC1 through PC48 | High | Event subscriber — incoming message routing |
+ | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
+ | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
+ | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
+@@ -542,8 +547,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
+ | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
+ | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
+-| `src/Simplex/Chat/Store.hs` | PC1 through PC47 | High | Database store interface |
+-| `src/Simplex/Chat/Store/Shared.hs` | PC1 through PC47 | Medium | Shared store utilities |
++| `src/Simplex/Chat/Store.hs` | PC1 through PC48 | High | Database store interface |
++| `src/Simplex/Chat/Store/Shared.hs` | PC1 through PC48 | Medium | Shared store utilities |
+ | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
+ | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
+ | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
+@@ -572,11 +577,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+ | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
+ | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
+ | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
+-| `src/Simplex/Chat/Mobile.hs` | PC1 through PC47 | High | C FFI exports — JNI bridge target |
++| `src/Simplex/Chat/Mobile.hs` | PC1 through PC48 | High | C FFI exports — JNI bridge target |
+ | `src/Simplex/Chat/Mobile/File.hs` | PC10 | Medium | Mobile file read/write FFI |
+-| `src/Simplex/Chat/Mobile/Shared.hs` | PC1 through PC47 | Medium | Shared FFI helpers |
++| `src/Simplex/Chat/Mobile/Shared.hs` | PC1 through PC48 | Medium | Shared FFI helpers |
+ | `src/Simplex/Chat/Mobile/WebRTC.hs` | PC17 | Low | WebRTC FFI helpers |
+-| `src/Simplex/Chat/View.hs` | PC1 through PC47 | Low | Terminal view rendering (not used by mobile/desktop UI) |
++| `src/Simplex/Chat/View.hs` | PC1 through PC48 | Low | Terminal view rendering (not used by mobile/desktop UI) |
+ | `src/Simplex/Chat/Stats.hs` | PC25 | Low | Server statistics tracking |
+ | `src/Simplex/Chat/Util.hs` | — | Low | General Haskell utilities |
+ | `src/Simplex/Chat/Styled.hs` | — | Low | Terminal styled text (not used by mobile/desktop UI) |
+diff --git a/apps/multiplatform/spec/services/files.md b/apps/multiplatform/spec/services/files.md
+index 68550ca01..7c2baa5b9 100644
+--- a/apps/multiplatform/spec/services/files.md
++++ b/apps/multiplatform/spec/services/files.md
+@@ -6,6 +6,8 @@
+ 2. [File Size Constants](#2-file-size-constants)
+ 3. [CryptoFile](#3-cryptofile)
+ 4. [File Storage Paths](#4-file-storage-paths)
++   - [Data folder resolution](#dataDirResolution)
++   - [Download folder](#downloadDir)
+ 5. [API Commands](#5-api-commands)
+ 6. [Auto-Receive Logic](#6-auto-receive-logic)
+ 7. [Source Files](#7-source-files)
+@@ -131,7 +133,7 @@ All functions delegate to native C library functions through the chat core JNI b
+ 
+ | Property | Value |
+ |---|---|
+-| `dataDir` | `desktopPlatform.dataPath` (XDG_DATA_HOME on Linux, AppData on Windows, Application Support on macOS) |
++| `dataDir` | Resolved once at startup: `--data-dir` argument, else the pointer file, else `desktopPlatform.dataPath` (XDG_DATA_HOME on Linux, AppData on Windows, Application Support on macOS) — see [Data folder resolution](#dataDirResolution) |
+ | `tmpDir` | `java.io.tmpdir/simplex` (deleted on exit) |
+ | `filesDir` | `dataDir/simplex_v1_files` |
+ | `appFilesDir` | Same as `filesDir` |
+@@ -142,6 +144,47 @@ All functions delegate to native C library functions through the chat core JNI b
+ | `databaseExportDir` | Same as `tmpDir` |
+ | `remoteHostsDir` | `dataDir/remote_hosts` |
+ 
++<a id="dataDirResolution"></a>
++
++### Data folder resolution (desktop)
++
++[`DataDir.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt) picks the
++data folder before anything reads `dataDir` — the single-instance lock, the core database path and the
++attachment folders all derive from it, so the folder is fixed for the whole process and changing it
++requires a restart. The order is:
++
++| Priority | Source | Where |
++|---|---|---|
++| 1 | `--data-dir <path>` / `--data-dir=<path>` | Launch argument, also stripped from link detection (`argsWithoutDataDir`) |
++| 2 | Pointer file | `<configPath>/data_dir`, one line with the absolute path |
++| 3 | Platform default | `desktopPlatform.dataPath` |
++
++The pointer lives in the config folder, which does not depend on the data folder — otherwise moving
++the data would lose the pointer itself. A pointer equal to the default path is reported as `DEFAULT`,
++so "Reset to default location" and the extra row disappear once the user is back on the default.
++`writeDataDirPointer` writes through a temporary file and a move; passing `null` deletes the pointer.
++
++`checkDataDirMove` rejects a folder that is the same one, nested inside the current data folder or a
++parent of it, and a folder that is not empty (`DataDirMoveCheck`). `copyDataDir` copies the tree
++without `simplex.started` (`dataDirCopyExclusions`): that lock and the `simplex.show` signals describe
++the running instance only. The pointer is written only after a successful copy, so a failed or
++interrupted copy leaves the next start on the current folder.
++
++<a id="downloadDir"></a>
++
++### Download folder (desktop)
++
++[`DownloadDir.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/platform/DownloadDir.kt)
++backs the desktop storage settings. `downloadDir` is the folder that the save dialog opens in; when it
++is null the dialog keeps its own last location. `saveWithoutAsking` makes chat attachments save
++directly into that folder, which is only possible when `downloadDir` is set — the platform default
++alone is not enough, so an unset folder never changes where files go silently.
++
++Silent saves go through `silentSaveTarget`: a name already taken by a file or a folder gets a numeric
++suffix (`uniqueCombine`), so a silent save never overwrites. Only chat attachments are silent —
++`FileChooserLauncher.attachmentSave` is set by `rememberSaveFileLauncher`; the database archive and
++theme export keep the dialog.
++
+ ### Helper functions (common)
+ 
+ | Function | Line | Description |
+diff --git a/apps/multiplatform/spec/state.md b/apps/multiplatform/spec/state.md
+index d364e3430..162a6dc12 100644
+--- a/apps/multiplatform/spec/state.md
++++ b/apps/multiplatform/spec/state.md
+@@ -504,6 +504,22 @@ Desktop-only Enter key bindings for the compose field. Values are `ChatEnterKeyC
+ | `messageSendKey` | `ChatEnterKeyCombination` | `ENTER` | Enter combination that sends the message |
+ | `messageNewlineKey` | `ChatEnterKeyCombination` | `SHIFT_ENTER` | Enter combination that inserts a newline |
+ 
++<a id="desktopStorage"></a>
++
++#### Desktop Storage (client-only)
++
++Desktop-only data and download folders (see [services/files.md](services/files.md#dataDir) and
++`product/views/settings.md`). Neither key is part of `AppSettings`: both are machine-specific paths.
++
++| Key | Pref name | Type | Default | Purpose |
++|---|---|---|---|---|
++| `downloadDir` | `"DesktopDownloadDir"` | `SharedPreference<String?>` | `null` | Folder the save dialog opens in; `null` keeps the chooser's last location |
++| `saveWithoutAsking` | `"DesktopSaveWithoutAsking"` | `SharedPreference<Boolean>` | `false` | Save chat attachments into `downloadDir` without the dialog; only effective while `downloadDir` is set |
++
++The data folder is **not** a preference: it is resolved from the launch argument, the
++`<configPath>/data_dir` pointer file and the platform default, in that order, before any other code
++reads `dataDir` (`DataDir.kt`, [services/files.md](services/files.md#dataDirResolution)).
++
+ #### Chat Translation (client-only)
+ 
+ In-app chat translation configuration (see [client/translation.md](client/translation.md) and
