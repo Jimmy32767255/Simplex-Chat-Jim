@@ -1,0 +1,795 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..d8818d540 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -101,6 +101,22 @@ enum class CloseBehavior {
+   companion object { val default = Ask }
+ }
+ 
++// How quickly the rainbow mode rotates the hue. Slower cycles are calmer and cheaper to recompose.
++enum class RainbowSpeed {
++  SLOW, NORMAL, FAST;
++
++  val text: String
++    get() = when (this) {
++      SLOW -> generalGetString(MR.strings.rainbow_speed_slow)
++      NORMAL -> generalGetString(MR.strings.rainbow_speed_normal)
++      FAST -> generalGetString(MR.strings.rainbow_speed_fast)
++    }
++
++  companion object {
++    val default = NORMAL
++  }
++}
++
+ class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
+ 
+ // Spec: spec/state.md#AppPreferences
+@@ -284,6 +300,20 @@ class AppPreferences {
+     set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
+   )
+ 
++  // Cycle the hue of the theme colors while the app is open. Display-only: the saved theme is never
++  // modified, and the mode is a client-side preference (not part of the exported AppSettings).
++  val rainbowThemeColors = mkBoolPreference(SHARED_PREFS_RAINBOW_THEME_COLORS, false)
++  val rainbowSpeed: SharedPreference<RainbowSpeed> = mkSafeEnumPreference(SHARED_PREFS_RAINBOW_SPEED, RainbowSpeed.default)
++  // Whether chat bubbles take part in rainbow mode. They are part of the interface colors, so this is
++  // on by default; turning it off keeps only the chrome colorful (and is forced off while the message
++  // text is rainbow, see `rainbowChatColorsActive`).
++  val rainbowChatColors = mkBoolPreference(SHARED_PREFS_RAINBOW_CHAT_COLORS, true)
++  // Rainbow message text instead of rainbow bubbles: the two would make the text unreadable together.
++  val rainbowMessageText = mkBoolPreference(SHARED_PREFS_RAINBOW_MESSAGE_TEXT, false)
++  // Fewer hue updates per second: the colors change in visible steps but the app recomposes less often,
++  // which keeps the home screen smooth on slower phones.
++  val rainbowLowPerformance = mkBoolPreference(SHARED_PREFS_RAINBOW_LOW_PERFORMANCE, false)
++
+   val hintPreferences: List<HintPref> = listOf(
+     hintPref(laNoticeShown, false),
+     hintPref(oneHandUICardShown, false),
+@@ -506,6 +536,11 @@ class AppPreferences {
+     private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
+     private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
+     private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
++    private const val SHARED_PREFS_RAINBOW_THEME_COLORS = "RainbowThemeColors"
++    private const val SHARED_PREFS_RAINBOW_SPEED = "RainbowSpeed"
++    private const val SHARED_PREFS_RAINBOW_CHAT_COLORS = "RainbowChatColors"
++    private const val SHARED_PREFS_RAINBOW_MESSAGE_TEXT = "RainbowMessageText"
++    private const val SHARED_PREFS_RAINBOW_LOW_PERFORMANCE = "RainbowLowPerformance"
+     private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
+     private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
+     private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt
+new file mode 100644
+index 000000000..a420481e1
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt
+@@ -0,0 +1,202 @@
++package chat.simplex.common.ui.theme
++
++import androidx.compose.material.Colors
++import androidx.compose.material.MaterialTheme
++import androidx.compose.runtime.*
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.model.RainbowSpeed
++import kotlinx.coroutines.delay
++
++// Rainbow mode: every color of the active theme is rotated around the HSV hue circle by one shared
++// phase, so the whole interface stays consistent while it cycles. The theme itself never changes --
++// only what is displayed does. Spec: spec/services/theme.md#rainbow-mode
++
++/** Length of one full hue rotation at the normal speed. */
++internal const val RAINBOW_CYCLE_MILLIS: Long = 16_000
++
++/** Time between two hue updates at the normal speed: 20 per second, enough for a slow cycle. */
++internal const val RAINBOW_UPDATE_MILLIS: Long = 50
++
++/**
++ * Time between two hue updates in low performance mode. Four updates per second look stepped, but the
++ * app recomposes 5x less often, which is what keeps the home screen smooth on slower phones.
++ */
++internal const val RAINBOW_UPDATE_MILLIS_LOW_PERFORMANCE: Long = 250
++
++/** Length of one full hue rotation for the selected speed. */
++internal fun rainbowCycleMillis(speed: RainbowSpeed): Long = when (speed) {
++  RainbowSpeed.SLOW -> 32_000
++  RainbowSpeed.NORMAL -> RAINBOW_CYCLE_MILLIS
++  RainbowSpeed.FAST -> 8_000
++}
++
++internal fun rainbowUpdateMillis(lowPerformance: Boolean): Long =
++  if (lowPerformance) RAINBOW_UPDATE_MILLIS_LOW_PERFORMANCE else RAINBOW_UPDATE_MILLIS
++
++/** Degrees the phase advances between two updates. */
++internal fun rainbowHueStep(
++  cycleMillis: Long = RAINBOW_CYCLE_MILLIS,
++  updateMillis: Long = RAINBOW_UPDATE_MILLIS
++): Float = 360f * updateMillis / cycleMillis
++
++internal fun nextRainbowPhase(phase: Float, step: Float = rainbowHueStep()): Float {
++  val next = phase + step
++  return if (next >= 360f) next - 360f else next
++}
++
++internal fun rgbToHsv(red: Float, green: Float, blue: Float): Triple<Float, Float, Float> {
++  val max = maxOf(red, green, blue)
++  val min = minOf(red, green, blue)
++  val delta = max - min
++  val hue = when {
++    delta == 0f -> 0f
++    max == red -> 60f * (((green - blue) / delta) % 6f)
++    max == green -> 60f * (((blue - red) / delta) + 2f)
++    else -> 60f * (((red - green) / delta) + 4f)
++  }
++  val saturation = if (max == 0f) 0f else delta / max
++  return Triple(if (hue < 0f) hue + 360f else hue, saturation, max)
++}
++
++internal fun hsvToRgb(hue: Float, saturation: Float, value: Float): Triple<Float, Float, Float> {
++  val h = ((hue % 360f) + 360f) % 360f
++  val c = value * saturation
++  val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
++  val m = value - c
++  val (r, g, b) = when {
++    h < 60f -> Triple(c, x, 0f)
++    h < 120f -> Triple(x, c, 0f)
++    h < 180f -> Triple(0f, c, x)
++    h < 240f -> Triple(0f, x, c)
++    h < 300f -> Triple(x, 0f, c)
++    else -> Triple(c, 0f, x)
++  }
++  return Triple(r + m, g + m, b + m)
++}
++
++/**
++ * Rotates the hue of [color] by [degrees]. Achromatic colors (greys, black, white) and transparent
++ * colors are returned unchanged: they have no hue to rotate, and shifting them would only make the
++ * interface unreadable.
++ */
++internal fun shiftHue(color: Color, degrees: Float): Color {
++  if (degrees == 0f || color.alpha == 0f) return color
++  val (hue, saturation, value) = rgbToHsv(color.red, color.green, color.blue)
++  if (saturation == 0f) return color
++  val (red, green, blue) = hsvToRgb(hue + degrees, saturation, value)
++  return Color(red, green, blue, color.alpha)
++}
++
++/** The Material palette with every color rotated by [phase]. */
++internal fun rainbowColors(colors: Colors, phase: Float): Colors = colors.copy(
++  primary = shiftHue(colors.primary, phase),
++  primaryVariant = shiftHue(colors.primaryVariant, phase),
++  secondary = shiftHue(colors.secondary, phase),
++  secondaryVariant = shiftHue(colors.secondaryVariant, phase),
++  background = shiftHue(colors.background, phase),
++  surface = shiftHue(colors.surface, phase),
++  error = shiftHue(colors.error, phase),
++  onPrimary = shiftHue(colors.onPrimary, phase),
++  onSecondary = shiftHue(colors.onSecondary, phase),
++  onBackground = shiftHue(colors.onBackground, phase),
++  onSurface = shiftHue(colors.onSurface, phase),
++  onError = shiftHue(colors.onError, phase),
++)
++
++/**
++ * The app palette with the colors rotated by [phase]. The chat bubble colors only take part when
++ * [chatColors] is set: they are the largest colored areas on the screen, so they can be turned off
++ * (and are turned off while the message text is rainbow, see [rainbowChatColorsActive]).
++ */
++internal fun rainbowAppColors(appColors: AppColors, phase: Float, chatColors: Boolean = true): AppColors =
++  appColors.copy(
++    title = shiftHue(appColors.title, phase),
++    primaryVariant2 = shiftHue(appColors.primaryVariant2, phase),
++    sentMessage = if (chatColors) shiftHue(appColors.sentMessage, phase) else appColors.sentMessage,
++    sentQuote = if (chatColors) shiftHue(appColors.sentQuote, phase) else appColors.sentQuote,
++    receivedMessage = if (chatColors) shiftHue(appColors.receivedMessage, phase) else appColors.receivedMessage,
++    receivedQuote = if (chatColors) shiftHue(appColors.receivedQuote, phase) else appColors.receivedQuote,
++  )
++
++/**
++ * The color of chat message text in rainbow mode. The hue comes straight from [phase] because text
++ * colors have no hue of their own to rotate; saturation and brightness are fixed per theme so the text
++ * stays readable on top of the bubble.
++ */
++internal fun rainbowTextColor(phase: Float, dark: Boolean): Color {
++  val (red, green, blue) = hsvToRgb(
++    phase,
++    saturation = if (dark) 0.55f else 0.85f,
++    value = if (dark) 0.95f else 0.45f
++  )
++  return Color(red, green, blue)
++}
++
++/**
++ * Chat colors and message text are never rainbow at the same time: two fully saturated hues together
++ * make the text unreadable, so the text wins when both are enabled.
++ */
++internal fun rainbowChatColorsActive(enabled: Boolean, chatColors: Boolean, messageText: Boolean): Boolean =
++  enabled && chatColors && !messageText
++
++internal fun rainbowMessageTextActive(enabled: Boolean, messageText: Boolean): Boolean =
++  enabled && messageText
++
++/**
++ * The one hue phase of the whole interface. `SimpleXTheme` runs the only timer and provides the value
++ * here; every other reader (the settings swatches, the message text, `SimpleXThemeOverride`) just reads
++ * it, so the whole interface stays in step and no extra timer is started per message or per screen.
++ * It is a `compositionLocalOf` rather than a `staticCompositionLocalOf` because it changes every few
++ * milliseconds — only the composables that actually read it should recompose.
++ */
++internal val LocalRainbowPhase = compositionLocalOf { 0f }
++
++/**
++ * Starts and advances the rainbow phase while rainbow mode is on, and returns `0f` while it is off.
++ * Must be called once, by the theme provider (`SimpleXTheme`); the actual value is published through
++ * [LocalRainbowPhase] so the timer is not duplicated.
++ */
++@Composable
++internal fun rememberRainbowPhaseTimer(): Float {
++  val enabled = remember { appPrefs.rainbowThemeColors.state }.value
++  if (!enabled) return 0f
++  val speed = remember { appPrefs.rainbowSpeed.state }.value
++  val lowPerformance = remember { appPrefs.rainbowLowPerformance.state }.value
++  val updateMillis = rainbowUpdateMillis(lowPerformance)
++  val step = rainbowHueStep(rainbowCycleMillis(speed), updateMillis)
++  val phase = remember { mutableStateOf(0f) }
++  LaunchedEffect(step, updateMillis) {
++    while (true) {
++      delay(updateMillis)
++      phase.value = nextRainbowPhase(phase.value, step)
++    }
++  }
++  return phase.value
++}
++
++/**
++ * The current hue phase, or `0f` when rainbow mode is off. Reads the phase that the theme provider
++ * publishes, so this starts no timer of its own.
++ */
++@Composable
++fun rememberRainbowPhase(): Float = LocalRainbowPhase.current
++
++/** Whether the chat bubble colors take part in rainbow mode. */
++@Composable
++fun rememberRainbowChatColors(): Boolean {
++  val enabled = remember { appPrefs.rainbowThemeColors.state }.value
++  val chatColors = remember { appPrefs.rainbowChatColors.state }.value
++  val messageText = remember { appPrefs.rainbowMessageText.state }.value
++  return rainbowChatColorsActive(enabled, chatColors, messageText)
++}
++
++/** The color of chat message text in rainbow mode, or `null` when the text is not rainbow. */
++@Composable
++fun rememberRainbowMessageTextColor(): Color? {
++  val enabled = remember { appPrefs.rainbowThemeColors.state }.value
++  val messageText = remember { appPrefs.rainbowMessageText.state }.value
++  if (!rainbowMessageTextActive(enabled, messageText)) return null
++  val phase = rememberRainbowPhase()
++  return rainbowTextColor(phase, dark = !MaterialTheme.colors.isLight)
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+index aade56f30..81aea67b8 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+@@ -823,6 +823,14 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+       }
+   }
+   val theme by CurrentColors.collectAsState()
++  // Rainbow mode only changes what is displayed: `theme` keeps the saved colors.
++  // This is the only place the rainbow timer runs; the phase is published below for everyone else.
++  val rainbowPhase = rememberRainbowPhaseTimer()
++  val rainbowChatColors = rememberRainbowChatColors()
++  val displayedColors = remember(theme, rainbowPhase) { rainbowColors(theme.colors, rainbowPhase) }
++  val displayedAppColors = remember(theme, rainbowPhase, rainbowChatColors) {
++    rainbowAppColors(theme.appColors, rainbowPhase, rainbowChatColors)
++  }
+   LaunchedEffect(Unit) {
+     // snapshotFlow vs LaunchedEffect reduce number of recomposes when user is changed or it's themes
+     snapshotFlow { chatModel.currentUser.value?.uiThemes }
+@@ -831,7 +839,7 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+       }
+   }
+   MaterialTheme(
+-    colors = theme.colors,
++    colors = displayedColors,
+     typography = Typography,
+     shapes = Shapes,
+     content = {
+@@ -839,8 +847,8 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+       val rememberedAppColors = remember {
+         // Explicitly creating a new object here so we don't mutate the initial [appColors]
+         // provided, and overwrite the values set in it.
+-        theme.appColors.copy()
+-      }.apply { updateColorsFrom(theme.appColors) }
++        displayedAppColors.copy()
++      }.apply { updateColorsFrom(displayedAppColors) }
+       val rememberedWallpaper = remember {
+         // Explicitly creating a new object here so we don't mutate the initial [wallpaper]
+         // provided, and overwrite the values set in it.
+@@ -850,6 +858,7 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+         LocalContentColor provides MaterialTheme.colors.onBackground,
+         LocalAppColors provides rememberedAppColors,
+         LocalAppWallpaper provides rememberedWallpaper,
++        LocalRainbowPhase provides rainbowPhase,
+         LocalDensity provides density,
+         content = content
+       )
+@@ -859,16 +868,24 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+ 
+ @Composable
+ fun SimpleXThemeOverride(theme: ThemeManager.ActiveTheme, content: @Composable () -> Unit) {
++  // A screen with its own palette still takes part in rainbow mode: the phase comes from the theme
++  // provider, and only what is displayed changes (the saved per-chat theme is untouched).
++  val rainbowPhase = rememberRainbowPhase()
++  val rainbowChatColors = rememberRainbowChatColors()
++  val displayedColors = remember(theme, rainbowPhase) { rainbowColors(theme.colors, rainbowPhase) }
++  val displayedAppColors = remember(theme, rainbowPhase, rainbowChatColors) {
++    rainbowAppColors(theme.appColors, rainbowPhase, rainbowChatColors)
++  }
+   MaterialTheme(
+-    colors = theme.colors,
++    colors = displayedColors,
+     typography = Typography,
+     shapes = Shapes,
+     content = {
+       val rememberedAppColors = remember {
+         // Explicitly creating a new object here so we don't mutate the initial [appColors]
+         // provided, and overwrite the values set in it.
+-        theme.appColors.copy()
+-      }.apply { updateColorsFrom(theme.appColors) }
++        displayedAppColors.copy()
++      }.apply { updateColorsFrom(displayedAppColors) }
+       val rememberedWallpaper = remember {
+         // Explicitly creating a new object here so we don't mutate the initial [wallpaper]
+         // provided, and overwrite the values set in it.
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
+index 4550cd3b2..6ca3b5986 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
+@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
+ import chat.simplex.common.model.*
+ import chat.simplex.common.platform.*
+ import chat.simplex.common.ui.theme.CurrentColors
++import chat.simplex.common.ui.theme.rememberRainbowMessageTextColor
+ import chat.simplex.common.ui.theme.DEFAULT_PADDING
+ import chat.simplex.common.ui.theme.appColors
+ import chat.simplex.common.views.chat.ItemSelection
+@@ -184,7 +185,7 @@ fun MarkdownText (
+   userMemberId: String? = null,
+   toggleSecrets: Boolean,
+   sendCommandMsg: ((String) -> Unit)? = null,
+-  style: TextStyle = MaterialTheme.typography.body1.copy(color = messageTextColor(), lineHeight = 22.sp),
++  style: TextStyle = MaterialTheme.typography.body1.copy(color = rememberRainbowMessageTextColor() ?: messageTextColor(), lineHeight = 22.sp),
+   maxLines: Int = Int.MAX_VALUE,
+   overflow: TextOverflow = TextOverflow.Clip,
+   uriHandler: UriHandler? = null,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+index 940dfc0fc..dbee8cece 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+@@ -8,6 +8,7 @@ import SectionItemView
+ import itemHPadding
+ import SectionItemViewSpaceBetween
+ import SectionItemViewWithoutMinPadding
++import SectionTextFooter
+ import SectionView
+ import androidx.compose.foundation.*
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+@@ -1037,47 +1038,94 @@ object AppearanceScope {
+ 
+   @Composable
+   fun CustomizeThemeColorsSection(currentTheme: ThemeManager.ActiveTheme, editColor: (ThemeColor) -> Unit) {
++    // Rainbow mode is display-only: the swatches show the hue the interface currently uses, while the
++    // saved colors (what `editColor` edits) are untouched.
++    val rainbowPhase = rememberRainbowPhase()
++    fun displayed(color: Color): Color = shiftHue(color, rainbowPhase)
+     SectionView(stringResource(MR.strings.theme_colors_section_title)) {
++      SettingsPreferenceItem(
++        painterResource(MR.images.ic_palette),
++        stringResource(MR.strings.rainbow_mode),
++        appPrefs.rainbowThemeColors
++      )
++      // The settings below only matter while rainbow mode is on, so they are not shown otherwise.
++      if (remember { appPrefs.rainbowThemeColors.state }.value) {
++        val rainbowSpeed = remember { appPrefs.rainbowSpeed.state }
++        val speeds = remember { RainbowSpeed.entries.map { it to it.text } }
++        ExposedDropDownSettingRow(
++          stringResource(MR.strings.rainbow_speed),
++          speeds,
++          rainbowSpeed,
++          icon = painterResource(MR.images.ic_schedule)
++        ) { appPrefs.rainbowSpeed.set(it) }
++        // Chat colors and message text are mutually exclusive: enabling one turns the other off.
++        SettingsPreferenceItem(
++          painterResource(MR.images.ic_circle_filled),
++          stringResource(MR.strings.rainbow_chat_colors),
++          appPrefs.rainbowChatColors,
++          onChange = {
++            appPrefs.rainbowChatColors.set(it)
++            if (it) appPrefs.rainbowMessageText.set(false)
++          }
++        )
++        SettingsPreferenceItem(
++          painterResource(MR.images.ic_edit),
++          stringResource(MR.strings.rainbow_message_text),
++          appPrefs.rainbowMessageText,
++          onChange = {
++            appPrefs.rainbowMessageText.set(it)
++            if (it) appPrefs.rainbowChatColors.set(false)
++          }
++        )
++        SettingsPreferenceItem(
++          painterResource(MR.images.ic_bolt),
++          stringResource(MR.strings.rainbow_low_performance),
++          appPrefs.rainbowLowPerformance
++        )
++        SectionTextFooter(stringResource(MR.strings.rainbow_colors_footer))
++        SectionTextFooter(stringResource(MR.strings.rainbow_low_performance_footer))
++      }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.PRIMARY) }) {
+         val title = generalGetString(MR.strings.color_primary)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.primary)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.primary))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.PRIMARY_VARIANT) }) {
+         val title = generalGetString(MR.strings.color_primary_variant)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.primaryVariant)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.primaryVariant))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.PRIMARY_VARIANT2) }) {
+         val title = generalGetString(MR.strings.color_primary_variant2)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.appColors.primaryVariant2)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.appColors.primaryVariant2))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.SECONDARY) }) {
+         val title = generalGetString(MR.strings.color_secondary)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.secondary)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.secondary))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.SECONDARY_VARIANT) }) {
+         val title = generalGetString(MR.strings.color_secondary_variant)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.secondaryVariant)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.secondaryVariant))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.BACKGROUND) }) {
+         val title = generalGetString(MR.strings.color_background)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.background)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.background))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.SURFACE) }) {
+         val title = generalGetString(MR.strings.color_surface)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.colors.surface)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.colors.surface))
+       }
+       SectionItemViewSpaceBetween({ editColor(ThemeColor.TITLE) }) {
+         val title = generalGetString(MR.strings.color_title)
+         Text(title)
+-        Icon(painterResource(MR.images.ic_circle_filled), title, tint = currentTheme.appColors.title)
++        Icon(painterResource(MR.images.ic_circle_filled), title, tint = displayed(currentTheme.appColors.title))
+       }
++      SectionTextFooter(stringResource(MR.strings.rainbow_mode_footer))
+     }
+   }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..404c54127 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1148,6 +1148,17 @@
+   <string name="appearance_settings">Appearance</string>
+   <string name="customize_theme_title">Customize theme</string>
+   <string name="theme_colors_section_title">Interface colors</string>
++  <string name="rainbow_mode">Rainbow mode</string>
++  <string name="rainbow_mode_footer">Interface colors keep cycling through the rainbow while the app is open. Your saved colors are not changed.</string>
++  <string name="rainbow_speed">Speed</string>
++  <string name="rainbow_speed_slow">Slow</string>
++  <string name="rainbow_speed_normal">Normal</string>
++  <string name="rainbow_speed_fast">Fast</string>
++  <string name="rainbow_chat_colors">Rainbow chat colors</string>
++  <string name="rainbow_message_text">Rainbow message text</string>
++  <string name="rainbow_low_performance">Low performance mode</string>
++  <string name="rainbow_colors_footer">Chat colors and message text cannot both be rainbow - the text wins, because two colors at once are unreadable.</string>
++  <string name="rainbow_low_performance_footer">Updates the colors less often: the change is less smooth, but the app needs less work, which helps on slower phones.</string>
+   <string name="app_version_title">App version</string>
+   <string name="app_version_name">App version: v%s</string>
+   <string name="app_version_code">App build: %s</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..54b4f4a3d 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -1120,6 +1120,17 @@
+     <string name="you_wont_lose_your_contacts_if_delete_address">如果你以后删除你的地址，你不会丢失你的联系人。</string>
+     <string name="read_more_in_user_guide_with_link"><![CDATA[在<font color="#0088ff">用户指南</font>中阅读更多。]]></string>
+     <string name="theme_colors_section_title">界面颜色</string>
++    <string name="rainbow_mode">彩虹模式</string>
++    <string name="rainbow_mode_footer">开启后界面颜色会一直循环变色（RGB 效果）。你保存的颜色不会被修改。</string>
++    <string name="rainbow_speed">速度</string>
++    <string name="rainbow_speed_slow">慢</string>
++    <string name="rainbow_speed_normal">标准</string>
++    <string name="rainbow_speed_fast">快</string>
++    <string name="rainbow_chat_colors">聊天颜色也用彩虹</string>
++    <string name="rainbow_message_text">消息文字用彩虹</string>
++    <string name="rainbow_low_performance">低性能模式</string>
++    <string name="rainbow_colors_footer">聊天颜色和消息文字不能同时彩虹——文字优先，因为两个颜色同时变化会看不清。</string>
++    <string name="rainbow_low_performance_footer">降低颜色的更新频率：变色不那么平滑，但应用需要做的渲染更少，在较慢的手机上更流畅。</string>
+     <string name="your_contacts_will_remain_connected">与你的联系人保持连接。</string>
+     <string name="share_with_contacts">与联系人分享</string>
+     <string name="invite_friends">邀请朋友</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/RainbowTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/RainbowTest.kt
+new file mode 100644
+index 000000000..20ffcd275
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/RainbowTest.kt
+@@ -0,0 +1,266 @@
++package chat.simplex.app
++
++import androidx.compose.material.darkColors
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.model.AppPreferences
++import chat.simplex.common.model.RainbowSpeed
++import chat.simplex.common.ui.theme.*
++import kotlin.math.abs
++import kotlin.test.*
++
++class RainbowTest {
++  // Color stores its components in 8-bit precision, so a round trip through HSV is only accurate
++  // to about 1/255 per channel.
++  private fun assertColorEquals(expected: Color, actual: Color, tolerance: Float = 0.01f, message: String = "") {
++    assertTrue(abs(expected.alpha - actual.alpha) <= tolerance, "$message alpha: ${expected.alpha} != ${actual.alpha}")
++    assertTrue(abs(expected.red - actual.red) <= tolerance, "$message red: ${expected.red} != ${actual.red}")
++    assertTrue(abs(expected.green - actual.green) <= tolerance, "$message green: ${expected.green} != ${actual.green}")
++    assertTrue(abs(expected.blue - actual.blue) <= tolerance, "$message blue: ${expected.blue} != ${actual.blue}")
++  }
++
++  private fun assertFloatEquals(expected: Float, actual: Float, tolerance: Float = 0.01f, message: String = "") {
++    assertTrue(abs(expected - actual) <= tolerance, "$message expected $expected, got $actual")
++  }
++
++  @Test
++  fun testRgbToHsvForPrimaries() {
++    val (redHue, redSat, redValue) = rgbToHsv(1f, 0f, 0f)
++    assertFloatEquals(0f, redHue, 0.01f)
++    assertFloatEquals(1f, redSat, 0.01f)
++    assertFloatEquals(1f, redValue, 0.01f)
++
++    val (greenHue, _, _) = rgbToHsv(0f, 1f, 0f)
++    assertFloatEquals(120f, greenHue, 0.01f)
++
++    val (blueHue, _, _) = rgbToHsv(0f, 0f, 1f)
++    assertFloatEquals(240f, blueHue, 0.01f)
++  }
++
++  @Test
++  fun testRgbToHsvForGrey() {
++    val (hue, saturation, value) = rgbToHsv(0.5f, 0.5f, 0.5f)
++    assertFloatEquals(0f, hue, 0.01f)
++    assertFloatEquals(0f, saturation, 0.01f)
++    assertFloatEquals(0.5f, value, 0.01f)
++  }
++
++  @Test
++  fun testHsvToRgbRoundTrip() {
++    for (hue in listOf(0f, 40f, 120f, 200f, 300f, 359f)) {
++      val (red, green, blue) = hsvToRgb(hue, 0.7f, 0.9f)
++      val (backHue, backSat, backValue) = rgbToHsv(red, green, blue)
++      assertFloatEquals(hue, backHue, 0.5f, "hue $hue")
++      assertFloatEquals(0.7f, backSat, 0.01f)
++      assertFloatEquals(0.9f, backValue, 0.01f)
++    }
++  }
++
++  @Test
++  fun testShiftHueKeepsSaturationValueAndAlpha() {
++    val color = Color(0.9f, 0.4f, 0.2f, 0.6f)
++    val shifted = shiftHue(color, 90f)
++    val (_, sat, value) = rgbToHsv(color.red, color.green, color.blue)
++    val (_, shiftedSat, shiftedValue) = rgbToHsv(shifted.red, shifted.green, shifted.blue)
++    assertFloatEquals(sat, shiftedSat, 0.01f)
++    assertFloatEquals(value, shiftedValue, 0.01f)
++    assertFloatEquals(0.6f, shifted.alpha, 0.001f)
++  }
++
++  @Test
++  fun testShiftHueMovesHueByDegrees() {
++    val color = Color(1f, 0f, 0f)
++    val (hue, _, _) = rgbToHsv(shiftHue(color, 120f).red, shiftHue(color, 120f).green, shiftHue(color, 120f).blue)
++    assertFloatEquals(120f, hue, 0.5f)
++  }
++
++  @Test
++  fun testShiftHueIsAPeriodicRotation() {
++    val color = Color(0.2f, 0.6f, 0.9f)
++    assertColorEquals(color, shiftHue(color, 360f))
++    assertColorEquals(color, shiftHue(color, 0f))
++    // Shifting backwards then forwards by the same amount returns to the start
++    assertColorEquals(color, shiftHue(shiftHue(color, 90f), -90f))
++  }
++
++  @Test
++  fun testShiftHueLeavesAchromaticColorsAlone() {
++    for (color in listOf(Color.Black, Color.White, Color.Gray, Color.Transparent)) {
++      assertColorEquals(color, shiftHue(color, 123f))
++    }
++  }
++
++  @Test
++  fun testPhaseStepsThroughAFullCycle() {
++    var phase = 0f
++    var steps = 0
++    val expectedSteps = (RAINBOW_CYCLE_MILLIS / RAINBOW_UPDATE_MILLIS).toInt()
++    while (steps < expectedSteps) {
++      phase = nextRainbowPhase(phase)
++      steps++
++      assertTrue(phase >= 0f && phase < 360f, "phase $phase stays in range")
++    }
++    assertTrue(abs(phase) < 1f || abs(phase - 360f) < 1f, "a full cycle returns to the start, got $phase")
++  }
++
++  @Test
++  fun testHueStepCoversTheCycle() {
++    assertFloatEquals(360f / (RAINBOW_CYCLE_MILLIS / RAINBOW_UPDATE_MILLIS), rainbowHueStep(), 0.001f)
++  }
++
++  @Test
++  fun testRainbowColorsAtZeroPhaseKeepsThePalette() {
++    val colors = darkColors(
++      primary = Color(0.1f, 0.4f, 0.9f),
++      secondary = Color(0.9f, 0.3f, 0.1f),
++      background = Color(0.1f, 0.1f, 0.1f),
++    )
++    val rainbow = rainbowColors(colors, 0f)
++    assertColorEquals(colors.primary, rainbow.primary)
++    assertColorEquals(colors.background, rainbow.background)
++    assertEquals(colors.isLight, rainbow.isLight)
++  }
++
++  @Test
++  fun testRainbowColorsShiftsChromaticColorsAndKeepsNeutralOnes() {
++    val colors = darkColors(
++      primary = Color(1f, 0f, 0f),
++      secondary = Color(0f, 1f, 0f),
++      background = Color(0.1f, 0.1f, 0.1f),
++      surface = Color(0.2f, 0.2f, 0.2f),
++    )
++    val rainbow = rainbowColors(colors, 180f)
++    assertNotEquals(colors.primary, rainbow.primary)
++    assertNotEquals(colors.secondary, rainbow.secondary)
++    // Greys have no hue, so backgrounds stay readable
++    assertColorEquals(colors.background, rainbow.background)
++    assertColorEquals(colors.surface, rainbow.surface)
++    assertEquals(colors.isLight, rainbow.isLight)
++  }
++
++  @Test
++  fun testRainbowAppColorsShiftsEveryCustomColor() {
++    val appColors = AppColors(
++      title = Color(1f, 0f, 0f),
++      primaryVariant2 = Color(0f, 1f, 0f),
++      sentMessage = Color(0f, 0f, 1f),
++      sentQuote = Color(1f, 1f, 0f),
++      receivedMessage = Color(1f, 0f, 1f),
++      receivedQuote = Color(0f, 1f, 1f),
++    )
++    val rainbow = rainbowAppColors(appColors, 90f)
++    assertNotEquals(appColors.title, rainbow.title)
++    assertNotEquals(appColors.primaryVariant2, rainbow.primaryVariant2)
++    assertNotEquals(appColors.sentMessage, rainbow.sentMessage)
++    assertNotEquals(appColors.sentQuote, rainbow.sentQuote)
++    assertNotEquals(appColors.receivedMessage, rainbow.receivedMessage)
++    assertNotEquals(appColors.receivedQuote, rainbow.receivedQuote)
++    // The saved palette is never mutated
++    assertEquals(Color(1f, 0f, 0f), appColors.title)
++  }
++
++  @Test
++  fun testRainbowSpeedIsAStoredPreference() {
++    // The stored value depends on what the user picked, so this only checks the round trip and the
++    // declared default, never the value itself.
++    assertEquals(RainbowSpeed.NORMAL, RainbowSpeed.default)
++    val prefs = AppPreferences()
++    val previous = prefs.rainbowSpeed.get()
++    try {
++      for (speed in RainbowSpeed.entries) {
++        prefs.rainbowSpeed.set(speed)
++        assertEquals(speed, prefs.rainbowSpeed.get(), "speed $speed round trips")
++      }
++    } finally {
++      prefs.rainbowSpeed.set(previous)
++    }
++  }
++
++  @Test
++  fun testCycleLengthFollowsTheSpeed() {
++    assertEquals(32_000L, rainbowCycleMillis(RainbowSpeed.SLOW))
++    assertEquals(RAINBOW_CYCLE_MILLIS, rainbowCycleMillis(RainbowSpeed.NORMAL))
++    assertEquals(8_000L, rainbowCycleMillis(RainbowSpeed.FAST))
++    // A faster cycle turns the hue by a larger step per update
++    assertTrue(
++      rainbowHueStep(rainbowCycleMillis(RainbowSpeed.FAST)) >
++        rainbowHueStep(rainbowCycleMillis(RainbowSpeed.NORMAL))
++    )
++  }
++
++  @Test
++  fun testLowPerformanceModeUpdatesLessOften() {
++    assertEquals(RAINBOW_UPDATE_MILLIS, rainbowUpdateMillis(false))
++    assertEquals(RAINBOW_UPDATE_MILLIS_LOW_PERFORMANCE, rainbowUpdateMillis(true))
++    assertTrue(rainbowUpdateMillis(true) > rainbowUpdateMillis(false))
++    // The same cycle still takes the same time, it is just drawn in fewer, larger steps
++    val step = rainbowHueStep(rainbowCycleMillis(RainbowSpeed.NORMAL), rainbowUpdateMillis(true))
++    val updatesPerCycle = 360f / step
++    assertFloatEquals(
++      (rainbowCycleMillis(RainbowSpeed.NORMAL) / rainbowUpdateMillis(true)).toFloat(),
++      updatesPerCycle,
++      0.01f
++    )
++  }
++
++  @Test
++  fun testFastSpeedStillCoversTheCycleInWholeSteps() {
++    var phase = 0f
++    val step = rainbowHueStep(rainbowCycleMillis(RainbowSpeed.FAST), rainbowUpdateMillis(false))
++    val steps = (360f / step).toInt()
++    repeat(steps) { phase = nextRainbowPhase(phase, step) }
++    assertTrue(phase >= 0f && phase < 360f, "phase $phase stays in range")
++    assertTrue(abs(phase) < 1f || abs(phase - 360f) < 1f, "a full cycle returns to the start, got $phase")
++  }
++
++  @Test
++  fun testChatColorsAndMessageTextAreMutuallyExclusive() {
++    // Text wins when both are enabled, so the text never sits on a rainbow bubble
++    assertFalse(rainbowChatColorsActive(true, true, true))
++    assertTrue(rainbowMessageTextActive(true, true))
++    assertTrue(rainbowChatColorsActive(true, true, false))
++    assertFalse(rainbowMessageTextActive(true, false))
++    // Everything is off while rainbow mode itself is off
++    assertFalse(rainbowChatColorsActive(false, true, false))
++    assertFalse(rainbowMessageTextActive(false, true))
++  }
++
++  @Test
++  fun testChatColorsCanBeLeftOutOfTheRainbow() {
++    val appColors = AppColors(
++      title = Color(1f, 0f, 0f),
++      primaryVariant2 = Color(0f, 1f, 0f),
++      sentMessage = Color(0f, 0f, 1f),
++      sentQuote = Color(1f, 1f, 0f),
++      receivedMessage = Color(1f, 0f, 1f),
++      receivedQuote = Color(0f, 1f, 1f),
++    )
++    val rainbow = rainbowAppColors(appColors, 90f, chatColors = false)
++    // The chrome still cycles
++    assertNotEquals(appColors.title, rainbow.title)
++    assertNotEquals(appColors.primaryVariant2, rainbow.primaryVariant2)
++    // The bubbles keep the saved colors
++    assertColorEquals(appColors.sentMessage, rainbow.sentMessage)
++    assertColorEquals(appColors.sentQuote, rainbow.sentQuote)
++    assertColorEquals(appColors.receivedMessage, rainbow.receivedMessage)
++    assertColorEquals(appColors.receivedQuote, rainbow.receivedQuote)
++  }
++
++  @Test
++  fun testRainbowTextColorFollowsThePhaseAndStaysReadable() {
++    val darkRed = rainbowTextColor(0f, dark = true)
++    val darkGreen = rainbowTextColor(120f, dark = true)
++    val (redHue, redSat, redValue) = rgbToHsv(darkRed.red, darkRed.green, darkRed.blue)
++    val (greenHue, greenSat, greenValue) = rgbToHsv(darkGreen.red, darkGreen.green, darkGreen.blue)
++    assertFloatEquals(0f, redHue, 1f)
++    assertFloatEquals(120f, greenHue, 1f)
++    // Fixed saturation and brightness: colorful, but neither washed out nor black
++    assertTrue(redSat > 0.5f && greenSat > 0.5f, "text stays saturated")
++    assertTrue(redValue > 0.9f && greenValue > 0.9f, "dark theme text stays bright")
++    val lightText = rainbowTextColor(240f, dark = false)
++    val (_, lightSat, lightValue) = rgbToHsv(lightText.red, lightText.green, lightText.blue)
++    assertTrue(lightSat > 0.5f, "light theme text stays saturated")
++    assertTrue(lightValue < 0.5f, "light theme text stays dark")
++    // The two themes need different colors to stay readable
++    assertNotEquals(rainbowTextColor(0f, dark = true), rainbowTextColor(0f, dark = false))
++  }
++}

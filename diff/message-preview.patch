@@ -1,0 +1,410 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+index 71d7ff3cb..d8f492c47 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.compose.ui.text.TextRange
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.text.font.FontStyle
++import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.viewinterop.AndroidView
+@@ -56,6 +57,7 @@ actual fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  endPadding: Dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+@@ -65,10 +67,10 @@ actual fun PlatformTextField(
+   val cs = composeState.value
+   val textColor = MaterialTheme.colors.onBackground
+   val hintColor = MaterialTheme.colors.secondary
+-  val padding = PaddingValues(0.dp, 7.dp, 50.dp, 0.dp)
++  val padding = PaddingValues(0.dp, 7.dp, endPadding, 0.dp)
+   val paddingStart = 0
+   val paddingTop = with(LocalDensity.current) { 7.dp.roundToPx() }
+-  val paddingEnd = with(LocalDensity.current) { 50.dp.roundToPx() }
++  val paddingEnd = with(LocalDensity.current) { endPadding.roundToPx() }
+   val paddingBottom = with(LocalDensity.current) { 7.dp.roundToPx() }
+   var showKeyboard by remember { mutableStateOf(false) }
+   var freeFocus by remember { mutableStateOf(false) }
+@@ -178,6 +180,8 @@ actual fun PlatformTextField(
+     it.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+     it.isFocusable = composeState.value.preview !is ComposePreview.VoicePreview
+     it.isFocusableInTouchMode = it.isFocusable
++    // the button area over the field changes with the composition, so its width must follow it
++    it.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
+     if (cs.message.text != it.text.toString() || cs.message.selection.start != it.selectionStart || cs.message.selection.end != it.selectionEnd) {
+       it.setText(cs.message.text)
+       it.setSelection(cs.message.selection.start, cs.message.selection.end)
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
+index 6b301b9df..4f4146122 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/PlatformTextField.kt
+@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
+ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.text.TextRange
+ import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
+ import chat.simplex.common.views.chat.ComposeMessage
+ import chat.simplex.common.views.chat.ComposeState
+ import java.net.URI
+@@ -18,6 +20,9 @@ expect fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  // Width of the button area drawn over the bottom-right corner of the field. Text is inset by it so
++  // that wrapped lines never end up under the buttons.
++  endPadding: Dp = 50.dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/MessagePreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/MessagePreviewView.kt
+new file mode 100644
+index 000000000..092fe43df
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/MessagePreviewView.kt
+@@ -0,0 +1,93 @@
++package chat.simplex.common.views.chat
++
++import SectionBottomSpacer
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.Icon
++import androidx.compose.material.MaterialTheme
++import androidx.compose.material.Surface
++import androidx.compose.material.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import dev.icerock.moko.resources.compose.painterResource
++import chat.simplex.common.platform.*
++import chat.simplex.common.ui.theme.DEFAULT_PADDING
++import chat.simplex.common.views.chat.item.MarkdownText
++import chat.simplex.common.views.helpers.*
++import chat.simplex.res.*
++
++// Spec: spec/client/compose-view.md#message-preview
++
++/**
++ * Whether the compose view should offer the preview button: there has to be text to render, and the
++ * compose state has to be a plain text message (not an in-progress or voice composition).
++ */
++internal fun messagePreviewAvailable(text: String, inProgress: Boolean): Boolean =
++  !inProgress && text.isNotBlank()
++
++/** Renders the message as it will look once sent, using the same markdown renderer as the chat. */
++@Composable
++fun MessagePreviewView(text: String) {
++  ColumnWithScrollBar(horizontalAlignment = Alignment.CenterHorizontally) {
++    AppBarTitle(generalGetString(MR.strings.preview_message))
++    val bubbleShape = RoundedCornerShape(DEFAULT_PADDING * 1.5f)
++    Surface(
++      shape = bubbleShape,
++      color = MaterialTheme.colors.surface,
++      modifier = Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING)
++    ) {
++      Column(Modifier.padding(DEFAULT_PADDING)) {
++        MarkdownText(
++          text,
++          parseToMarkdown(text),
++          toggleSecrets = false,
++          linkMode = chatModel.simplexLinkMode.value,
++          style = MaterialTheme.typography.body1.copy(color = MaterialTheme.colors.onSurface, lineHeight = 22.sp),
++        )
++      }
++    }
++    SectionBottomSpacer()
++    Text(
++      generalGetString(MR.strings.preview_message_footer),
++      Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING),
++      color = MaterialTheme.colors.secondary,
++      textAlign = TextAlign.Center,
++      fontSize = 14.sp
++    )
++    SectionBottomSpacer()
++  }
++}
++
++fun showMessagePreview(text: String) {
++  if (text.isBlank()) return
++  ModalManager.fullscreen.showModal { MessagePreviewView(text) }
++}
++
++/** Round icon next to the send button that opens the message preview. */
++@Composable
++fun MessagePreviewButton(onClick: () -> Unit) {
++  val interactionSource = remember { MutableInteractionSource() }
++  Box(
++    modifier = Modifier
++      .size(36.dp)
++      .clip(CircleShape)
++      .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
++    contentAlignment = Alignment.Center
++  ) {
++    Icon(
++      painterResource(MR.images.ic_visibility),
++      generalGetString(MR.strings.preview_message),
++      tint = MaterialTheme.colors.secondary,
++      modifier = Modifier.size(22.dp)
++    )
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+index 820507122..0938e06c8 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.focus.FocusRequester
+ import androidx.compose.ui.graphics.*
+ import androidx.compose.ui.graphics.painter.Painter
++import androidx.compose.ui.layout.onSizeChanged
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.unit.*
+@@ -30,6 +32,20 @@ import dev.icerock.moko.resources.compose.painterResource
+ import kotlinx.coroutines.*
+ import java.net.URI
+ 
++// Keeps the text clear of a single action button even when the measured area is narrower.
++private val MIN_TEXT_END_PADDING = 50.dp
++// Breathing room between the buttons and the text that wraps around them.
++private val ACTION_BUTTONS_TEXT_GAP = 14.dp
++
++/**
++ * Width the text must keep free on the right for the action buttons drawn over it.
++ *
++ * The buttons share one row in the bottom-right corner and their number changes with the composition,
++ * so the inset is derived from the measured row instead of a constant: the field's text is wrapped
++ * by the layout, and a too narrow constant puts the last lines under the buttons.
++ */
++internal fun textEndPadding(measuredActionArea: Dp): Dp = maxOf(MIN_TEXT_END_PADDING, measuredActionArea + ACTION_BUTTONS_TEXT_GAP)
++
+ // Spec: spec/client/compose.md#SendMsgView
+ @Composable
+ fun SendMsgView(
+@@ -76,6 +92,11 @@ fun SendMsgView(
+         cs.endLiveDisabled ||
+         !sendButtonEnabled
+     val clicksOnTextFieldDisabled = !sendMsgEnabled || cs.preview is ComposePreview.VoicePreview || cs.inProgress
++    // The action buttons are drawn over the bottom-right corner of the field, so the text keeps clear of
++    // their measured width. It changes with the composition (voice, preview, translation, live message),
++    // and a fixed inset left long wrapped lines hidden under the extra buttons.
++    val actionAreaWidth = remember { mutableStateOf(MIN_TEXT_END_PADDING) }
++    val density = LocalDensity.current
+     PlatformTextField(
+       composeState,
+       sendMsgEnabled,
+@@ -85,6 +106,7 @@ fun SendMsgView(
+       showDeleteTextButton,
+       if (clicksOnTextFieldDisabled) "" else placeholder,
+       showVoiceButton,
++      endPadding = actionAreaWidth.value,
+       onMessageChange,
+       editPrevMessage,
+       onFilesPasted,
+@@ -120,7 +142,12 @@ fun SendMsgView(
+     if (showDeleteTextButton.value) {
+       DeleteTextButton(composeState)
+     }
+-    Box(Modifier.align(Alignment.BottomEnd).padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)) {
++    Box(
++      Modifier
++        .align(Alignment.BottomEnd)
++        .padding(bottom = if (appPlatform.isAndroid) 0.dp else 5.sp.toDp() * fontSizeSqrtMultiplier)
++        .onSizeChanged { actionAreaWidth.value = textEndPadding(with(density) { it.width.toDp() }) }
++    ) {
+       val sendButtonSize = remember { Animatable(36f) }
+       val sendButtonAlpha = remember { Animatable(1f) }
+       val scope = rememberCoroutineScope()
+@@ -242,18 +269,24 @@ fun SendMsgView(
+ 
+           if (!hideSendButton) {
+             val menuItems = MenuItems()
+-            if (menuItems.isNotEmpty()) {
+-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage) { showDropdown.value = true }
+-              DefaultDropdownMenu(showDropdown) {
+-                menuItems.forEach { composable -> composable() }
++            Row(verticalAlignment = Alignment.CenterVertically) {
++              val previewText = cs.message.text
++              if (messagePreviewAvailable(previewText, cs.inProgress) && cs.preview !is ComposePreview.VoicePreview) {
++                MessagePreviewButton { showMessagePreview(previewText) }
++              }
++              if (menuItems.isNotEmpty()) {
++                SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage) { showDropdown.value = true }
++                DefaultDropdownMenu(showDropdown) {
++                  menuItems.forEach { composable -> composable() }
++                }
++                CustomDisappearingMessageDialog(
++                  showCustomDisappearingMessageDialog,
++                  sendMessage = sendMessage,
++                  customDisappearingMessageTimePref = customDisappearingMessageTimePref
++                )
++              } else {
++                SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
+               }
+-              CustomDisappearingMessageDialog(
+-                showCustomDisappearingMessageDialog,
+-                sendMessage = sendMessage,
+-                customDisappearingMessageTimePref = customDisappearingMessageTimePref
+-              )
+-            } else {
+-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
+             }
+           }
+         }
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..6b755ed19 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -767,6 +767,8 @@
+ 
+   <!-- Message Actions - SendMsgView.kt -->
+   <string name="icon_descr_send_message">Send Message</string>
++  <string name="preview_message">Preview message</string>
++  <string name="preview_message_footer">Formatting is shown the way it will be sent. Mentions, links and emoji depend on the chat and are only approximated here.</string>
+   <string name="icon_descr_record_voice_message">Record voice message</string>
+   <string name="allow_voice_messages_question">Allow voice messages?</string>
+   <string name="you_need_to_allow_to_send_voice">You need to allow your contact to send voice messages to be able to send them.</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..41b9cf262 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -712,6 +712,8 @@
+     <string name="ask_your_contact_to_enable_voice">请让你的联系人启用发送语音消息。</string>
+     <string name="icon_descr_record_voice_message">录制语音消息</string>
+     <string name="icon_descr_send_message">发消息</string>
++    <string name="preview_message">预览消息</string>
++    <string name="preview_message_footer">这里显示的是消息发送后的格式。@提及、链接和表情与具体会话有关，此处只是近似效果。</string>
+     <string name="reset_verb">重置</string>
+     <string name="send_verb">发送</string>
+     <string name="send_live_message_desc">发送实时消息——它会在你键入时为收件人更新</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt
+new file mode 100644
+index 000000000..81ba076fb
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ComposeTextEndPaddingTest.kt
+@@ -0,0 +1,33 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.chat.textEndPadding
++import androidx.compose.ui.unit.dp
++import kotlin.test.*
++
++class ComposeTextEndPaddingTest {
++  @Test
++  fun singleButtonKeepsTheOriginalInset() {
++    // One 36 dp action button used to be covered by the 50 dp constant; that must not regress
++    assertEquals(50.dp, textEndPadding(36.dp))
++  }
++
++  @Test
++  fun insetGrowsWithTheNumberOfButtons() {
++    // Preview + translate + send: three 36 dp buttons side by side must all stay clear of the text
++    val threeButtons = textEndPadding(108.dp)
++    assertTrue(threeButtons > 108.dp, "text must end before the button row starts")
++    assertTrue(threeButtons > textEndPadding(72.dp), "a wider row needs more room")
++  }
++
++  @Test
++  fun narrowAreaFallsBackToTheMinimum() {
++    // A single button in a row narrower than the field still needs the original minimum
++    assertTrue(textEndPadding(0.dp) >= 50.dp)
++    assertEquals(textEndPadding(0.dp), textEndPadding(10.dp))
++  }
++
++  @Test
++  fun insetIsStable() {
++    assertEquals(textEndPadding(108.dp), textEndPadding(108.dp))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MessagePreviewTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MessagePreviewTest.kt
+new file mode 100644
+index 000000000..4c0a4df3d
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MessagePreviewTest.kt
+@@ -0,0 +1,28 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.chat.messagePreviewAvailable
++import kotlin.test.*
++
++class MessagePreviewTest {
++  @Test
++  fun testAvailableForRealText() {
++    assertTrue(messagePreviewAvailable("hello", inProgress = false))
++  }
++
++  @Test
++  fun testNotAvailableForBlankText() {
++    assertFalse(messagePreviewAvailable("", inProgress = false))
++    assertFalse(messagePreviewAvailable("   \n\t ", inProgress = false))
++  }
++
++  @Test
++  fun testNotAvailableWhileComposing() {
++    // In-progress compositions (attachments being prepared, voice) have nothing to preview yet
++    assertFalse(messagePreviewAvailable("hello", inProgress = true))
++  }
++
++  @Test
++  fun testMarkdownIsPreviewable() {
++    assertTrue(messagePreviewAvailable("**bold** and `code`", inProgress = false))
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+index 3e048a93d..f5f1cd075 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.*
+ import androidx.compose.ui.text.*
+ import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.input.*
++import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import chat.simplex.common.views.chat.*
+@@ -50,6 +51,7 @@ actual fun PlatformTextField(
+   showDeleteTextButton: MutableState<Boolean>,
+   placeholder: String,
+   showVoiceButton: Boolean,
++  endPadding: Dp,
+   onMessageChange: (ComposeMessage) -> Unit,
+   onUpArrow: () -> Unit,
+   onFilesPasted: (List<URI>) -> Unit,
+@@ -85,10 +87,10 @@ actual fun PlatformTextField(
+   val isLtrGlobally = LocalLayoutDirection.current == LayoutDirection.Ltr
+   // Different padding here is for a text that is considered RTL with non-RTL locale set globally.
+   // In this case padding from right side should be bigger
+-  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) 95.dp else 50.dp
++  val startEndPadding = if (cs.message.text.isEmpty() && showVoiceButton && isRtlByCharacters && isLtrGlobally) maxOf(endPadding, 95.dp) else endPadding
+   val startPadding = 0.dp
+-  val endPadding = startEndPadding
+-  val padding = PaddingValues(startPadding, 12.dp, endPadding, 0.dp)
++  val textEndPadding = startEndPadding
++  val padding = PaddingValues(startPadding, 12.dp, textEndPadding, 0.dp)
+   var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = cs.message.text, selection = cs.message.selection)) }
+   val textFieldValue = textFieldValueState.copy(text = cs.message.text, selection = cs.message.selection)
+   val clipboard = LocalClipboardManager.current
+@@ -116,7 +118,7 @@ actual fun PlatformTextField(
+       autoCorrectEnabled = true
+     ),
+     modifier = Modifier
+-      .padding(start = startPadding, end = endPadding)
++      .padding(start = startPadding, end = textEndPadding)
+       .offset(y = (-5).dp)
+       .fillMaxWidth()
+       .focusRequester(focusReq)

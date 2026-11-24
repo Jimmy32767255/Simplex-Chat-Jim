@@ -1,0 +1,618 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt
+index 831dea097..3e358610e 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt
+@@ -269,6 +269,9 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
+       SectionTextFooter(annotatedStringResource(MR.strings.socks_proxy_setting_limitations))
+     }
+ 
++    SectionDividerSpaced()
++    ServersImportExportSection(currUserServers, userServers, currentRemoteHost?.remoteHostId)
++
+     SectionDividerSpaced()
+     SectionView {
+       val saveDisabled = !serversCanBeSaved(currUserServers.value, userServers.value, serverErrors.value)
+@@ -316,6 +319,110 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
+   }
+ }
+ 
++@Composable
++private fun ServersImportExportSection(
++  currUserServers: MutableState<List<UserOperatorServers>>,
++  userServers: MutableState<List<UserOperatorServers>>,
++  rhId: Long?
++) {
++  val scope = rememberCoroutineScope()
++  val metadataPrefs = appPrefs.serverMetadata
++
++  val exportLauncher = rememberFileChooserLauncher(getContent = false) { to ->
++    if (to != null) {
++      val backup = serversBackupOf(userServers.value, metadataPrefs.get())
++      val json = exportServersBackup(backup)
++      copyBytesToFile(json.byteInputStream(), to) {}
++    }
++  }
++  val importLauncher = rememberFileChooserLauncher(getContent = true) { to ->
++    if (to != null) {
++      val json = runCatching { to.inputStream()?.use { it.readBytes().decodeToString() } }.getOrNull()
++      val backup = json?.let { parseServersBackup(it) }
++      if (backup == null) {
++        AlertManager.shared.showAlertMsg(
++          title = generalGetString(MR.strings.smp_servers_import_error),
++          text = generalGetString(MR.strings.smp_servers_import_error_desc)
++        )
++      } else {
++        val result = mergeServersBackup(userServers.value, backup)
++        if (result.added.isEmpty()) {
++          AlertManager.shared.showAlertMsg(
++            title = generalGetString(MR.strings.smp_servers_import),
++            text = serversImportSummary(result, withWarning = false)
++          )
++        } else {
++          AlertManager.shared.showAlertDialog(
++            title = generalGetString(MR.strings.smp_servers_import),
++            text = serversImportSummary(result, withWarning = true),
++            confirmText = generalGetString(MR.strings.smp_servers_import),
++            onConfirm = {
++              scope.launch {
++                metadataPrefs.set(importedServerMetadata(metadataPrefs.get(), result.added))
++                userServers.value = result.servers
++                saveServers(rhId, currUserServers, userServers)
++              }
++            }
++          )
++        }
++      }
++    }
++  }
++
++  SectionView(generalGetString(MR.strings.smp_servers_import_export)) {
++    SettingsActionItem(
++      painterResource(MR.images.ic_download),
++      stringResource(MR.strings.smp_servers_export),
++      click = {
++        AlertManager.shared.showAlertDialog(
++          title = generalGetString(MR.strings.smp_servers_export),
++          text = generalGetString(MR.strings.smp_servers_export_warning),
++          confirmText = generalGetString(MR.strings.smp_servers_export),
++          onConfirm = { withLongRunningApi { exportLauncher.launch("simplex-servers.json") } }
++        )
++      },
++      textColor = MaterialTheme.colors.primary,
++      iconColor = MaterialTheme.colors.primary
++    )
++    SettingsActionItem(
++      painterResource(MR.images.ic_upload_file),
++      stringResource(MR.strings.smp_servers_import),
++      click = {
++        AlertManager.shared.showAlertDialog(
++          title = generalGetString(MR.strings.smp_servers_import),
++          text = generalGetString(MR.strings.smp_servers_import_warning),
++          confirmText = generalGetString(MR.strings.smp_servers_import_select_file),
++          onConfirm = { withLongRunningApi { importLauncher.launch("*/*") } }
++        )
++      },
++      textColor = MaterialTheme.colors.primary,
++      iconColor = MaterialTheme.colors.primary
++    )
++  }
++  SectionTextFooter(generalGetString(MR.strings.smp_servers_import_export_footer))
++}
++
++private fun serversImportSummary(result: ServersImportResult, withWarning: Boolean): String {
++  val lines = mutableListOf<String>()
++  if (withWarning) {
++    lines.add(generalGetString(MR.strings.smp_servers_import_warning))
++    lines.add("")
++  }
++  if (result.added.isNotEmpty()) {
++    lines.add(String.format(generalGetString(MR.strings.smp_servers_import_summary), result.added.size))
++  }
++  if (result.duplicates.isNotEmpty()) {
++    lines.add(String.format(generalGetString(MR.strings.smp_servers_import_skipped_duplicates), result.duplicates.size))
++  }
++  if (result.invalid.isNotEmpty()) {
++    lines.add(String.format(generalGetString(MR.strings.smp_servers_import_skipped_invalid), result.invalid.size))
++  }
++  if (result.added.isEmpty() && result.duplicates.isEmpty() && result.invalid.isEmpty()) {
++    lines.add(generalGetString(MR.strings.smp_servers_import_nothing))
++  }
++  return lines.joinToString("\n")
++}
++
+ @Composable fun OnionRelatedLayout(
+   developerTools: Boolean,
+   networkUseSocksProxy: MutableState<Boolean>,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ServersBackup.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ServersBackup.kt
+new file mode 100644
+index 000000000..073e91300
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ServersBackup.kt
+@@ -0,0 +1,170 @@
++package chat.simplex.common.views.usersettings.networkAndServers
++
++import chat.simplex.common.model.*
++import chat.simplex.common.model.ServerAddress.Companion.parseServerAddress
++import kotlinx.serialization.Serializable
++import kotlinx.serialization.json.Json
++
++/**
++ * A portable JSON backup of the user's custom (non-preset) servers.
++ *
++ * Every server carries its own address, settings and the operator it was added to, so that the
++ * file can be imported into another profile or device that has the same server list structure
++ * returned by the core's `/_servers` command.
++ */
++@Serializable
++data class ServersBackup(
++  val version: Int = 1,
++  val smpServers: List<ServersBackupItem> = emptyList(),
++  val xftpServers: List<ServersBackupItem> = emptyList(),
++)
++
++@Serializable
++data class ServersBackupItem(
++  val server: String,
++  val enabled: Boolean = true,
++  val tested: Boolean? = null,
++  val roles: ServerRolesOverride = ServerRolesOverride(),
++  val operator: OperatorTag? = null,
++  val group: String? = null,
++  val note: String? = null,
++)
++
++private val serversBackupJson = Json {
++  prettyPrint = true
++  encodeDefaults = true
++  explicitNulls = false
++  ignoreUnknownKeys = true
++}
++
++/**
++ * The custom servers of the current profile, in the order they appear in [userServers].
++ *
++ * Preset servers are skipped: they come from the client and operator configuration and would only
++ * duplicate the ones already present after an import. Deleted servers are skipped as well, and the
++ * client-side group/note of every server is copied from [metadata] when it is not blank.
++ */
++fun serversBackupOf(
++  userServers: List<UserOperatorServers>,
++  metadata: Map<String, ServerMeta> = emptyMap()
++): ServersBackup {
++  fun items(servers: List<UserServer>, operator: OperatorTag?): List<ServersBackupItem> =
++    servers.filter { !it.preset && !it.deleted && it.server.isNotBlank() }
++      .map { s ->
++        ServersBackupItem(
++          server = s.server,
++          enabled = s.enabled,
++          tested = s.tested,
++          roles = s.roles,
++          operator = operator,
++          group = metadata[s.server]?.group?.takeIf { it.isNotBlank() },
++          note = metadata[s.server]?.note?.takeIf { it.isNotBlank() },
++        )
++      }
++  return ServersBackup(
++    smpServers = userServers.flatMap { items(it.smpServers, it.operator?.operatorTag) },
++    xftpServers = userServers.flatMap { items(it.xftpServers, it.operator?.operatorTag) },
++  )
++}
++
++fun exportServersBackup(backup: ServersBackup): String =
++  serversBackupJson.encodeToString(ServersBackup.serializer(), backup)
++
++fun parseServersBackup(json: String): ServersBackup? =
++  runCatching { serversBackupJson.decodeFromString(ServersBackup.serializer(), json) }.getOrNull()
++
++/** A server that an import added to the list, together with the protocol it was added under. */
++data class ImportedServer(val protocol: ServerProtocol, val item: ServersBackupItem)
++
++data class ServersImportResult(
++  val servers: List<UserOperatorServers>,
++  val added: List<ImportedServer> = emptyList(),
++  val duplicates: List<String> = emptyList(),
++  val invalid: List<String> = emptyList(),
++)
++
++/**
++ * Merges [backup] into [current] without touching the servers that are already configured.
++ *
++ * Every address is validated with [parseAddress] (the core's parser in the app, a stub in tests)
++ * and must match the protocol of the list it was exported from. Addresses that are already present
++ * in the same protocol are reported as duplicates instead of being added again, and the ones that
++ * cannot be parsed or are invalid are reported in [ServersImportResult.invalid].
++ *
++ * An imported server is added to the operator group with the same [OperatorTag]. If that group does
++ * not exist (or the file has no operator), it is added to the group without an operator, creating
++ * it when the profile has none.
++ */
++fun mergeServersBackup(
++  current: List<UserOperatorServers>,
++  backup: ServersBackup,
++  parseAddress: (String) -> ServerAddress? = { parseServerAddress(it) },
++): ServersImportResult {
++  val servers = current.toMutableList()
++  val added = mutableListOf<ImportedServer>()
++  val duplicates = mutableListOf<String>()
++  val invalid = mutableListOf<String>()
++
++  fun add(protocol: ServerProtocol, item: ServersBackupItem) {
++    val address = item.server.trim()
++    val parsed = parseAddress(address)
++    if (address.isEmpty() || parsed == null || parsed.serverProtocol != protocol || !parsed.valid) {
++      invalid.add(address)
++      return
++    }
++    if (servers.any { group -> group.serversOf(protocol).any { !it.deleted && it.server == address } }) {
++      duplicates.add(address)
++      return
++    }
++    val operatorIndex = if (item.operator != null) {
++      servers.indexOfFirst { it.operator?.operatorTag == item.operator }
++    } else {
++      -1
++    }
++    val existingIndex = if (operatorIndex != -1) operatorIndex else servers.indexOfFirst { it.operator == null }
++    if (existingIndex == -1) {
++      servers.add(UserOperatorServers(operator = null, smpServers = emptyList(), xftpServers = emptyList()))
++    }
++    val index = if (existingIndex != -1) existingIndex else servers.lastIndex
++    val group = servers[index]
++    val server = UserServer(
++      remoteHostId = null,
++      serverId = null,
++      server = address,
++      preset = false,
++      tested = item.tested,
++      enabled = item.enabled,
++      deleted = false,
++      roles = item.roles,
++    )
++    servers[index] = group.copy(
++      smpServers = if (protocol == ServerProtocol.SMP) group.smpServers + server else group.smpServers,
++      xftpServers = if (protocol == ServerProtocol.XFTP) group.xftpServers + server else group.xftpServers,
++    )
++    added.add(ImportedServer(protocol, item.copy(server = address)))
++  }
++
++  backup.smpServers.forEach { add(ServerProtocol.SMP, it) }
++  backup.xftpServers.forEach { add(ServerProtocol.XFTP, it) }
++  return ServersImportResult(servers = servers, added = added, duplicates = duplicates, invalid = invalid)
++}
++
++private fun UserOperatorServers.serversOf(protocol: ServerProtocol): List<UserServer> =
++  if (protocol == ServerProtocol.SMP) smpServers else xftpServers
++
++/**
++ * The new client-side metadata map after importing [added]: servers with a group or a note get the
++ * imported one, and a server imported without metadata drops any stale entry for its address, so
++ * that the file is the only source of the group/note of the servers it adds.
++ */
++fun importedServerMetadata(
++  current: Map<String, ServerMeta>,
++  added: List<ImportedServer>
++): Map<String, ServerMeta> {
++  val metadata = current.toMutableMap()
++  for (a in added) {
++    val meta = ServerMeta(group = a.item.group, note = a.item.note)
++    if (meta.isBlank) metadata.remove(a.item.server) else metadata[a.item.server] = meta
++  }
++  return metadata
++}
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..e86c8c8e9 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1061,6 +1061,19 @@
+   <string name="smp_servers_delete_server">Delete server</string>
+   <string name="smp_servers_per_user">The servers for new connections of your current chat profile</string>
+   <string name="smp_save_servers_question">Save servers?</string>
++  <string name="smp_servers_import_export">Import and export servers</string>
++  <string name="smp_servers_export">Export servers</string>
++  <string name="smp_servers_import">Import servers</string>
++  <string name="smp_servers_export_warning">The exported file contains the addresses and verification keys of your custom servers. Keep it private — anyone who gets this file can connect to these servers using your keys.</string>
++  <string name="smp_servers_import_warning">Only import servers you trust — imported servers can see your connection metadata and may be operated by anyone.</string>
++  <string name="smp_servers_import_select_file">Select file</string>
++  <string name="smp_servers_import_summary">%d server(s) will be added.</string>
++  <string name="smp_servers_import_skipped_duplicates">%d server(s) are already in the list and will be skipped.</string>
++  <string name="smp_servers_import_skipped_invalid">%d address(es) are invalid and will be skipped.</string>
++  <string name="smp_servers_import_nothing">Nothing to import: all servers in the file are already in your list or invalid.</string>
++  <string name="smp_servers_import_error">Import servers error</string>
++  <string name="smp_servers_import_error_desc">Make sure the file is a SimpleX servers backup in JSON format.</string>
++  <string name="smp_servers_import_export_footer">Only your custom (non-preset) servers are exported, including their groups and notes. Preset servers are not included.</string>
+   <string name="media_and_file_servers">Media &amp; file servers</string>
+   <string name="subscription_percentage">Show percentage</string>
+   <string name="install_simplex_chat_for_terminal">Install SimpleX Chat for terminal</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..cc7e53c11 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -923,6 +923,19 @@
+     <string name="v4_6_hidden_chat_profiles">隐藏的聊天资料</string>
+     <string name="hide_profile">隐藏个人资料</string>
+     <string name="smp_save_servers_question">保存服务器？</string>
++    <string name="smp_servers_import_export">导入和导出服务器</string>
++    <string name="smp_servers_export">导出服务器</string>
++    <string name="smp_servers_import">导入服务器</string>
++    <string name="smp_servers_export_warning">导出的文件包含你自定义服务器的地址和验证密钥。请妥善保管——任何人拿到这个文件，都可以用你的密钥连接这些服务器。</string>
++    <string name="smp_servers_import_warning">请仅导入你信任的服务器——导入的服务器可以看到你的连接元数据，也可能由任何人运营。</string>
++    <string name="smp_servers_import_select_file">选择文件</string>
++    <string name="smp_servers_import_summary">将添加 %d 个服务器。</string>
++    <string name="smp_servers_import_skipped_duplicates">%d 个服务器已在列表中，将被跳过。</string>
++    <string name="smp_servers_import_skipped_invalid">%d 个地址无效，将被跳过。</string>
++    <string name="smp_servers_import_nothing">没有可导入的内容：文件中的所有服务器都已在你的列表中或无效。</string>
++    <string name="smp_servers_import_error">导入服务器出错</string>
++    <string name="smp_servers_import_error_desc">请确认文件是 JSON 格式的 SimpleX 服务器备份。</string>
++    <string name="smp_servers_import_export_footer">只会导出自定义（非预设）服务器，并包含其分组和备注；不包含预设服务器。</string>
+     <string name="to_reveal_profile_enter_password">要显示你的隐藏的个人资料，请在你的聊天个人资料页面的搜索字段中输入完整密码。</string>
+     <string name="save_welcome_message_question">保存欢迎信息？</string>
+     <string name="tap_to_activate_profile">点击以激活个人资料。</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServersBackupTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServersBackupTest.kt
+new file mode 100644
+index 000000000..aabdee520
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServersBackupTest.kt
+@@ -0,0 +1,263 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.usersettings.networkAndServers.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ServersBackupTest {
++  private val smpAddress = "smp://key@example.com"
++  private val xftpAddress = "xftp://key@files.example.com"
++  private val anotherSmpAddress = "smp://another@second.example"
++
++  // The core's chatParseServer is a JNI call that is not available in unit tests, so the merge
++  // logic receives this stub parser instead of the real one.
++  private fun stubParse(address: String): ServerAddress? = when (address) {
++    smpAddress -> ServerAddress(ServerProtocol.SMP, listOf("example.com"), "", "key")
++    anotherSmpAddress -> ServerAddress(ServerProtocol.SMP, listOf("second.example"), "", "another")
++    xftpAddress -> ServerAddress(ServerProtocol.XFTP, listOf("files.example.com"), "", "key")
++    // duplicated hostname -> ServerAddress.valid == false
++    "smp://key@bad.example" -> ServerAddress(ServerProtocol.SMP, listOf("bad.example", "bad.example"), "", "key")
++    else -> null
++  }
++
++  private fun smpServer(
++    address: String,
++    preset: Boolean = false,
++    deleted: Boolean = false,
++    enabled: Boolean = true,
++    tested: Boolean? = null,
++  ) = UserServer(
++    remoteHostId = null,
++    serverId = null,
++    server = address,
++    preset = preset,
++    tested = tested,
++    enabled = enabled,
++    deleted = deleted,
++  )
++
++  private fun operator(tag: OperatorTag, domains: List<String> = emptyList()) = ServerOperator(
++    operatorId = 1,
++    operatorTag = tag,
++    tradeName = tag.name,
++    legalName = null,
++    serverDomains = domains,
++    conditionsAcceptance = ConditionsAcceptance.Accepted(null, autoAccepted = false),
++    enabled = true,
++    smpRoles = ServerRoles.noOperatorDefault,
++    xftpRoles = ServerRoles.noOperatorDefault,
++  )
++
++  private fun noOperatorGroup(
++    smp: List<UserServer> = emptyList(),
++    xftp: List<UserServer> = emptyList(),
++  ) = UserOperatorServers(operator = null, smpServers = smp, xftpServers = xftp)
++
++  @Test
++  fun testExportSkipsPresetDeletedAndBlankServers() {
++    val servers = listOf(
++      noOperatorGroup(smp = listOf(smpServer(smpAddress), smpServer("smp://preset@example.com", preset = true), smpServer("smp://deleted@example.com", deleted = true), smpServer("")))
++    )
++    val backup = serversBackupOf(servers)
++    assertEquals(listOf(smpAddress), backup.smpServers.map { it.server })
++    assertTrue(backup.xftpServers.isEmpty())
++    assertEquals(1, backup.version)
++  }
++
++  @Test
++  fun testExportKeepsSettingsOperatorAndMetadata() {
++    val servers = listOf(
++      UserOperatorServers(operator(tag = OperatorTag.SimpleX), smpServers = listOf(smpServer(anotherSmpAddress, enabled = false, tested = true)), xftpServers = emptyList()),
++      noOperatorGroup(smp = listOf(smpServer(smpAddress)))
++    )
++    val metadata = mapOf(
++      smpAddress to ServerMeta(group = "Fast", note = "primary"),
++      anotherSmpAddress to ServerMeta(group = "  ", note = null),
++    )
++    val backup = serversBackupOf(servers, metadata)
++    assertEquals(listOf(anotherSmpAddress, smpAddress), backup.smpServers.map { it.server })
++    val first = backup.smpServers[0]
++    assertEquals(OperatorTag.SimpleX, first.operator)
++    assertEquals(false, first.enabled)
++    assertEquals(true, first.tested)
++    assertNull(first.group)
++    val second = backup.smpServers[1]
++    assertNull(second.operator)
++    assertEquals("Fast", second.group)
++    assertEquals("primary", second.note)
++  }
++
++  @Test
++  fun testExportIncludesXftpServers() {
++    val backup = serversBackupOf(listOf(noOperatorGroup(xftp = listOf(smpServer(xftpAddress)))))
++    assertEquals(listOf(xftpAddress), backup.xftpServers.map { it.server })
++  }
++
++  @Test
++  fun testJsonRoundTrip() {
++    val backup = ServersBackup(
++      smpServers = listOf(ServersBackupItem(server = smpAddress, enabled = false, tested = true, roles = ServerRolesOverride(storage = false), operator = OperatorTag.Flux, group = "Fast", note = "n")),
++      xftpServers = listOf(ServersBackupItem(server = xftpAddress)),
++    )
++    val json = exportServersBackup(backup)
++    assertTrue(json.startsWith("{"))
++    assertEquals(backup, parseServersBackup(json))
++  }
++
++  @Test
++  fun testParseServersBackupReturnsNullOnGarbage() {
++    assertNull(parseServersBackup("not json"))
++    assertNull(parseServersBackup(""))
++    assertNull(parseServersBackup("[1, 2, 3]"))
++  }
++
++  @Test
++  fun testParseServersBackupIgnoresUnknownKeysAndUsesDefaults() {
++    val backup = parseServersBackup("""{"version":1,"smpServers":[{"server":"$smpAddress","futureField":42}]}""")
++    assertEquals(ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress))), backup)
++  }
++
++  @Test
++  fun testMergeAddsToMatchingOperatorGroup() {
++    val current = listOf(
++      UserOperatorServers(operator(tag = OperatorTag.SimpleX, domains = listOf("simplex.chat")), smpServers = emptyList(), xftpServers = emptyList()),
++      noOperatorGroup()
++    )
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress, operator = OperatorTag.SimpleX)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(1, result.added.size)
++    assertTrue(result.duplicates.isEmpty())
++    assertTrue(result.invalid.isEmpty())
++    assertEquals(listOf(smpAddress), result.servers[0].smpServers.map { it.server })
++    assertTrue(result.servers[1].smpServers.isEmpty())
++    val added = result.servers[0].smpServers[0]
++    assertEquals(false, added.preset)
++    assertEquals(false, added.deleted)
++    assertNull(added.remoteHostId)
++    assertNull(added.serverId)
++  }
++
++  @Test
++  fun testMergeFallsBackToNoOperatorGroupWhenTagIsMissing() {
++    val current = listOf(
++      UserOperatorServers(operator(tag = OperatorTag.SimpleX), smpServers = emptyList(), xftpServers = emptyList()),
++      noOperatorGroup()
++    )
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress, operator = OperatorTag.Flux)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(listOf(smpAddress), result.servers[1].smpServers.map { it.server })
++    assertTrue(result.servers[0].smpServers.isEmpty())
++  }
++
++  @Test
++  fun testMergeFallsBackToNoOperatorGroupWhenItemHasNoOperator() {
++    val current = listOf(
++      UserOperatorServers(operator(tag = OperatorTag.SimpleX), smpServers = emptyList(), xftpServers = emptyList()),
++      noOperatorGroup()
++    )
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(listOf(smpAddress), result.servers[1].smpServers.map { it.server })
++  }
++
++  @Test
++  fun testMergeCreatesNoOperatorGroup() {
++    val current = listOf(UserOperatorServers(operator(tag = OperatorTag.SimpleX), smpServers = emptyList(), xftpServers = emptyList()))
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(2, result.servers.size)
++    assertNull(result.servers[1].operator)
++    assertEquals(listOf(smpAddress), result.servers[1].smpServers.map { it.server })
++  }
++
++  @Test
++  fun testMergeSkipsDuplicates() {
++    val current = listOf(noOperatorGroup(smp = listOf(smpServer(smpAddress)), xftp = listOf(smpServer(xftpAddress))))
++    val backup = ServersBackup(
++      smpServers = listOf(ServersBackupItem(server = smpAddress), ServersBackupItem(server = " $smpAddress ")),
++      xftpServers = listOf(ServersBackupItem(server = xftpAddress))
++    )
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertTrue(result.added.isEmpty())
++    assertEquals(3, result.duplicates.size)
++    assertEquals(1, result.servers[0].smpServers.size)
++  }
++
++  @Test
++  fun testMergeTreatsDeletedServerAsNotPresent() {
++    val current = listOf(noOperatorGroup(smp = listOf(smpServer(smpAddress, deleted = true))))
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(1, result.added.size)
++    assertTrue(result.duplicates.isEmpty())
++    assertEquals(2, result.servers[0].smpServers.size)
++  }
++
++  @Test
++  fun testMergeReportsInvalidAndWrongProtocolAddresses() {
++    val current = listOf(noOperatorGroup())
++    val backup = ServersBackup(
++      smpServers = listOf(
++        ServersBackupItem(server = ""),
++        ServersBackupItem(server = "not an address"),
++        ServersBackupItem(server = "smp://key@bad.example"),
++        ServersBackupItem(server = xftpAddress)
++      ),
++      xftpServers = listOf(ServersBackupItem(server = smpAddress))
++    )
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertTrue(result.added.isEmpty())
++    assertEquals(listOf("", "not an address", "smp://key@bad.example", xftpAddress, smpAddress), result.invalid)
++    assertTrue(result.servers[0].smpServers.isEmpty())
++    assertTrue(result.servers[0].xftpServers.isEmpty())
++  }
++
++  @Test
++  fun testMergeKeepsImportedSettings() {
++    val current = listOf(noOperatorGroup())
++    val roles = ServerRolesOverride(storage = false, proxy = true)
++    val backup = ServersBackup(smpServers = listOf(ServersBackupItem(server = smpAddress, enabled = false, tested = true, roles = roles)))
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    val added = result.servers[0].smpServers[0]
++    assertEquals(false, added.enabled)
++    assertEquals(true, added.tested)
++    assertEquals(roles, added.roles)
++  }
++
++  @Test
++  fun testMergeAddsSmpAndXftpToTheSameGroup() {
++    val current = listOf(noOperatorGroup())
++    val backup = ServersBackup(
++      smpServers = listOf(ServersBackupItem(server = smpAddress)),
++      xftpServers = listOf(ServersBackupItem(server = xftpAddress))
++    )
++    val result = mergeServersBackup(current, backup, ::stubParse)
++    assertEquals(2, result.added.size)
++    assertEquals(listOf(smpAddress), result.servers[0].smpServers.map { it.server })
++    assertEquals(listOf(xftpAddress), result.servers[0].xftpServers.map { it.server })
++    assertEquals(listOf(ServerProtocol.SMP, ServerProtocol.XFTP), result.added.map { it.protocol })
++  }
++
++  @Test
++  fun testImportedServerMetadata() {
++    val added = listOf(
++      ImportedServer(ServerProtocol.SMP, ServersBackupItem(server = smpAddress, group = "Fast", note = "primary")),
++      ImportedServer(ServerProtocol.XFTP, ServersBackupItem(server = xftpAddress))
++    )
++    val current = mapOf(xftpAddress to ServerMeta(group = "Old", note = "old"))
++    val result = importedServerMetadata(current, added)
++    assertEquals(mapOf(smpAddress to ServerMeta(group = "Fast", note = "primary")), result)
++  }
++
++  @Test
++  fun testImportedServerMetadataDropsStaleEntryWithoutMetadata() {
++    val added = listOf(ImportedServer(ServerProtocol.SMP, ServersBackupItem(server = smpAddress)))
++    val current = mapOf(smpAddress to ServerMeta(group = "Fast", note = null), anotherSmpAddress to ServerMeta(group = "Slow", note = null))
++    assertEquals(mapOf(anotherSmpAddress to ServerMeta(group = "Slow", note = null)), importedServerMetadata(current, added))
++  }
++}

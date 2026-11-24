@@ -1,0 +1,129 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
+index fe636f260..f37dce7f5 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
+@@ -1175,6 +1175,16 @@ fun SwitchAddressButton(disabled: Boolean, switchAddress: () -> Unit) {
+   }
+ }
+ 
++@Composable
++fun SwitchAllMembersAddressButton(disabled: Boolean, switchAllMembersAddress: () -> Unit) {
++  SectionItemView(switchAllMembersAddress, disabled = disabled) {
++    Text(
++      stringResource(MR.strings.switch_all_members_address),
++      color = if (disabled) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
++    )
++  }
++}
++
+ @Composable
+ fun AbortSwitchAddressButton(disabled: Boolean, abortSwitchAddress: () -> Unit) {
+   SectionItemView(abortSwitchAddress, disabled = disabled) {
+@@ -1410,6 +1420,15 @@ fun showSwitchAddressAlert(switchAddress: () -> Unit) {
+   )
+ }
+ 
++fun showSwitchAllMembersAddressAlert(switchAllMembersAddress: () -> Unit) {
++  AlertManager.shared.showAlertDialog(
++    title = generalGetString(MR.strings.switch_all_members_address_question),
++    text = generalGetString(MR.strings.switch_all_members_address_desc),
++    confirmText = generalGetString(MR.strings.change_verb),
++    onConfirm = switchAllMembersAddress
++  )
++}
++
+ fun showAbortSwitchAddressAlert(abortSwitchAddress: () -> Unit) {
+   AlertManager.shared.showAlertDialog(
+     title = generalGetString(MR.strings.abort_switch_receiving_address_question),
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+index 6376928b9..25cef32a5 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+@@ -124,6 +124,25 @@ fun ModalData.GroupChatInfoView(
+           }
+         }
+       },
++      switchAllMembersAddress = {
++        showSwitchAllMembersAddressAlert {
++          withBGApi {
++            // Members without an active connection have nothing to switch and the core
++            // would reject the command with CEGroupMemberNotActive.
++            for (member in activeSortedMembers.filter { it.activeConn != null }) {
++              val r = chatModel.controller.apiSwitchGroupMember(rhId, groupInfo.apiId, member.groupMemberId)
++              if (r != null) {
++                withContext(Dispatchers.Main) {
++                  chatModel.chatsContext.updateGroupMemberConnectionStats(rhId, groupInfo, r.first, r.second)
++                }
++                withContext(Dispatchers.Main) {
++                  chatModel.secondaryChatsContext.value?.updateGroupMemberConnectionStats(rhId, groupInfo, r.first, r.second)
++                }
++              }
++            }
++          }
++        }
++      },
+       showMemberInfo = { member, groupRelay ->
+         val connStats = mutableStateOf<ConnectionStats?>(null)
+         val connectionCode = mutableStateOf<String?>(null)
+@@ -528,6 +547,7 @@ fun ModalData.GroupChatInfoLayout(
+   appBar: MutableState<@Composable (BoxScope.() -> Unit)?>,
+   scrollToItemId: MutableState<Long?>,
+   addMembers: () -> Unit,
++  switchAllMembersAddress: () -> Unit,
+   showMemberInfo: (GroupMember, GroupRelay?) -> Unit,
+   editGroupProfile: () -> Unit,
+   addOrEditWelcomeMessage: () -> Unit,
+@@ -814,6 +834,15 @@ fun ModalData.GroupChatInfoLayout(
+         }
+       }
+     }
++    if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays && activeSortedMembers.any { it.activeConn != null }) {
++      item {
++        SectionDividerSpaced()
++        SectionView {
++          SwitchAllMembersAddressButton(disabled = false, switchAllMembersAddress = switchAllMembersAddress)
++        }
++        SectionTextFooter(stringResource(MR.strings.switch_all_members_address_footer))
++      }
++    }
+     item {
+       if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
+         SectionDividerSpaced()
+@@ -1469,6 +1498,7 @@ fun PreviewGroupChatInfoLayout() {
+       appBar = remember { mutableStateOf(null) },
+       scrollToItemId = remember { mutableStateOf(null) },
+       addMembers = {},
++      switchAllMembersAddress = {},
+       showMemberInfo = { _, _ -> },
+       editGroupProfile = {},
+       addOrEditWelcomeMessage = {},
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..86b6fb02a 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -2118,6 +2118,10 @@
+   <string name="sending_via">Sending via</string>
+   <string name="network_status">Network status</string>
+   <string name="switch_receiving_address">Change receiving address</string>
++  <string name="switch_all_members_address">Change all members\' receiving addresses</string>
++  <string name="switch_all_members_address_question">Change all members\' receiving addresses?</string>
++  <string name="switch_all_members_address_desc">Connections with all members of this group will be switched to different servers. Each address change will complete after the member comes online.</string>
++  <string name="switch_all_members_address_footer">Switches the receiving address for every member connection in this group. This may take some time and cannot be undone for members who are offline.</string>
+   <string name="abort_switch_receiving_address">Abort changing address</string>
+   <string name="fix_connection">Fix connection</string>
+   <string name="fix_connection_question">Fix connection?</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..fe4e16a48 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -1176,6 +1176,10 @@
+     <string name="abort_switch_receiving_address_desc">将中止地址更改。将使用旧接收地址。</string>
+     <string name="abort_switch_receiving_address_confirm">中止</string>
+     <string name="abort_switch_receiving_address">中止地址更改</string>
++    <string name="switch_all_members_address">更改所有成员的接收地址</string>
++    <string name="switch_all_members_address_question">更改所有成员的接收地址？</string>
++    <string name="switch_all_members_address_desc">与本群所有成员的连接都将切换到其他服务器。每位成员的地址更改将在其上线后完成。</string>
++    <string name="switch_all_members_address_footer">将更改本群中每个成员连接的接收地址。这可能需要一些时间，对离线成员无法撤销。</string>
+     <string name="allow_to_send_files">允许发送文件和媒体。</string>
+     <string name="files_and_media">文件和媒体</string>
+     <string name="only_owners_can_enable_files_and_media">只有群主可以启用文件和媒体。</string>

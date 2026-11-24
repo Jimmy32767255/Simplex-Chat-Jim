@@ -1,0 +1,280 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
+index 6e8d919af..5c4b0cf26 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
+@@ -72,11 +72,21 @@ private fun NewServerLayout(
+ ) {
+   ColumnWithScrollBar {
+     AppBarTitle(stringResource(MR.strings.smp_servers_new_server))
+-    CustomServer(server, testing, testServer, onDelete = null)
++    CustomServer(server, testing, testServer, onDelete = null, allowMultipleAddresses = true)
+     SectionBottomSpacer()
+   }
+ }
+ 
++/**
++ * Splits the server address text field into the list of addresses to add.
++ *
++ * A user can add several servers at once by entering one address per line.
++ * Blanks and duplicate addresses are ignored so that pasting a list with an
++ * accidental empty line (or a repeated address) doesn't create junk entries.
++ */
++fun serverAddresses(server: String): List<String> =
++  server.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
++
+ fun serverProtocolAndOperator(
+   server: UserServer,
+   userServers: List<UserOperatorServers>
+@@ -107,48 +117,68 @@ fun addServer(
+   rhId: Long?,
+   close: () -> Unit
+ ) {
+-  val result = serverProtocolAndOperator(server, userServers.value)
+-  if (result != null) {
++  // The address field may contain several addresses, one per line. Every server
++  // added in this batch shares the settings (enabled/preset/roles) of `server`.
++  val addresses = serverAddresses(server.server)
++  close()
++  if (addresses.isEmpty()) return
++
++  val multiple = addresses.size > 1
++  val invalidAddresses = mutableListOf<String>()
++  val addedOperators = mutableListOf<ServerOperator>()
++  var operatorNotFound = false
++  for (address in addresses) {
++    // A single address keeps the tested flag obtained in the form, a batch doesn't
++    // claim to have tested every address.
++    val one = server.copy(server = address, tested = if (multiple) null else server.tested)
++    val result = serverProtocolAndOperator(one, userServers.value)
++    if (result == null) {
++      invalidAddresses.add(address)
++      continue
++    }
+     val (serverProtocol, matchingOperator) = result
+     val operatorIndex = userServers.value.indexOfFirst { it.operator?.operatorId == matchingOperator?.operatorId }
+-    if (operatorIndex != -1) {
+-      // Create a mutable copy of the userServers list
+-      val updatedUserServers = userServers.value.toMutableList()
+-      val operatorServers = updatedUserServers[operatorIndex]
+-      // Create a mutable copy of the smpServers or xftpServers and add the server
+-      when (serverProtocol) {
+-        ServerProtocol.SMP -> {
+-          val updatedSMPServers = operatorServers.smpServers.toMutableList()
+-          updatedSMPServers.add(server)
+-          updatedUserServers[operatorIndex] = operatorServers.copy(smpServers = updatedSMPServers)
+-        }
+-
+-        ServerProtocol.XFTP -> {
+-          val updatedXFTPServers = operatorServers.xftpServers.toMutableList()
+-          updatedXFTPServers.add(server)
+-          updatedUserServers[operatorIndex] = operatorServers.copy(xftpServers = updatedXFTPServers)
+-        }
++    if (operatorIndex == -1) { // Shouldn't happen
++      operatorNotFound = true
++      continue
++    }
++    // Create a mutable copy of the userServers list
++    val updatedUserServers = userServers.value.toMutableList()
++    val operatorServers = updatedUserServers[operatorIndex]
++    // Create a mutable copy of the smpServers or xftpServers and add the server
++    when (serverProtocol) {
++      ServerProtocol.SMP -> {
++        val updatedSMPServers = operatorServers.smpServers.toMutableList()
++        updatedSMPServers.add(one)
++        updatedUserServers[operatorIndex] = operatorServers.copy(smpServers = updatedSMPServers)
+       }
+ 
+-      userServers.value = updatedUserServers
+-      close()
+-      matchingOperator?.let { op ->
+-        AlertManager.shared.showAlertMsg(
+-          title = generalGetString(MR.strings.operator_server_alert_title),
+-          text = String.format(generalGetString(MR.strings.server_added_to_operator__name), op.tradeName)
+-        )
++      ServerProtocol.XFTP -> {
++        val updatedXFTPServers = operatorServers.xftpServers.toMutableList()
++        updatedXFTPServers.add(one)
++        updatedUserServers[operatorIndex] = operatorServers.copy(xftpServers = updatedXFTPServers)
+       }
+-    } else { // Shouldn't happen
+-      close()
+-      AlertManager.shared.showAlertMsg(title = generalGetString(MR.strings.error_adding_server))
+     }
+-  } else {
+-    close()
+-    if (server.server.trim().isNotEmpty()) {
+-      AlertManager.shared.showAlertMsg(
+-        title = generalGetString(MR.strings.smp_servers_invalid_address),
+-        text = generalGetString(MR.strings.smp_servers_check_address)
++
++    userServers.value = updatedUserServers
++    matchingOperator?.let { op -> if (addedOperators.none { it.operatorId == op.operatorId }) addedOperators.add(op) }
++  }
++
++  // Only one alert is shown at a time, so invalid addresses (if any) take precedence
++  if (invalidAddresses.isNotEmpty()) {
++    AlertManager.shared.showAlertMsg(
++      title = generalGetString(MR.strings.smp_servers_invalid_address),
++      text = generalGetString(MR.strings.smp_servers_check_address) + "\n" + invalidAddresses.joinToString("\n")
++    )
++  } else if (addedOperators.isNotEmpty()) {
++    AlertManager.shared.showAlertMsg(
++      title = generalGetString(MR.strings.operator_server_alert_title),
++      text = String.format(
++        generalGetString(MR.strings.server_added_to_operator__name),
++        addedOperators.joinToString(", ") { it.tradeName }
+       )
+-    }
++    )
++  } else if (operatorNotFound) { // Shouldn't happen
++    AlertManager.shared.showAlertMsg(title = generalGetString(MR.strings.error_adding_server))
+   }
+ }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
+index c1c423e98..e1dca2442 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
+@@ -4,6 +4,7 @@ import SectionBottomSpacer
+ import SectionDividerSpaced
+ import SectionItemView
+ import SectionItemViewSpaceBetween
++import SectionTextFooter
+ import SectionView
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.*
+@@ -168,10 +169,22 @@ fun CustomServer(
+   testServer: () -> Unit,
+   onDelete: (() -> Unit)?,
+   serverProtocol: ServerProtocol? = null,
+-  userServers: MutableState<List<UserOperatorServers>>? = null
++  userServers: MutableState<List<UserOperatorServers>>? = null,
++  allowMultipleAddresses: Boolean = false
+ ) {
+   val serverAddress = remember { mutableStateOf(server.value.server) }
+-  val valid = remember { derivedStateOf { parseServerAddress(serverAddress.value)?.valid == true } }
++  val valid = remember {
++    derivedStateOf {
++      if (allowMultipleAddresses) {
++        val addresses = serverAddresses(serverAddress.value)
++        addresses.isNotEmpty() && addresses.all { parseServerAddress(it)?.valid == true }
++      } else {
++        parseServerAddress(serverAddress.value)?.valid == true
++      }
++    }
++  }
++  // A batch can't be tested or exported as a single address QR code
++  val multipleAddresses = allowMultipleAddresses && serverAddresses(serverAddress.value).size > 1
+   SectionView(
+     stringResource(MR.strings.smp_servers_your_server_address),
+     icon = painterResource(MR.images.ic_error),
+@@ -191,9 +204,12 @@ fun CustomServer(
+         }
+     }
+   }
++  if (allowMultipleAddresses) {
++    SectionTextFooter(stringResource(MR.strings.smp_servers_new_server_multiple_hint))
++  }
+   SectionDividerSpaced()
+ 
+-  UseServerSection(server, valid.value, testing, testServer, onDelete)
++  UseServerSection(server, valid.value && !multipleAddresses, testing, testServer, onDelete)
+ 
+   val op = remember(server.value.server) { serverProtocolAndOperator(server.value, userServers?.value ?: listOf())?.second }
+   if (serverProtocol == ServerProtocol.SMP && server.value.enabled && (!server.value.preset || server.value.roles != ServerRolesOverride())) {
+@@ -201,7 +217,7 @@ fun CustomServer(
+     ServerRolesSection(server, op?.smpRoles ?: ServerRoles.noOperatorDefault)
+   }
+ 
+-  if (valid.value) {
++  if (valid.value && !multipleAddresses) {
+     SectionDividerSpaced()
+     SectionView(stringResource(MR.strings.smp_servers_add_to_another_device)) {
+       QRCode(serverAddress.value, small = true)
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..6743bc29a 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1052,6 +1052,9 @@
+   <string name="smp_servers_scan_qr">Scan server QR code</string>
+   <string name="smp_servers_enter_manually">Enter server manually</string>
+   <string name="smp_servers_new_server">New server</string>
++  <string name="smp_servers_new_server_multiple_hint">You can add several servers at once: enter one address per line. The settings below are applied to all of them.</string>
++  <string name="smp_servers_preset_server">Preset server</string>
++  <string name="smp_servers_your_server">Your server</string>
+   <string name="smp_servers_your_server_address">Your server address</string>
+   <string name="smp_servers_use_server">Use server</string>
+   <string name="smp_servers_use_server_for_new_conn">Use for new connections</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..1e0c88e57 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -2092,6 +2092,7 @@
+     <string name="no_media_servers_configured">无媒体和文件服务器。</string>
+     <string name="error_updating_server_title">更新服务器出错</string>
+     <string name="smp_servers_new_server">新服务器</string>
++    <string name="smp_servers_new_server_multiple_hint">可以一次添加多台服务器：每行一个地址。下方的设置会应用到本次添加的所有服务器。</string>
+     <string name="no_media_servers_configured_for_private_routing">无文件接收服务器。</string>
+     <string name="v6_2_improved_chat_navigation_descr">- 在第一条未读消息上打开聊天.\n- 跳转到引用的消息.</string>
+     <string name="operator_review_conditions">审阅条款</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/BatchServersTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/BatchServersTest.kt
+new file mode 100644
+index 000000000..3d251cd39
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/BatchServersTest.kt
+@@ -0,0 +1,56 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.usersettings.networkAndServers.serverAddresses
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++// use this command for testing:
++// ./gradlew desktopTest
++class BatchServersTest {
++  @Test
++  fun testSingleAddress() {
++    assertEquals(listOf("smp://abc@example.com"), serverAddresses("smp://abc@example.com"))
++  }
++
++  @Test
++  fun testMultipleAddressesOnePerLine() {
++    assertEquals(
++      listOf("smp://a@one.example", "smp://b@two.example", "xftp://c@three.example"),
++      serverAddresses("smp://a@one.example\nsmp://b@two.example\nxftp://c@three.example")
++    )
++  }
++
++  @Test
++  fun testWindowsAndOldMacLineEndings() {
++    assertEquals(
++      listOf("smp://a@one.example", "smp://b@two.example"),
++      serverAddresses("smp://a@one.example\r\nsmp://b@two.example")
++    )
++    assertEquals(
++      listOf("smp://a@one.example", "smp://b@two.example"),
++      serverAddresses("smp://a@one.example\rsmp://b@two.example")
++    )
++  }
++
++  @Test
++  fun testBlankLinesAndSurroundingSpacesAreIgnored() {
++    assertEquals(
++      listOf("smp://a@one.example", "smp://b@two.example"),
++      serverAddresses("\n  smp://a@one.example  \n\n\tsmp://b@two.example\t\n   \n")
++    )
++  }
++
++  @Test
++  fun testDuplicateAddressesAreRemovedInOrder() {
++    assertEquals(
++      listOf("smp://a@one.example", "smp://b@two.example"),
++      serverAddresses("smp://a@one.example\nsmp://b@two.example\nsmp://a@one.example")
++    )
++  }
++
++  @Test
++  fun testEmptyInput() {
++    assertEquals(emptyList(), serverAddresses(""))
++    assertEquals(emptyList(), serverAddresses("   \n \t \n"))
++  }
++}

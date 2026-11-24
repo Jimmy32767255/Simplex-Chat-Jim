@@ -1,0 +1,592 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 18d0a566a..7b7ed99ea 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -152,7 +152,11 @@ object ChatModel {
+   val ctrlInitInProgress = mutableStateOf(false)
+   val dbMigrationInProgress = mutableStateOf(false)
+   val incompleteInitializedDbRemoved = mutableStateOf(false)
+-  // map of connections network statuses, key is agent connection id
++  // map of connection network statuses, key is the agent connection id
++  val connectionSubStatuses = mutableStateMapOf<String, SubscriptionStatus>()
++  // agent connection ids whose connection stats were already requested to show the status dots in
++  // this session, so that the chat list doesn't request them again on every update
++  internal val connectionStatusRequested = mutableSetOf<String>()
+   val switchingUsersAndHosts = mutableStateOf(false)
+ 
+   // current chat
+@@ -421,6 +425,18 @@ object ChatModel {
+     }
+   }
+ 
++  /**
++   * The network (subscription) status of a connection as shown by every status dot and by the
++   * contact and member info pages: the last status event received for this connection (see
++   * [connectionSubStatuses]), then the status of the last fetched connection stats, and finally the
++   * status of the open chat while this connection is the one the open chat uses.
++   *
++   * Every place that displays a connection status MUST use this function, so that the dot and the
++   * info page cannot disagree.
++   */
++  fun connectionStatus(conn: Connection?): SubscriptionStatus? =
++    connectionStatus(conn, connectionSubStatuses, chatAgentConnId.value, chatSubStatus.value)
++
+   // Spec: spec/state.md#ChatsContext
+   class ChatsContext(val secondaryContextFilter: SecondaryContextFilter?) {
+     val chats = mutableStateOf(SnapshotStateList<Chat>())
+@@ -2079,6 +2095,51 @@ class ContactRef(
+   val id: ChatId get() = "@$contactId"
+ }
+ 
++/**
++ * The last known network (subscription) status of a connection: the status received from the
++ * agent first (see `ChatModel.connectionSubStatuses`), then the status of the last fetched
++ * connection stats. Returns `null` when nothing is known about the connection yet.
++ */
++internal fun connectionSubStatus(conn: Connection?, liveStatuses: Map<String, SubscriptionStatus>): SubscriptionStatus? =
++  conn?.let { liveStatuses[it.agentConnId] ?: it.connectionStats?.subStatus }
++
++/**
++ * [connectionSubStatus] plus the last resort status of the open chat: the core only reports the
++ * subscription status of a connection on subscription events, so the status that was fetched when
++ * the chat was opened is used while this connection is the one the open chat is using. The open
++ * chat's status is never applied to any other connection.
++ */
++internal fun connectionStatus(
++  conn: Connection?,
++  liveStatuses: Map<String, SubscriptionStatus>,
++  openChatAgentConnId: String?,
++  openChatStatus: SubscriptionStatus?
++): SubscriptionStatus? =
++  connectionSubStatus(conn, liveStatuses)
++    ?: openChatStatus?.takeIf { conn != null && openChatAgentConnId != null && conn.agentConnId == openChatAgentConnId }
++
++/**
++ * The direct chats whose connection status still has to be fetched to show the network status dot,
++ * for example after the app was started: the core only reports a connection status on subscription
++ * events, so connections that are already up at startup have no status until something asks for their
++ * connection stats. Chats that are not ready and active, connections whose status is already known
++ * ([statusKnown]) and connections that were already asked in this session are skipped.
++ */
++internal fun chatsForConnectionStatus(
++  chats: List<Chat>,
++  requested: Set<String>,
++  statusKnown: (Connection) -> Boolean
++): List<Chat> =
++  chats.filter { chat ->
++    val contact = (chat.chatInfo as? ChatInfo.Direct)?.contact
++    val conn = contact?.activeConn
++    contact != null &&
++      conn != null &&
++      contact.ready &&
++      contact.active &&
++      conn.agentConnId !in requested &&
++      !statusKnown(conn)
++  }
+ @Serializable
+ data class Connection(
+   val connId: Long,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..4df99d88a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -3057,8 +3057,11 @@ object ChatController {
+       }
+       is CR.SubscriptionStatusEvt -> {
+         val chatAgentConnId = chatModel.chatAgentConnId.value
+-        if (chatAgentConnId != null && r.connections.contains(chatAgentConnId)) {
+-          withContext(Dispatchers.Main) {
++        withContext(Dispatchers.Main) {
++          for (conn in r.connections) {
++            chatModel.connectionSubStatuses[conn] = r.subscriptionStatus
++          }
++          if (chatAgentConnId != null && r.connections.contains(chatAgentConnId)) {
+             chatModel.chatSubStatus.value = r.subscriptionStatus
+           }
+         }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
+index fe636f260..0ebe19104 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
+@@ -645,15 +645,15 @@ fun ChatInfoLayout(
+ 
+     if (contact.ready && contact.active) {
+       SectionView(title = stringResource(MR.strings.conn_stats_section_title_servers)) {
+-        val chatSubStatus = chatModel.chatSubStatus.value
+-        if (chatSubStatus != null) {
++        val subStatus = chatModel.connectionStatus(contact.activeConn) ?: cStats?.subStatus
++        if (subStatus != null) {
+           SectionItemView({
+             AlertManager.shared.showAlertMsg(
+               generalGetString(MR.strings.network_status),
+-              chatSubStatus.statusExplanation
++              subStatus.statusExplanation
+             )
+           }) {
+-            SubStatusRow(chatSubStatus)
++            SubStatusRow(subStatus)
+           }
+         }
+         if (cStats != null) {
+@@ -1136,21 +1136,7 @@ fun SubStatusRow(subStatus: SubscriptionStatus) {
+         subStatus.statusString,
+         color = MaterialTheme.colors.secondary
+       )
+-      ServerImage(subStatus)
+-    }
+-  }
+-}
+-
+-@Composable
+-private fun ServerImage(subStatus: SubscriptionStatus) {
+-  Box(Modifier.size(18.dp)) {
+-    when (subStatus) {
+-      is SubscriptionStatus.Active ->
+-        Icon(painterResource(MR.images.ic_circle_filled), stringResource(MR.strings.icon_descr_server_status_connected), tint = Color.Green)
+-      is SubscriptionStatus.Pending ->
+-        Icon(painterResource(MR.images.ic_pending_filled), stringResource(MR.strings.icon_descr_server_status_disconnected), tint = MaterialTheme.colors.secondary)
+-      is SubscriptionStatus.Removed, SubscriptionStatus.NoSub ->
+-        Icon(painterResource(MR.images.ic_error_filled), stringResource(MR.strings.icon_descr_server_status_error), tint = MaterialTheme.colors.secondary)
++      SubscriptionStatusDot(subStatus)
+     }
+   }
+ }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+index b8a014cac..415ae9236 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -1593,6 +1593,11 @@ fun ownersContributorsCountStr(count: Int, withContributors: Boolean): String =
+ 
+ @Composable
+ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
++  // Network status of the direct chat connection, shown next to the contact name
++  val connectionStatus =
++    if (cInfo is ChatInfo.Direct && cInfo.contact.ready && cInfo.contact.active) {
++      chatModel.connectionStatus(cInfo.contact.activeConn)
++    } else null
+   Row(
+     horizontalArrangement = Arrangement.Center,
+     verticalAlignment = Alignment.CenterVertically
+@@ -1606,6 +1611,10 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+       horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+       Row(verticalAlignment = Alignment.CenterVertically) {
++        if (connectionStatus != null) {
++          SubscriptionStatusDot(connectionStatus)
++          Spacer(Modifier.width(4.dp))
++        }
+         if ((cInfo as? ChatInfo.Direct)?.contact?.verified == true) {
+           ContactVerifiedShield()
+         }
+@@ -1632,51 +1641,9 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+         )
+       }
+     }
+-    val chatSubStatus = chatModel.chatSubStatus.value
+-    if (
+-      cInfo is ChatInfo.Direct &&
+-      cInfo.contact.ready &&
+-      cInfo.contact.active &&
+-      chatSubStatus != null &&
+-      chatSubStatus != SubscriptionStatus.Active
+-      ) {
+-      Box(
+-        Modifier.padding(start = 10.dp)
+-      ) {
+-        SubStatusView(chatSubStatus)
+-      }
+-    }
+-  }
+-}
+-
+-@Composable
+-fun SubStatusView(status: SubscriptionStatus) {
+-  when (status) {
+-    SubscriptionStatus.Active ->
+-      Box {}
+-    SubscriptionStatus.Pending ->
+-      SubProgressView()
+-    is SubscriptionStatus.Removed, SubscriptionStatus.NoSub ->
+-      Icon(
+-        painterResource(MR.images.ic_error),
+-        contentDescription = null,
+-        tint = MaterialTheme.colors.secondary,
+-        modifier = Modifier
+-          .size(19.sp.toDp())
+-      )
+   }
+ }
+ 
+-@Composable
+-private fun SubProgressView() {
+-  CircularProgressIndicator(
+-    Modifier
+-      .size(15.sp.toDp()),
+-    color = MaterialTheme.colors.secondary,
+-    strokeWidth = 1.5.dp
+-  )
+-}
+-
+ @Composable
+ private fun SupportChatsCountToolbar(
+   chatInfo: ChatInfo,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+index 6376928b9..7c12abfc5 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+@@ -1139,6 +1139,12 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
+       Spacer(Modifier.width(DEFAULT_PADDING_HALF))
+       Column {
+         Row(verticalAlignment = Alignment.CenterVertically) {
++          // Network status of the member connection, shown next to the member name
++          val connectionStatus = chatModel.connectionStatus(member.activeConn)
++          if (member.activeConn != null && connectionStatus != null) {
++            SubscriptionStatusDot(connectionStatus)
++            Spacer(Modifier.width(4.dp))
++          }
+           if (member.verified) {
+             MemberVerifiedShield()
+           }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
+index 296241a5b..da76bcb50 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
+@@ -635,7 +635,8 @@ fun GroupMemberInfoLayout(
+     if (cStats != null) {
+       SectionDividerSpaced()
+       SectionView(title = stringResource(MR.strings.conn_stats_section_title_servers)) {
+-        val subStatus = cStats.subStatus
++        // the same status the status dot next to the member name shows (see ChatModel.connectionStatus)
++        val subStatus = chat.simplex.common.platform.chatModel.connectionStatus(member.activeConn) ?: cStats.subStatus
+         if (subStatus != null) {
+           SectionItemView({
+             AlertManager.shared.showAlertMsg(
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+index 3c399ab1e..330dfee74 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+@@ -251,6 +251,37 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
+     }
+   }
+ 
++  // The core only reports a connection status on subscription events, so a connection that is
++  // already up when the app starts has no status until its connection stats are requested. They are
++  // requested once per session in the background for the direct chats in the list, so that the
++  // network status dots are there without opening each chat first.
++  val directChatIds = remember { derivedStateOf { chatModel.chats.value.filter { it.chatInfo is ChatInfo.Direct }.map { it.id } } }
++  LaunchedEffect(directChatIds.value) {
++    val pending = chatsForConnectionStatus(chatModel.chats.value, chatModel.connectionStatusRequested) { chatModel.connectionStatus(it) != null }
++    if (pending.isEmpty()) return@LaunchedEffect
++    for (chat in pending) {
++      (chat.chatInfo as? ChatInfo.Direct)?.contact?.activeConn?.let { chatModel.connectionStatusRequested.add(it.agentConnId) }
++    }
++    withBGApi {
++      for (chat in pending) {
++        val contact = (chat.chatInfo as? ChatInfo.Direct)?.contact ?: continue
++        // The contact can disappear while its stats are being requested. Failing silently keeps the
++        // dot hidden instead of crashing the app, and the connection is not retried this session.
++        try {
++          val r = chatModel.controller.apiContactInfo(chat.remoteHostId, contact.apiId)
++          val stats = r?.first
++          if (stats != null) {
++            withContext(Dispatchers.Main) {
++              chatModel.chatsContext.updateContactConnectionStats(chat.remoteHostId, contact, stats)
++            }
++          }
++        } catch (e: Exception) {
++          Log.d(TAG, "Failed to load the connection status for the chat list, contact ${contact.contactId}: ${e.stackTraceToString()}")
++        }
++      }
++    }
++  }
++
+   if (appPlatform.isDesktop) {
+     KeyChangeEffect(chatModel.chatId.value) {
+       if (chatModel.chatId.value != null && !ModalManager.end.isLastModalOpen(ModalViewId.SECONDARY_CHAT)) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+index 48e09cb67..e57302050 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+@@ -140,6 +140,12 @@ fun ChatPreviewView(
+     when (cInfo) {
+       is ChatInfo.Direct -> {
+         Row(verticalAlignment = Alignment.CenterVertically) {
++          // Network status of the direct chat connection, shown next to the contact name
++          val connectionStatus = chatModel.connectionStatus(cInfo.contact.activeConn)
++          if (cInfo.contact.ready && cInfo.contact.active && connectionStatus != null) {
++            SubscriptionStatusDot(connectionStatus)
++            Spacer(Modifier.width(4.dp))
++          }
+           if (cInfo.contact.verified) {
+             VerifiedIcon()
+           }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/SubscriptionStatusDot.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/SubscriptionStatusDot.kt
+new file mode 100644
+index 000000000..0953b55b6
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/SubscriptionStatusDot.kt
+@@ -0,0 +1,38 @@
++package chat.simplex.common.views.helpers
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.size
++import androidx.compose.material.Icon
++import androidx.compose.material.MaterialTheme
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import chat.simplex.common.model.SubscriptionStatus
++import chat.simplex.res.*
++import dev.icerock.moko.resources.compose.painterResource
++import dev.icerock.moko.resources.compose.stringResource
++
++/**
++ * The coloured network status dot of a connection, as shown on the "Network status" row of the
++ * contact and group member info pages. It is reused next to the names in the chat list, in the
++ * direct chat title and in the group member list.
++ *
++ * Pass `null` when the status of the connection isn't known - nothing is rendered in that case.
++ * Use [chat.simplex.common.model.connectionSubStatus] to resolve the status of a connection.
++ */
++@Composable
++fun SubscriptionStatusDot(subStatus: SubscriptionStatus?, size: Dp = 18.dp) {
++  if (subStatus == null) return
++  Box(Modifier.size(size)) {
++    when (subStatus) {
++      is SubscriptionStatus.Active ->
++        Icon(painterResource(MR.images.ic_circle_filled), stringResource(MR.strings.icon_descr_server_status_connected), tint = Color.Green)
++      is SubscriptionStatus.Pending ->
++        Icon(painterResource(MR.images.ic_pending_filled), stringResource(MR.strings.icon_descr_server_status_disconnected), tint = MaterialTheme.colors.secondary)
++      is SubscriptionStatus.Removed, SubscriptionStatus.NoSub ->
++        Icon(painterResource(MR.images.ic_error_filled), stringResource(MR.strings.icon_descr_server_status_error), tint = MaterialTheme.colors.secondary)
++    }
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionStatusPrefetchTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionStatusPrefetchTest.kt
+new file mode 100644
+index 000000000..d590a32da
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionStatusPrefetchTest.kt
+@@ -0,0 +1,113 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ConnectionStatusPrefetchTest {
++  private fun contact(
++    contactId: Long = 1,
++    connStatus: ConnStatus? = ConnStatus.Ready,
++    agentConnId: String = "abc",
++    contactStatus: ContactStatus = ContactStatus.Active,
++    subStatus: SubscriptionStatus? = null
++  ): Contact =
++    Contact.sampleData.copy(
++      contactId = contactId,
++      contactStatus = contactStatus,
++      activeConn = if (connStatus == null) null else Connection.sampleData.copy(
++        agentConnId = agentConnId,
++        connStatus = connStatus,
++        connectionStats = subStatus?.let {
++          ConnectionStats(
++            connAgentVersion = 1,
++            rcvQueuesInfo = emptyList(),
++            sndQueuesInfo = emptyList(),
++            ratchetSyncState = RatchetSyncState.Ok,
++            ratchetSyncSupported = true,
++            subStatus = it
++          )
++        }
++      )
++    )
++
++  private fun directChat(c: Contact): Chat =
++    Chat(remoteHostId = null, chatInfo = ChatInfo.Direct(c), chatItems = arrayListOf())
++
++  private val statusUnknown: (Connection) -> Boolean = { false }
++
++  private fun pending(chats: List<Chat>, requested: Set<String> = emptySet(), statusKnown: (Connection) -> Boolean = statusUnknown): List<Chat> =
++    chatsForConnectionStatus(chats, requested, statusKnown)
++
++  @Test
++  fun testDirectChatWithUnknownStatusIsRequested() {
++    val chat = directChat(contact())
++    assertEquals(listOf(chat), pending(listOf(chat)))
++  }
++
++  @Test
++  fun testKnownStatusIsNotRequested() {
++    val chat = directChat(contact(subStatus = SubscriptionStatus.Active))
++    assertEquals(emptyList(), pending(listOf(chat), statusKnown = { it.connectionStats?.subStatus != null }))
++  }
++
++  @Test
++  fun testAlreadyRequestedConnectionIsNotRequestedAgain() {
++    val chat = directChat(contact(agentConnId = "abc"))
++    assertEquals(emptyList(), pending(listOf(chat), requested = setOf("abc")))
++  }
++
++  @Test
++  fun testChatsWithoutAConnectionAreSkipped() {
++    assertEquals(emptyList(), pending(listOf(directChat(contact(connStatus = null)))))
++  }
++
++  @Test
++  fun testChatsThatAreNotReadyAreSkipped() {
++    val prepared = directChat(contact(connStatus = ConnStatus.Prepared))
++    val failed = directChat(contact(contactId = 2, connStatus = ConnStatus.Failed("error")))
++    assertEquals(emptyList(), pending(listOf(prepared, failed)))
++  }
++
++  @Test
++  fun testChatsThatAreNotActiveAreSkipped() {
++    val deleted = directChat(contact(contactStatus = ContactStatus.Deleted))
++    assertEquals(emptyList(), pending(listOf(deleted)))
++  }
++
++  @Test
++  fun testGroupChatsAreSkipped() {
++    val groupChat = Chat(
++      remoteHostId = null,
++      chatInfo = ChatInfo.Group(GroupInfo.sampleData, groupChatScope = null),
++      chatItems = arrayListOf()
++    )
++    assertEquals(emptyList(), pending(listOf(groupChat)))
++  }
++
++  @Test
++  fun testOnlyThePendingChatsAreReturned() {
++    val pendingChat = directChat(contact(contactId = 1, agentConnId = "pending"))
++    val knownChat = directChat(contact(contactId = 2, agentConnId = "known", subStatus = SubscriptionStatus.Active))
++    val requestedChat = directChat(contact(contactId = 3, agentConnId = "requested"))
++    val result = pending(
++      listOf(pendingChat, knownChat, requestedChat),
++      requested = setOf("requested"),
++      statusKnown = { it.agentConnId == "known" }
++    )
++    assertEquals(listOf(pendingChat), result)
++  }
++
++  @Test
++  fun testStatusKnownIsConsultedForEveryConnection() {
++    val seen = mutableListOf<String>()
++    pending(listOf(directChat(contact(agentConnId = "one")), directChat(contact(contactId = 2, agentConnId = "two")))) {
++      seen.add(it.agentConnId)
++      false
++    }
++    assertTrue(seen.containsAll(listOf("one", "two")))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionSubStatusTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionSubStatusTest.kt
+new file mode 100644
+index 000000000..167a515e9
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ConnectionSubStatusTest.kt
+@@ -0,0 +1,101 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import kotlin.test.*
++
++class ConnectionSubStatusTest {
++  private fun conn(agentConnId: String = "abc", subStatus: SubscriptionStatus? = null): Connection =
++    Connection.sampleData.copy(
++      agentConnId = agentConnId,
++      connectionStats = subStatus?.let {
++        ConnectionStats(
++          connAgentVersion = 1,
++          rcvQueuesInfo = emptyList(),
++          sndQueuesInfo = emptyList(),
++          ratchetSyncState = RatchetSyncState.Ok,
++          ratchetSyncSupported = true,
++          subStatus = it
++        )
++      }
++    )
++
++  @Test
++  fun testNoConnection() {
++    assertNull(connectionSubStatus(null, mapOf("abc" to SubscriptionStatus.Active)))
++  }
++
++  @Test
++  fun testNoStatusKnown() {
++    assertNull(connectionSubStatus(conn(), emptyMap()))
++  }
++
++  @Test
++  fun testLiveStatusIsUsed() {
++    val c = conn(agentConnId = "abc", subStatus = SubscriptionStatus.Pending)
++    assertEquals(SubscriptionStatus.Active, connectionSubStatus(c, mapOf("abc" to SubscriptionStatus.Active)))
++  }
++
++  @Test
++  fun testFallsBackToConnectionStats() {
++    val c = conn(agentConnId = "abc", subStatus = SubscriptionStatus.Pending)
++    assertEquals(SubscriptionStatus.Pending, connectionSubStatus(c, mapOf("other" to SubscriptionStatus.Active)))
++  }
++
++  @Test
++  fun testStatusOfAnotherConnectionIsIgnored() {
++    val c = conn(agentConnId = "abc")
++    assertNull(connectionSubStatus(c, mapOf("other" to SubscriptionStatus.Active)))
++  }
++
++  @Test
++  fun testRemovedStatus() {
++    val c = conn(agentConnId = "abc")
++    val removed = SubscriptionStatus.Removed("subscription error")
++    assertEquals(removed, connectionSubStatus(c, mapOf("abc" to removed)))
++  }
++
++  @Test
++  fun testNoSubStatus() {
++    val c = conn(agentConnId = "abc", subStatus = SubscriptionStatus.NoSub)
++    assertEquals(SubscriptionStatus.NoSub, connectionSubStatus(c, emptyMap()))
++  }
++
++  @Test
++  fun testConnectionStatusUsesTheOpenChatStatusForItsOwnConnection() {
++    // the status the chat fetched when it was opened, before any subscription event arrived
++    val c = conn(agentConnId = "abc")
++    assertEquals(
++      SubscriptionStatus.Pending,
++      connectionStatus(c, emptyMap(), openChatAgentConnId = "abc", openChatStatus = SubscriptionStatus.Pending)
++    )
++  }
++
++  @Test
++  fun testConnectionStatusIgnoresTheOpenChatStatusOfAnotherConnection() {
++    val c = conn(agentConnId = "abc")
++    assertNull(connectionStatus(c, emptyMap(), openChatAgentConnId = "other", openChatStatus = SubscriptionStatus.Active))
++  }
++
++  @Test
++  fun testConnectionStatusIgnoresTheOpenChatStatusWithoutAConnection() {
++    assertNull(connectionStatus(null, emptyMap(), openChatAgentConnId = "abc", openChatStatus = SubscriptionStatus.Active))
++  }
++
++  @Test
++  fun testConnectionStatusPrefersLiveStatusOverTheOpenChatStatus() {
++    val c = conn(agentConnId = "abc", subStatus = SubscriptionStatus.Active)
++    assertEquals(
++      SubscriptionStatus.Active,
++      connectionStatus(c, mapOf("abc" to SubscriptionStatus.Active), openChatAgentConnId = "abc", openChatStatus = SubscriptionStatus.Pending)
++    )
++  }
++
++  @Test
++  fun testConnectionStatusFallsBackToConnectionStatsBeforeTheOpenChatStatus() {
++    val c = conn(agentConnId = "abc", subStatus = SubscriptionStatus.NoSub)
++    assertEquals(
++      SubscriptionStatus.NoSub,
++      connectionStatus(c, emptyMap(), openChatAgentConnId = "abc", openChatStatus = SubscriptionStatus.Active)
++    )
++  }
++}

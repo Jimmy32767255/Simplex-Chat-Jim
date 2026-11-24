@@ -1,0 +1,225 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..f0f523e34 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -101,6 +101,32 @@ enum class CloseBehavior {
+   companion object { val default = Ask }
+ }
+ 
++// Enter key combinations that can be assigned to sending a message or inserting a newline on desktop.
++// Spec: spec/state.md#ChatEnterKeyCombination
++enum class ChatEnterKeyCombination(val shift: Boolean, val ctrl: Boolean, val alt: Boolean) {
++  ENTER(false, false, false),
++  SHIFT_ENTER(true, false, false),
++  CTRL_ENTER(false, true, false),
++  ALT_ENTER(false, false, true);
++
++  val text: String
++    get() = when (this) {
++      ENTER -> generalGetString(MR.strings.enter_key_combination)
++      SHIFT_ENTER -> generalGetString(MR.strings.shift_enter_key_combination)
++      CTRL_ENTER -> generalGetString(MR.strings.ctrl_enter_key_combination)
++      ALT_ENTER -> generalGetString(MR.strings.alt_enter_key_combination)
++    }
++
++  // `meta` (Cmd/Win) is never part of a combination, so any combination with it pressed does not match.
++  fun matches(shift: Boolean, ctrl: Boolean, alt: Boolean, meta: Boolean): Boolean =
++    this.shift == shift && this.ctrl == ctrl && this.alt == alt && !meta
++
++  companion object {
++    val defaultSend = ENTER
++    val defaultNewline = SHIFT_ENTER
++  }
++}
++
+ class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
+ 
+ // Spec: spec/state.md#AppPreferences
+@@ -112,6 +138,8 @@ class AppPreferences {
+     if (!runServiceInBackground.get()) NotificationsMode.OFF else NotificationsMode.default
+   )  { NotificationsMode.values().firstOrNull { it.name == this } }
+   val closeBehavior: SharedPreference<CloseBehavior> = mkSafeEnumPreference(SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR, CloseBehavior.default)
++  val messageSendKey: SharedPreference<ChatEnterKeyCombination> = mkSafeEnumPreference(SHARED_PREFS_DESKTOP_MESSAGE_SEND_KEY, ChatEnterKeyCombination.defaultSend)
++  val messageNewlineKey: SharedPreference<ChatEnterKeyCombination> = mkSafeEnumPreference(SHARED_PREFS_DESKTOP_MESSAGE_NEWLINE_KEY, ChatEnterKeyCombination.defaultNewline)
+   val notificationPreviewMode = mkStrPreference(SHARED_PREFS_NOTIFICATION_PREVIEW_MODE, NotificationPreviewMode.default.name)
+   val canAskToEnableNotifications = mkBoolPreference(SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS, true)
+   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
+@@ -529,6 +557,8 @@ class AppPreferences {
+     private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
+     private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
+     private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
++    private const val SHARED_PREFS_DESKTOP_MESSAGE_SEND_KEY = "DesktopMessageSendKey"
++    private const val SHARED_PREFS_DESKTOP_MESSAGE_NEWLINE_KEY = "DesktopMessageNewlineKey"
+     private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
+     private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
+     private const val SHARED_PREFS_SHOW_SENT_VIA_RPOXY = "showSentViaProxy"
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index 8f2dda671..be14ba040 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -138,6 +138,21 @@ fun SettingsLayout(
+       AppVersionItem(showVersion, versionInfo)
+     }
+ 
++    if (appPlatform.isDesktop) {
++      SectionDividerSpaced()
++      SectionView(stringResource(MR.strings.settings_message_sending)) {
++        val sendKey = remember { appPrefs.messageSendKey.state }
++        val newlineKey = remember { appPrefs.messageNewlineKey.state }
++        val combinations = ChatEnterKeyCombination.entries.map { it to it.text }
++        ExposedDropDownSettingRow(stringResource(MR.strings.send_message_with), combinations, sendKey) {
++          setMessageEnterKey(send = true, selected = it)
++        }
++        ExposedDropDownSettingRow(stringResource(MR.strings.insert_newline_with), combinations, newlineKey) {
++          setMessageEnterKey(send = false, selected = it)
++        }
++      }
++    }
++
+     if (crowdfundingAvailable()) {
+       SectionDividerSpaced()
+       SectionView(stringResource(MR.strings.invest_settings_title)) {
+@@ -152,6 +167,16 @@ fun SettingsLayout(
+   }
+ }
+ 
++// Send and newline must stay distinct key combinations, so selecting the one already used swaps the two.
++private fun setMessageEnterKey(send: Boolean, selected: ChatEnterKeyCombination) {
++  val sendPref = appPrefs.messageSendKey
++  val newlinePref = appPrefs.messageNewlineKey
++  if (selected == (if (send) newlinePref.get() else sendPref.get())) {
++    if (send) newlinePref.set(sendPref.get()) else sendPref.set(newlinePref.get())
++  }
++  if (send) sendPref.set(selected) else newlinePref.set(selected)
++}
++
+ @Composable
+ fun HelpAndSupportView(
+   chatModel: ChatModel,
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..1bc3f97d8 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -3373,4 +3373,11 @@
+   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
+   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
++  <string name="settings_message_sending">Message sending</string>
++  <string name="send_message_with">Send message with</string>
++  <string name="insert_newline_with">Insert newline with</string>
++  <string name="enter_key_combination">Enter</string>
++  <string name="shift_enter_key_combination">Shift + Enter</string>
++  <string name="ctrl_enter_key_combination">Ctrl + Enter</string>
++  <string name="alt_enter_key_combination">Alt + Enter</string>
+ </resources>
+\ No newline at end of file
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..64d0861ee 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -3016,4 +3016,11 @@
+     <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
+     <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
+     <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
++    <string name="settings_message_sending">消息发送</string>
++    <string name="send_message_with">发送消息的快捷键</string>
++    <string name="insert_newline_with">换行的快捷键</string>
++    <string name="enter_key_combination">Enter</string>
++    <string name="shift_enter_key_combination">Shift + Enter</string>
++    <string name="ctrl_enter_key_combination">Ctrl + Enter</string>
++    <string name="alt_enter_key_combination">Alt + Enter</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatEnterKeyCombinationTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatEnterKeyCombinationTest.kt
+new file mode 100644
+index 000000000..b11c05450
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatEnterKeyCombinationTest.kt
+@@ -0,0 +1,29 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.ChatEnterKeyCombination
++import kotlin.test.Test
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ChatEnterKeyCombinationTest {
++  @Test
++  fun testMatches() {
++    assertTrue(ChatEnterKeyCombination.ENTER.matches(shift = false, ctrl = false, alt = false, meta = false))
++    assertFalse(ChatEnterKeyCombination.ENTER.matches(shift = true, ctrl = false, alt = false, meta = false))
++    assertFalse(ChatEnterKeyCombination.ENTER.matches(shift = false, ctrl = false, alt = false, meta = true))
++    assertTrue(ChatEnterKeyCombination.SHIFT_ENTER.matches(shift = true, ctrl = false, alt = false, meta = false))
++    assertFalse(ChatEnterKeyCombination.SHIFT_ENTER.matches(shift = true, ctrl = true, alt = false, meta = false))
++    assertTrue(ChatEnterKeyCombination.CTRL_ENTER.matches(shift = false, ctrl = true, alt = false, meta = false))
++    assertTrue(ChatEnterKeyCombination.ALT_ENTER.matches(shift = false, ctrl = false, alt = true, meta = false))
++    assertFalse(ChatEnterKeyCombination.ALT_ENTER.matches(shift = false, ctrl = false, alt = true, meta = true))
++  }
++
++  @Test
++  fun testDefaultsAreDistinct() {
++    assertTrue(ChatEnterKeyCombination.defaultSend.matches(shift = false, ctrl = false, alt = false, meta = false))
++    assertTrue(ChatEnterKeyCombination.defaultNewline.matches(shift = true, ctrl = false, alt = false, meta = false))
++    assertFalse(ChatEnterKeyCombination.defaultSend == ChatEnterKeyCombination.defaultNewline)
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+index 3e048a93d..fad1e97f9 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/PlatformTextField.desktop.kt
+@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.input.*
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
++import chat.simplex.common.model.ChatEnterKeyCombination
++import chat.simplex.common.model.ChatController.appPrefs
+ import chat.simplex.common.views.chat.*
+ import chat.simplex.common.views.helpers.*
+ import chat.simplex.res.*
+@@ -92,6 +94,18 @@ actual fun PlatformTextField(
+   var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = cs.message.text, selection = cs.message.selection)) }
+   val textFieldValue = textFieldValueState.copy(text = cs.message.text, selection = cs.message.selection)
+   val clipboard = LocalClipboardManager.current
++  val sendKey = remember { appPrefs.messageSendKey.state }.value
++  val newlineKey = remember { appPrefs.messageNewlineKey.state }.value
++  fun insertNewline() {
++    val start = if (minOf(textFieldValue.selection.min) == 0) "" else textFieldValue.text.substring(0 until textFieldValue.selection.min)
++    val newText = start + "\n" +
++          textFieldValue.text.substring(textFieldValue.selection.max, textFieldValue.text.length)
++    textFieldValueState = textFieldValue.copy(
++      text = newText,
++      selection = TextRange(textFieldValue.selection.min + 1)
++    )
++    onMessageChange(ComposeMessage(newText, textFieldValueState.selection))
++  }
+   BasicTextField(
+     value = textFieldValue,
+     onValueChange = onValueChange@ {
+@@ -122,17 +136,15 @@ actual fun PlatformTextField(
+       .focusRequester(focusReq)
+       .onPreviewKeyEvent {
+         if ((it.key == Key.Enter || it.key == Key.NumPadEnter) && it.type == KeyEventType.KeyDown) {
+-          if (it.isShiftPressed) {
+-            val start = if (minOf(textFieldValue.selection.min) == 0) "" else textFieldValue.text.substring(0 until textFieldValue.selection.min)
+-            val newText = start + "\n" +
+-                  textFieldValue.text.substring(textFieldValue.selection.max, textFieldValue.text.length)
+-            textFieldValueState = textFieldValue.copy(
+-              text = newText,
+-              selection = TextRange(textFieldValue.selection.min + 1)
+-            )
+-            onMessageChange(ComposeMessage(newText, textFieldValueState.selection))
+-          } else if (!sendMsgButtonDisabled) {
+-            onDone()
++          val shift = it.isShiftPressed
++          val ctrl = it.isCtrlPressed
++          val alt = it.isAltPressed
++          val meta = it.isMetaPressed
++          when {
++            sendKey.matches(shift, ctrl, alt, meta) -> if (!sendMsgButtonDisabled) onDone()
++            newlineKey.matches(shift, ctrl, alt, meta) -> insertNewline()
++            // plain Enter always inserts a newline, so an unassigned combination never leaves the user without one
++            !shift && !ctrl && !alt && !meta -> insertNewline()
+           }
+           true
+         } else if (it.key == Key.DirectionUp && it.type == KeyEventType.KeyDown && cs.message.text.isEmpty()) {

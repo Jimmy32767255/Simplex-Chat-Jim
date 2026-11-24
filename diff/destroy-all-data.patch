@@ -1,0 +1,164 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+index 3c399ab1e..392e74e0a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+@@ -628,6 +628,19 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
+         }
+       }
+     }
++
++    if (destroyDataAvailable(chatModel)) {
++      barButtons.add {
++        IconButton(onClick = { showDestroyAllDataAlert() }) {
++          Icon(
++            painterResource(MR.images.ic_delete_forever),
++            stringResource(MR.strings.destroy_all_data),
++            tint = MaterialTheme.colors.error,
++            modifier = Modifier.size(22.dp * fontSizeSqrtMultiplier)
++          )
++        }
++      }
++    }
+   }
+ 
+   val clipboard = LocalClipboardManager.current
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
+new file mode 100644
+index 000000000..2a7720d0c
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
+@@ -0,0 +1,66 @@
++package chat.simplex.common.views.helpers
++
++import chat.simplex.common.model.*
++import chat.simplex.common.platform.*
++import chat.simplex.common.views.database.deleteChatAsync
++import chat.simplex.common.views.localauth.reinitChatController
++import chat.simplex.common.views.onboarding.OnboardingStage
++import chat.simplex.res.*
++import kotlinx.coroutines.delay
++
++/** The action needs a running chat engine and a profile to destroy. */
++fun canDestroyData(chatRunning: Boolean?, profileCreated: Boolean?): Boolean =
++  chatRunning == true && profileCreated == true
++
++fun destroyDataAvailable(m: ChatModel): Boolean =
++  canDestroyData(m.chatRunning.value, m.localUserCreated.value)
++
++fun showDestroyAllDataAlert() {
++  AlertManager.shared.showAlertDialog(
++    title = generalGetString(MR.strings.destroy_all_data_question),
++    text = generalGetString(MR.strings.destroy_all_data_desc),
++    confirmText = generalGetString(MR.strings.destroy_all_data_confirm),
++    onConfirm = { destroyAllData() },
++    destructive = true,
++  )
++}
++
++/**
++ * Deletes the databases and all locally stored files through the core, then returns the app to
++ * onboarding. Unlike the self-destruct passcode flow, nothing is carried over: the app passcode and
++ * the self-destruct passcode are both removed, so the new profile and the new passcode are created
++ * from scratch.
++ */
++fun destroyAllData() {
++  val m = chatModel
++  withLongRunningApi {
++    try {
++      while (m.ctrlInitInProgress.value) {
++        delay(50)
++      }
++      if (m.chatRunning.value == true) {
++        m.controller.apiStopChat()
++        m.chatRunning.value = false
++      }
++      deleteChatAsync(m)
++      DatabaseUtils.ksAppPassword.remove()
++      DatabaseUtils.ksSelfDestructPassword.remove()
++      m.controller.appPrefs.selfDestruct.set(false)
++      m.controller.appPrefs.selfDestructDisplayName.set(null)
++      m.controller.appPrefs.performLA.set(false)
++      m.controller.appPrefs.chatStopped.set(false)
++      m.currentUser.value = null
++      m.localUserCreated.value = false
++      m.users.clear()
++      // set before the reinit: with no user, reinit keeps this stage instead of restoring the old one
++      m.controller.appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
++      ModalManager.closeAllModalsEverywhere()
++      AlertManager.shared.hideAllAlerts()
++      AlertManager.privacySensitive.hideAllAlerts()
++      reinitChatController()
++    } catch (e: Exception) {
++      Log.e(TAG, "Unable to destroy data: ${e.stackTraceToString()}")
++      AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_destroying_data), e.stackTraceToString())
++    }
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..5986d8b36 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1638,6 +1638,11 @@
+   <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
+   <string name="chat_database_deleted">Chat database deleted</string>
+   <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
++  <string name="destroy_all_data">Destroy all data</string>
++  <string name="destroy_all_data_question">Destroy all data?</string>
++  <string name="destroy_all_data_desc">This action cannot be undone - your profile, contacts, messages, files and both passcodes will be permanently deleted, and the app will return to onboarding.</string>
++  <string name="destroy_all_data_confirm">Destroy</string>
++  <string name="error_destroying_data">Error destroying data</string>
+   <string name="you_must_use_the_most_recent_version_of_database">You must use the most recent version of your chat database on one device ONLY, otherwise you may stop receiving the messages from some contacts.</string>
+   <string name="files_and_media_section">Files &amp; media</string>
+   <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..c1aabdc7e 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -586,6 +586,11 @@
+     <string name="profile_is_only_shared_with_your_contacts">该资料仅与你的联系人共享。</string>
+     <string name="chat_preferences_on">开启</string>
+     <string name="delete_chat_profile_action_cannot_be_undone_warning">此操作无法撤消——你的个人资料、联系人、消息和文件将不可逆地丢失。</string>
++    <string name="destroy_all_data">销毁所有数据</string>
++    <string name="destroy_all_data_question">销毁所有数据？</string>
++    <string name="destroy_all_data_desc">此操作无法撤消——你的个人资料、联系人、消息、文件以及两个密码都将被永久删除，应用将返回引导页。</string>
++    <string name="destroy_all_data_confirm">销毁</string>
++    <string name="error_destroying_data">销毁数据出错</string>
+     <string name="messages_section_description">此设置适用于你当前聊天资料中的消息</string>
+     <string name="database_restore_error">恢复数据库错误</string>
+     <string name="restore_database_alert_confirm">恢复</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt
+new file mode 100644
+index 000000000..7884e970f
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt
+@@ -0,0 +1,30 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.helpers.canDestroyData
++import kotlin.test.*
++
++// use this command for testing:
++// ./gradlew desktopTest
++class DestroyDataTest {
++  @Test
++  fun testNeedsRunningChatAndProfile() {
++    assertTrue(canDestroyData(chatRunning = true, profileCreated = true))
++  }
++
++  @Test
++  fun testUnavailableWhileChatIsStopped() {
++    assertFalse(canDestroyData(chatRunning = false, profileCreated = true))
++  }
++
++  @Test
++  fun testUnavailableBeforeProfileIsCreated() {
++    assertFalse(canDestroyData(chatRunning = true, profileCreated = false))
++  }
++
++  @Test
++  fun testUnavailableWhileStateIsLoading() {
++    assertFalse(canDestroyData(chatRunning = null, profileCreated = null))
++    assertFalse(canDestroyData(chatRunning = null, profileCreated = true))
++    assertFalse(canDestroyData(chatRunning = true, profileCreated = null))
++  }
++}

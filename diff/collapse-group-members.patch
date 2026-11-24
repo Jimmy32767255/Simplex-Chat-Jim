@@ -1,0 +1,269 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+index 6376928b9..da4440916 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+@@ -3,12 +3,14 @@ package chat.simplex.common.views.chat.group
+ import CARD_PADDING
+ import InfoRow
+ import SectionBottomSpacer
++import SectionCardShape
+ import SectionItemView
+ import SectionItemViewLongClickable
+ import SectionItemViewSpaceBetween
+ import SectionDividerSpaced
+ import SectionTextFooter
+ import SectionView
++import SectionViewWithButton
+ import androidx.compose.animation.*
+ import androidx.compose.animation.core.animateDpAsState
+ import androidx.compose.desktop.ui.tooling.preview.Preview
+@@ -52,6 +54,7 @@ import chat.simplex.common.views.newchat.SimpleXLinkQRCode
+ import chat.simplex.res.*
+ import dev.icerock.moko.resources.StringResource
+ import kotlinx.coroutines.*
++import kotlin.math.floor
+ 
+ const val SMALL_GROUPS_RCPS_MEM_LIMIT: Int = 20
+ val MEMBER_ROW_AVATAR_SIZE = 42.dp
+@@ -556,6 +559,9 @@ fun ModalData.GroupChatInfoLayout(
+       if (!showMemberSearch || s.isEmpty()) activeSortedMembers else activeSortedMembers.filter { m -> m.anyNameContains(s) }
+     }
+   }
++  // Collapsed member list: only the "N members" header stays, so the rest of the page is reachable
++  // without scrolling through every member of a large group. Session-local, per group.
++  val membersCollapsed = rememberSaveable(groupInfo.id) { mutableStateOf(false) }
+   Box {
+     val oneHandUI = remember { appPrefs.oneHandUI.state }
+     val selectedItemsBarHeight = if (selectedItems.value != null) AppBarHeight * fontSizeSqrtMultiplier else 0.dp
+@@ -755,30 +761,54 @@ fun ModalData.GroupChatInfoLayout(
+       SectionTextFooter(stringResource(MR.strings.chat_ttl_options_footer))
+       SectionDividerSpaced()
+ 
+-      if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
+-        SectionView(title = String.format(generalGetString(MR.strings.group_info_section_title_num_members), activeSortedMembers.count() + 1), cardShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
+-          if (groupInfo.canAddMembers) {
+-            val onAddMembersClick = if (chat.chatInfo.incognito) ::cantInviteIncognitoAlert else addMembers
+-            val tint = if (chat.chatInfo.incognito) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
+-            val addMembersTitleId = when (groupInfo.businessChat?.chatType) {
+-              BusinessChatType.Customer -> MR.strings.button_add_team_members
+-              BusinessChatType.Business -> MR.strings.button_add_friends
+-              null -> MR.strings.button_add_members
++      if (groupMembersSectionVisible(groupInfo.nextConnectPrepared, groupInfo.useRelays)) {
++        val (connectedMembers, totalMembers) = groupMembersConnection(activeSortedMembers, groupInfo.membership)
++        val collapsed = membersCollapsed.value
++        SectionViewWithButton(
++          title = String.format(generalGetString(MR.strings.group_info_section_title_num_members), totalMembers),
++          titleButton = {
++            Row(
++              verticalAlignment = Alignment.CenterVertically,
++              modifier = Modifier
++                .clip(RoundedCornerShape(8.dp))
++                .clickable { membersCollapsed.value = !membersCollapsed.value }
++                .padding(vertical = DEFAULT_PADDING_HALF)
++            ) {
++              GroupMembersConnectionStatus(connectedMembers, totalMembers)
++              Icon(
++                painterResource(if (collapsed) MR.images.ic_chevron_down else MR.images.ic_chevron_up),
++                contentDescription = generalGetString(if (collapsed) MR.strings.expand_verb else MR.strings.collapse_verb),
++                tint = MaterialTheme.colors.secondary,
++                modifier = Modifier.padding(start = DEFAULT_PADDING_HALF).size(18.dp)
++              )
+             }
+-            AddMembersButton(addMembersTitleId, tint, onAddMembersClick)
+-          }
+-          if (showMemberSearch) {
+-            SectionItemView(padding = PaddingValues(start = 14.dp, end = DEFAULT_PADDING_HALF)) {
+-              MemberListSearchRowView(searchText)
++          },
++          cardShape = if (collapsed) SectionCardShape else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
++        ) {
++          if (!collapsed) {
++            if (groupInfo.canAddMembers) {
++              val onAddMembersClick = if (chat.chatInfo.incognito) ::cantInviteIncognitoAlert else addMembers
++              val tint = if (chat.chatInfo.incognito) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
++              val addMembersTitleId = when (groupInfo.businessChat?.chatType) {
++                BusinessChatType.Customer -> MR.strings.button_add_team_members
++                BusinessChatType.Business -> MR.strings.button_add_friends
++                null -> MR.strings.button_add_members
++              }
++              AddMembersButton(addMembersTitleId, tint, onAddMembersClick)
++            }
++            if (showMemberSearch) {
++              SectionItemView(padding = PaddingValues(start = 14.dp, end = DEFAULT_PADDING_HALF)) {
++                MemberListSearchRowView(searchText)
++              }
++            }
++            SectionItemView(minHeight = 54.dp, padding = PaddingValues(horizontal = DEFAULT_PADDING)) {
++              MemberRow(groupInfo.membership, user = true, isChannel = groupInfo.isChannel)
+             }
+-          }
+-          SectionItemView(minHeight = 54.dp, padding = PaddingValues(horizontal = DEFAULT_PADDING)) {
+-            MemberRow(groupInfo.membership, user = true, isChannel = groupInfo.isChannel)
+           }
+         }
+       }
+     }
+-    if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
++    if (groupMembersRowsVisible(groupInfo.nextConnectPrepared, groupInfo.useRelays, membersCollapsed.value)) {
+       itemsIndexed(filteredMembers.value, key = { _, m -> m.groupMemberId }) { index, member ->
+         val isLast = index == filteredMembers.value.lastIndex
+         val shape = if (isLast) RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp) else RectangleShape
+@@ -1099,6 +1129,67 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
+   )
+ }
+ 
++enum class GroupMembersConnectionRate {
++  ALL_CONNECTED, PARTIALLY_CONNECTED, NONE_CONNECTED
++}
++
++/**
++ * The number of connected members and the total number of members of a group.
++ * The current user's membership is counted in both, as it is in the member list title.
++ *
++ * The member list doesn't normally contain the current user's own membership, so it is added here,
++ * and it is still counted only once if the list does contain it. It counts as connected when its
++ * membership is active: the client can only read the member list while it is connected to the
++ * group, and `GroupInfo.membership` normally has no active connection whose status could be checked,
++ * which used to keep the rate below 100% forever.
++ */
++internal fun groupMembersConnection(members: List<GroupMember>, currentMembership: GroupMember): Pair<Int, Int> {
++  val otherMembers = members.filter { it.groupMemberId != currentMembership.groupMemberId }
++  val currentConnected = if (currentMembership.activeConn != null) currentMembership.ready else currentMembership.memberActive
++  return (otherMembers.count { it.ready } + if (currentConnected) 1 else 0) to (otherMembers.size + 1)
++}
++
++/** The connection rate of a group as a whole, based on how many members have a ready connection. */
++internal fun groupMembersConnectionRate(connected: Int, total: Int): GroupMembersConnectionRate = when {
++  total <= 0 || connected <= 0 -> GroupMembersConnectionRate.NONE_CONNECTED
++  connected >= total -> GroupMembersConnectionRate.ALL_CONNECTED
++  else -> GroupMembersConnectionRate.PARTIALLY_CONNECTED
++}
++
++/**
++ * Whether the group info page shows a plain member list. Relay groups (channels) show
++ * `ChannelRelaysView` instead, and groups that only prepared the next connection have no member
++ * list to show yet.
++ */
++internal fun groupMembersSectionVisible(nextConnectPrepared: Boolean, useRelays: Boolean): Boolean =
++  !nextConnectPrepared && !useRelays
++
++/** Whether the member rows below the section header are shown, i.e. the list is not collapsed. */
++internal fun groupMembersRowsVisible(nextConnectPrepared: Boolean, useRelays: Boolean, collapsed: Boolean): Boolean =
++  groupMembersSectionVisible(nextConnectPrepared, useRelays) && !collapsed
++
++@Composable
++private fun GroupMembersConnectionStatus(connected: Int, total: Int) {
++  val percentage = if (total > 0) floor(100f * connected / total).toInt() else 0
++  val (icon, tint) = when (groupMembersConnectionRate(connected, total)) {
++    GroupMembersConnectionRate.ALL_CONNECTED -> MR.images.ic_circle_filled to Color.Green
++    GroupMembersConnectionRate.PARTIALLY_CONNECTED -> MR.images.ic_pending_filled to WarningYellow
++    GroupMembersConnectionRate.NONE_CONNECTED -> MR.images.ic_error_filled to MaterialTheme.colors.secondary
++  }
++  Row(
++    verticalAlignment = Alignment.CenterVertically,
++    horizontalArrangement = Arrangement.spacedBy(DEFAULT_SPACE_AFTER_ICON)
++  ) {
++    Text(
++      "$connected/$total ($percentage%)",
++      color = MaterialTheme.colors.secondary,
++      style = MaterialTheme.typography.caption,
++      fontSize = 12.sp
++    )
++    Icon(painterResource(icon), null, Modifier.size(16.dp), tint = tint)
++  }
++}
++
+ @Composable
+ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = true, showlocalAliasAndFullName: Boolean = false, selected: Boolean = false, isChannel: Boolean = false) {
+   @Composable
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
+index 32370ce29..239c66ec0 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
+@@ -132,12 +132,12 @@ fun SectionView(
+ }
+ 
+ @Composable
+-fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () -> Unit)?, contentPadding: PaddingValues = PaddingValues(), headerBottomPadding: Dp = DEFAULT_PADDING, content: (@Composable ColumnScope.() -> Unit)) {
++fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () -> Unit)?, contentPadding: PaddingValues = PaddingValues(), headerBottomPadding: Dp = DEFAULT_PADDING, cardShape: Shape = SectionCardShape, content: (@Composable ColumnScope.() -> Unit)) {
+   val card = LocalCardScreen.current
+   Column {
+     if (title != null || titleButton != null) {
+       val hPadding = if (card) DEFAULT_PADDING + DEFAULT_PADDING_HALF else DEFAULT_PADDING
+-      Row(modifier = Modifier.padding(start = hPadding, end = hPadding, bottom = if (card) 8.dp else headerBottomPadding).fillMaxWidth()) {
++      Row(modifier = Modifier.padding(start = hPadding, end = hPadding, bottom = if (card) 8.dp else headerBottomPadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+         if (title != null) {
+           Text(title, color = MaterialTheme.colors.secondary, style = MaterialTheme.typography.body2, fontSize = if (card) 14.sp else 12.sp, fontWeight = if (card) FontWeight.Medium else FontWeight.Normal)
+         }
+@@ -147,7 +147,7 @@ fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () ->
+         }
+       }
+     }
+-    CardColumn(contentPadding) { content() }
++    CardColumn(contentPadding, cardShape) { content() }
+   }
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..fa25da210 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -440,6 +440,7 @@
+   <string name="report_verb">Report</string>
+   <string name="select_verb">Select</string>
+   <string name="expand_verb">Expand</string>
++  <string name="collapse_verb">Collapse</string>
+   <string name="delete_message__question">Delete message?</string>
+   <string name="delete_messages__question">Delete %d messages?</string>
+   <string name="delete_message_cannot_be_undone_warning">Message will be deleted - this cannot be undone!</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..dba9b8dd1 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -1312,6 +1312,7 @@
+     <string name="member_contact_send_direct_message">发送私信来连接</string>
+     <string name="rcv_group_event_member_created_contact">已请求连接</string>
+     <string name="expand_verb">展开</string>
++    <string name="collapse_verb">收起</string>
+     <string name="connect_plan_repeat_connection_request">重复连接请求吗？</string>
+     <string name="rcv_direct_event_contact_deleted">已删除联系人</string>
+     <string name="connect_plan_you_are_already_connecting_to_vName"><![CDATA[你已经在连接到 <b>%1$s</b>。]]></string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt
+new file mode 100644
+index 000000000..ba6759534
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt
+@@ -0,0 +1,33 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.chat.group.groupMembersRowsVisible
++import chat.simplex.common.views.chat.group.groupMembersSectionVisible
++import kotlin.test.Test
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++//
++// This file also holds the connection rate cases when the `group-members-connection-rate` feature
++// is applied. It is created here with the member list visibility cases only, because the
++// collapse feature is the one that introduces them, and the feature patch has to apply on its own
++// to a clean 7.1.4 checkout.
++class GroupMembersConnectionRateTest {
++  @Test
++  fun testSectionVisibleOnlyForPlainGroups() {
++    assertTrue(groupMembersSectionVisible(nextConnectPrepared = false, useRelays = false))
++    assertFalse(groupMembersSectionVisible(nextConnectPrepared = true, useRelays = false))
++    assertFalse(groupMembersSectionVisible(nextConnectPrepared = false, useRelays = true))
++    assertFalse(groupMembersSectionVisible(nextConnectPrepared = true, useRelays = true))
++  }
++
++  @Test
++  fun testRowsHiddenWhenCollapsed() {
++    assertTrue(groupMembersRowsVisible(nextConnectPrepared = false, useRelays = false, collapsed = false))
++    assertFalse(groupMembersRowsVisible(nextConnectPrepared = false, useRelays = false, collapsed = true))
++    // collapsing can't reveal a list that is not shown anyway
++    assertFalse(groupMembersRowsVisible(nextConnectPrepared = false, useRelays = true, collapsed = false))
++    assertFalse(groupMembersRowsVisible(nextConnectPrepared = true, useRelays = false, collapsed = false))
++  }
++}

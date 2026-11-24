@@ -1,0 +1,449 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..d1f8c9714 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -249,6 +249,14 @@ class AppPreferences {
+     jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
+   }, settingsThemes)
+   val themeOverrides = mkThemeOverridesPreference()
++  // Client-only grouping/notes for the user's servers, keyed by the server address.
++  // It is deliberately kept out of the server list that is sent to the core, so it
++  // survives independently of the core's `UserServer` representation.
++  val serverMetadata = mkMapPreference(SHARED_PREFS_SERVER_METADATA, mapOf(), encode = {
++    json.encodeToString(MapSerializer(String.serializer(), ServerMeta.serializer()), it)
++  }, decode = {
++    jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ServerMeta.serializer()), it)
++  })
+   val profileImageCornerRadius = mkFloatPreference(SHARED_PREFS_PROFILE_IMAGE_CORNER_RADIUS, 22.5f)
+   val chatItemRoundness = mkFloatPreference(SHARED_PREFS_CHAT_ITEM_ROUNDNESS, 0.75f)
+   val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
+@@ -528,6 +536,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
+     private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
+     private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
++    private const val SHARED_PREFS_SERVER_METADATA = "ServerMetadata"
+     private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
+     private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
+     private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
+@@ -5119,6 +5128,24 @@ data class GroupShortLinkInfo(
+   val publicGroupId: String? = null
+ )
+ 
++/**
++ * Client-side grouping and note for a server address, stored in [AppPreferences.serverMetadata].
++ * It is not part of [UserServer], which is serialized to the core, so the core neither sees nor
++ * persists it.
++ */
++@Serializable
++data class ServerMeta(
++  val group: String? = null,
++  val note: String? = null,
++) {
++  val isBlank: Boolean
++    get() = group.isNullOrBlank() && note.isNullOrBlank()
++
++  companion object {
++    val empty = ServerMeta()
++  }
++}
++
+ @Serializable
+ data class UserServer(
+   val remoteHostId: Long?,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
+index 6e8d919af..d55c0bbc4 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NewServerView.kt
+@@ -22,6 +22,7 @@ fun ModalData.NewServerView(
+   val testing = remember { mutableStateOf(false) }
+   val scope = rememberCoroutineScope()
+   val newServer = remember { mutableStateOf(UserServer.empty) }
++  val newServerMeta = remember { mutableStateOf(ServerMeta.empty) }
+ 
+   ModalView(close = {
+     addServer(
+@@ -31,12 +32,14 @@ fun ModalData.NewServerView(
+       serverErrors,
+       serverWarnings,
+       rhId,
++      meta = newServerMeta.value,
+       close = close
+     )
+   }) {
+     Box {
+       NewServerLayout(
+         newServer,
++        newServerMeta,
+         testing.value,
+         testServer = {
+           testing.value = true
+@@ -67,12 +70,14 @@ fun ModalData.NewServerView(
+ @Composable
+ private fun NewServerLayout(
+   server: MutableState<UserServer>,
++  meta: MutableState<ServerMeta>,
+   testing: Boolean,
+   testServer: () -> Unit,
+ ) {
+   ColumnWithScrollBar {
+     AppBarTitle(stringResource(MR.strings.smp_servers_new_server))
+     CustomServer(server, testing, testServer, onDelete = null)
++    ServerGroupAndNoteSection(meta)
+     SectionBottomSpacer()
+   }
+ }
+@@ -105,6 +110,7 @@ fun addServer(
+   serverErrors: MutableState<List<UserServersError>>,
+   serverWarnings: MutableState<List<UserServersWarning>>? = null,
+   rhId: Long?,
++  meta: ServerMeta = ServerMeta.empty,
+   close: () -> Unit
+ ) {
+   val result = serverProtocolAndOperator(server, userServers.value)
+@@ -131,6 +137,13 @@ fun addServer(
+       }
+ 
+       userServers.value = updatedUserServers
++      // Group/note is client-side metadata keyed by the server address, so it is not
++      // part of the server list that is sent to the core.
++      if (!meta.isBlank) {
++        val current = ChatController.appPrefs.serverMetadata.get().toMutableMap()
++        current[server.server] = meta
++        ChatController.appPrefs.serverMetadata.set(current)
++      }
+       close()
+       matchingOperator?.let { op ->
+         AlertManager.shared.showAlertMsg(
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
+index c1c423e98..ff79fed38 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
+@@ -47,6 +47,9 @@ fun ProtocolServerView(
+   val testing = remember { mutableStateOf(false) }
+   val scope = rememberCoroutineScope()
+   val draftServer = remember { mutableStateOf(server) }
++  // Client-side group/note for this server, saved together with the server on close.
++  val serverAddress = remember { server.server }
++  val serverMeta = remember { mutableStateOf(appPrefs.serverMetadata.get()[serverAddress] ?: ServerMeta.empty) }
+ 
+   ModalView(
+     close = {
+@@ -72,6 +75,7 @@ fun ProtocolServerView(
+             )
+           } else {
+             onUpdate(draftServer.value)
++            saveServerMetadata(serverAddress, draftServer.value.server, serverMeta.value)
+             close()
+           }
+         } else {
+@@ -90,6 +94,7 @@ fun ProtocolServerView(
+         draftServer,
+         serverProtocol,
+         userServers,
++        serverMeta,
+         testing.value,
+         testServer = {
+           testing.value = true
+@@ -123,6 +128,7 @@ private fun ProtocolServerLayout(
+   server: MutableState<UserServer>,
+   serverProtocol: ServerProtocol,
+   userServers: MutableState<List<UserOperatorServers>>,
++  serverMeta: MutableState<ServerMeta>,
+   testing: Boolean,
+   testServer: () -> Unit,
+   onDelete: () -> Unit,
+@@ -135,10 +141,41 @@ private fun ProtocolServerLayout(
+     } else {
+       CustomServer(server, testing, testServer, onDelete, serverProtocol, userServers)
+     }
++    ServerGroupAndNoteSection(serverMeta)
+     SectionBottomSpacer()
+   }
+ }
+ 
++@Composable
++fun ServerGroupAndNoteSection(meta: MutableState<ServerMeta>) {
++  val group = remember { mutableStateOf(meta.value.group ?: "") }
++  val note = remember { mutableStateOf(meta.value.note ?: "") }
++  LaunchedEffect(group.value, note.value) {
++    meta.value = ServerMeta(
++      group = group.value.trim().ifEmpty { null },
++      note = note.value.trim().ifEmpty { null }
++    )
++  }
++  SectionDividerSpaced()
++  SectionView(stringResource(MR.strings.smp_servers_group_and_note)) {
++    Text(
++      generalGetString(MR.strings.smp_servers_group),
++      color = MaterialTheme.colors.secondary,
++      style = MaterialTheme.typography.body2,
++      modifier = Modifier.padding(start = DEFAULT_PADDING, top = DEFAULT_PADDING_HALF)
++    )
++    TextEditor(group, Modifier.height(60.dp), placeholder = generalGetString(MR.strings.smp_servers_group_placeholder))
++    Text(
++      generalGetString(MR.strings.smp_servers_note),
++      color = MaterialTheme.colors.secondary,
++      style = MaterialTheme.typography.body2,
++      modifier = Modifier.padding(start = DEFAULT_PADDING, top = DEFAULT_PADDING_HALF)
++    )
++    TextEditor(note, Modifier.height(120.dp), placeholder = generalGetString(MR.strings.smp_servers_note_placeholder))
++  }
++  SectionTextFooter(generalGetString(MR.strings.smp_servers_group_and_note_footer))
++}
++
+ @Composable
+ private fun PresetServer(
+   server: MutableState<UserServer>,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServersView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServersView.kt
+index 6e1fad133..641848b7e 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServersView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServersView.kt
+@@ -102,16 +102,12 @@ fun YourServersViewLayout(
+     if (userServers.value[operatorIndex].smpServers.any { !it.deleted }) {
+       SectionDividerSpaced()
+       SectionView(generalGetString(MR.strings.message_servers)) {
+-        userServers.value[operatorIndex].smpServers.forEachIndexed { i, server  ->
+-          if (server.deleted) return@forEachIndexed
+-          SectionItemView({ navigateToProtocolView(i, server, ServerProtocol.SMP) }) {
+-            ProtocolServerViewLink(
+-              srv = server,
+-              serverProtocol = ServerProtocol.SMP,
+-              duplicateHosts = duplicateHosts
+-            )
+-          }
+-        }
++        ServersSection(
++          userServers.value[operatorIndex].smpServers,
++          ServerProtocol.SMP,
++          duplicateHosts,
++          navigateToProtocolView = { i, server -> navigateToProtocolView(i, server, ServerProtocol.SMP) }
++        )
+       }
+       val smpErr = globalSMPServersError(serverErrors.value)
+       if (smpErr != null) {
+@@ -136,16 +132,12 @@ fun YourServersViewLayout(
+     if (userServers.value[operatorIndex].xftpServers.any { !it.deleted }) {
+       SectionDividerSpaced()
+       SectionView(generalGetString(MR.strings.media_and_file_servers)) {
+-        userServers.value[operatorIndex].xftpServers.forEachIndexed { i, server ->
+-          if (server.deleted) return@forEachIndexed
+-          SectionItemView({ navigateToProtocolView(i, server, ServerProtocol.XFTP) }) {
+-            ProtocolServerViewLink(
+-              srv = server,
+-              serverProtocol = ServerProtocol.XFTP,
+-              duplicateHosts = duplicateHosts
+-            )
+-          }
+-        }
++        ServersSection(
++          userServers.value[operatorIndex].xftpServers,
++          ServerProtocol.XFTP,
++          duplicateHosts,
++          navigateToProtocolView = { i, server -> navigateToProtocolView(i, server, ServerProtocol.XFTP) }
++        )
+       }
+       val xftpErr = globalXFTPServersError(serverErrors.value)
+       if (xftpErr != null) {
+@@ -313,7 +305,7 @@ fun showAddServerDialog(
+ }
+ 
+ @Composable
+-fun ProtocolServerViewLink(serverProtocol: ServerProtocol, srv: UserServer, duplicateHosts: Set<String>) {
++fun ProtocolServerViewLink(serverProtocol: ServerProtocol, srv: UserServer, duplicateHosts: Set<String>, note: String? = null) {
+   val address = parseServerAddress(srv.server)
+   when {
+     address == null || !address.valid || address.serverProtocol != serverProtocol || address.hostnames.any { it in duplicateHosts } -> InvalidServer()
+@@ -322,13 +314,81 @@ fun ProtocolServerViewLink(serverProtocol: ServerProtocol, srv: UserServer, dupl
+   }
+   Spacer(Modifier.padding(horizontal = 4.dp))
+   val text = address?.hostnames?.firstOrNull() ?: srv.server
+-  if (srv.enabled) {
+-    Text(text, color = MaterialTheme.colors.onBackground, maxLines = 1)
+-  } else {
+-    Text(text, maxLines = 1, color = MaterialTheme.colors.secondary)
++  Column {
++    if (srv.enabled) {
++      Text(text, color = MaterialTheme.colors.onBackground, maxLines = 1)
++    } else {
++      Text(text, maxLines = 1, color = MaterialTheme.colors.secondary)
++    }
++    if (!note.isNullOrBlank()) {
++      Text(
++        note,
++        color = MaterialTheme.colors.secondary,
++        style = MaterialTheme.typography.caption,
++        maxLines = 1
++      )
++    }
+   }
+ }
+ 
++/**
++ * The user's server list grouped by the client-side [ServerMeta.group], with the per-server note
++ * shown under the address. Servers without a group come first, in their original order; groups
++ * follow in the order they first appear among the servers.
++ */
++@Composable
++fun ServersSection(
++  servers: List<UserServer>,
++  serverProtocol: ServerProtocol,
++  duplicateHosts: Set<String>,
++  navigateToProtocolView: (Int, UserServer) -> Unit
++) {
++  val metadata = ChatController.appPrefs.serverMetadata.state.value
++  val visible = servers.withIndex().filter { !it.value.deleted }
++  val ordered = visible.sortedBy { serverGroup(metadata, it.value.server) ?: "" }
++  var currentGroup: String? = null
++  for ((index, server) in ordered) {
++    val group = serverGroup(metadata, server.server)
++    if (group != null && group != currentGroup) {
++      Text(
++        group,
++        color = MaterialTheme.colors.secondary,
++        style = MaterialTheme.typography.caption,
++        fontWeight = FontWeight.Medium,
++        modifier = Modifier.padding(start = DEFAULT_PADDING, top = DEFAULT_PADDING_HALF, bottom = 2.dp)
++      )
++    }
++    currentGroup = group
++    SectionItemView({ navigateToProtocolView(index, server) }) {
++      ProtocolServerViewLink(serverProtocol, server, duplicateHosts, metadata[server.server]?.note)
++    }
++  }
++}
++
++internal fun serverGroup(metadata: Map<String, ServerMeta>, address: String): String? =
++  metadata[address]?.group?.takeIf { it.isNotBlank() }
++
++/**
++ * Returns the new server metadata map after saving [meta] for [address], moving it from
++ * [previousAddress] when the address was edited, and dropping the entry when it became blank.
++ */
++internal fun updatedServerMetadata(
++  current: Map<String, ServerMeta>,
++  previousAddress: String,
++  address: String,
++  meta: ServerMeta
++): Map<String, ServerMeta> {
++  val updated = current.toMutableMap()
++  if (previousAddress != address) updated.remove(previousAddress)
++  if (meta.isBlank) updated.remove(address) else updated[address] = meta
++  return updated
++}
++
++internal fun saveServerMetadata(previousAddress: String, address: String, meta: ServerMeta) {
++  val prefs = ChatController.appPrefs.serverMetadata
++  prefs.set(updatedServerMetadata(prefs.get(), previousAddress, address, meta))
++}
++
+ @Composable
+ private fun HowToButton() {
+   val uriHandler = LocalUriHandler.current
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..09d390adb 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1052,6 +1052,12 @@
+   <string name="smp_servers_scan_qr">Scan server QR code</string>
+   <string name="smp_servers_enter_manually">Enter server manually</string>
+   <string name="smp_servers_new_server">New server</string>
++  <string name="smp_servers_group_and_note">Group and note</string>
++  <string name="smp_servers_group">Group</string>
++  <string name="smp_servers_group_placeholder">Group name (optional)</string>
++  <string name="smp_servers_note">Note</string>
++  <string name="smp_servers_note_placeholder">Note (optional)</string>
++  <string name="smp_servers_group_and_note_footer">Group and note are stored only on this device and are never sent to the servers.</string>
+   <string name="smp_servers_your_server_address">Your server address</string>
+   <string name="smp_servers_use_server">Use server</string>
+   <string name="smp_servers_use_server_for_new_conn">Use for new connections</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..51880c535 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -2092,6 +2092,12 @@
+     <string name="no_media_servers_configured">无媒体和文件服务器。</string>
+     <string name="error_updating_server_title">更新服务器出错</string>
+     <string name="smp_servers_new_server">新服务器</string>
++    <string name="smp_servers_group_and_note">分组与备注</string>
++    <string name="smp_servers_group">分组</string>
++    <string name="smp_servers_group_placeholder">分组名称（可选）</string>
++    <string name="smp_servers_note">备注</string>
++    <string name="smp_servers_note_placeholder">备注（可选）</string>
++    <string name="smp_servers_group_and_note_footer">分组和备注仅保存在本机，不会发送到服务器。</string>
+     <string name="no_media_servers_configured_for_private_routing">无文件接收服务器。</string>
+     <string name="v6_2_improved_chat_navigation_descr">- 在第一条未读消息上打开聊天.\n- 跳转到引用的消息.</string>
+     <string name="operator_review_conditions">审阅条款</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServerMetadataTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServerMetadataTest.kt
+new file mode 100644
+index 000000000..4d8f03458
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ServerMetadataTest.kt
+@@ -0,0 +1,68 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.ServerMeta
++import chat.simplex.common.views.usersettings.networkAndServers.serverGroup
++import chat.simplex.common.views.usersettings.networkAndServers.updatedServerMetadata
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNull
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ServerMetadataTest {
++  private val smp1 = "smp://a@one.example"
++  private val smp2 = "smp://b@two.example"
++
++  @Test
++  fun testAddEntry() {
++    val result = updatedServerMetadata(emptyMap(), smp1, smp1, ServerMeta(group = "Fast", note = "primary"))
++    assertEquals(mapOf(smp1 to ServerMeta(group = "Fast", note = "primary")), result)
++  }
++
++  @Test
++  fun testUpdateEntry() {
++    val current = mapOf(smp1 to ServerMeta(group = "Fast", note = null))
++    val result = updatedServerMetadata(current, smp1, smp1, ServerMeta(group = "Slow", note = "backup"))
++    assertEquals(mapOf(smp1 to ServerMeta(group = "Slow", note = "backup")), result)
++  }
++
++  @Test
++  fun testBlankMetaRemovesEntry() {
++    val current = mapOf(smp1 to ServerMeta(group = "Fast", note = "primary"))
++    assertEquals(emptyMap(), updatedServerMetadata(current, smp1, smp1, ServerMeta.empty))
++    assertEquals(emptyMap(), updatedServerMetadata(current, smp1, smp1, ServerMeta(group = "  ", note = "\t")))
++  }
++
++  @Test
++  fun testBlankMetaOnMissingEntryKeepsMap() {
++    assertEquals(emptyMap(), updatedServerMetadata(emptyMap(), smp1, smp1, ServerMeta.empty))
++  }
++
++  @Test
++  fun testAddressChangeMovesEntry() {
++    val current = mapOf(smp1 to ServerMeta(group = "Fast", note = "primary"))
++    val result = updatedServerMetadata(current, smp1, smp2, ServerMeta(group = "Fast", note = "primary"))
++    assertEquals(mapOf(smp2 to ServerMeta(group = "Fast", note = "primary")), result)
++  }
++
++  @Test
++  fun testAddressChangeToBlankRemovesOldEntry() {
++    val current = mapOf(smp1 to ServerMeta(group = "Fast", note = "primary"))
++    assertEquals(emptyMap(), updatedServerMetadata(current, smp1, smp2, ServerMeta.empty))
++  }
++
++  @Test
++  fun testOtherEntriesAreKept() {
++    val current = mapOf(smp1 to ServerMeta(group = "Fast", note = "primary"))
++    val result = updatedServerMetadata(current, smp2, smp2, ServerMeta(group = "Slow", note = null))
++    assertEquals(mapOf(smp1 to current.getValue(smp1), smp2 to ServerMeta(group = "Slow", note = null)), result)
++  }
++
++  @Test
++  fun testServerGroup() {
++    val metadata = mapOf(smp1 to ServerMeta(group = "Fast", note = null), smp2 to ServerMeta(group = "  ", note = "x"))
++    assertEquals("Fast", serverGroup(metadata, smp1))
++    assertNull(serverGroup(metadata, smp2))
++    assertNull(serverGroup(metadata, "smp://unknown@example"))
++  }
++}

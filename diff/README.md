@@ -1,0 +1,64 @@
+# 本分支的补丁集合
+
+本目录是本 Fork（`Jim` 分支）相对官方 SimpleX 的全部自定义改动，基线是官方 tag **`v7.1.4`**（2026-11-16 变基）。
+
+补丁按**功能**划分，不按提交划分：一个补丁文件 = 本分支的一个特色功能。文件名不带数字前缀。
+
+## 一条命令得到本分支
+
+```bash
+git clone https://github.com/simplex-chat/simplex-chat.git
+cd simplex-chat
+git checkout v7.1.4
+git apply /path/to/diff/all-features.patch
+```
+
+`all-features.patch` 是 `v7.1.4` → 本分支全部改动的合并补丁（不含 `diff/` 目录本身），每次本分支更新都会重新生成。
+
+## 想只启用某个功能？
+
+每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.4` 上单独重建」得到，可以直接打到干净的官方 `v7.1.4` 上：
+
+```bash
+git clone https://github.com/simplex-chat/simplex-chat.git
+cd simplex-chat
+git checkout v7.1.4
+git apply /path/to/diff/network-status-dot.patch
+```
+
+注意：因为每个功能都独立基于 `v7.1.4`，**多个功能补丁之间不能叠加**（它们会修改同一批文件、同一个位置）。要一次获得全部功能，请用 `all-features.patch`。
+
+## 补丁清单
+
+| 补丁 | 功能 |
+| --- | --- |
+| [`desktop-enter-key-settings.patch`](desktop-enter-key-settings.patch) | 桌面端可分别选择「发送」与「换行」的按键组合 |
+| [`group-wide-switch-address.patch`](group-wide-switch-address.patch) | 一键更改群中所有成员的接收地址（重建全部连接） |
+| [`batch-add-servers.patch`](batch-add-servers.patch) | 手动添加服务器支持一次粘贴多台（换行分隔） |
+| [`server-group-and-note.patch`](server-group-and-note.patch) | 自定义服务器分组与备注 |
+| [`view-and-copy-avatar.patch`](view-and-copy-avatar.patch) | 点击头像可查看大图并复制图片 |
+| [`group-members-connection-rate.patch`](group-members-connection-rate.patch) | 群成员连接率与百分比显示（含仅计自己一次的修复） |
+| [`collapse-group-members.patch`](collapse-group-members.patch) | 收起/展开群成员列表 |
+| [`network-status-dot.patch`](network-status-dot.patch) | 私聊标题、主页用户名与群成员名旁的连接状态圆点（含状态来源与启动显示两处修复） |
+| [`servers-import-export.patch`](servers-import-export.patch) | 自定义服务器的导入与导出（JSON，带安全提示） |
+| [`group-connection-dot-home.patch`](group-connection-dot-home.patch) | 主页聊天列表群名左侧的成员连接率圆点 |
+| [`favorites-pinned-first.patch`](favorites-pinned-first.patch) | 设置项：把收藏的联系人/群视为置顶 |
+| [`copy-selected-messages.patch`](copy-selected-messages.patch) | 多选消息批量复制（含自身署名、最旧在前、特殊消息与媒体占位符） |
+| [`time-format.patch`](time-format.patch) | 时间制式：跟随系统 / 12 小时 / 24 小时 |
+| [`select-to-here.patch`](select-to-here.patch) | 多选模式下的「选择到此处」 |
+| [`rainbow-theme.patch`](rainbow-theme.patch) | 自定义主题颜色的彩虹模式（含变速、聊天颜色、文字彩虹、低性能模式与聊天页刷新修复） |
+| [`message-preview.patch`](message-preview.patch) | 发送键旁的消息预览（渲染发送后效果） |
+| [`copy-with-quote.patch`](copy-with-quote.patch) | 复制消息时带上引用内容 |
+| [`in-app-chat-translation.patch`](in-app-chat-translation.patch) | 应用内聊天翻译（右键/输入框/自动翻译、多服务商、语言方向与布局修复） |
+| [`desktop-packaging-native-core.patch`](desktop-packaging-native-core.patch) | 桌面分发包打包原生核心库，修复启动 UnsatisfiedLinkError 与按版本安装 |
+| [`android-core-libs-per-version.patch`](android-core-libs-per-version.patch) | 安卓核心库按版本安装，修复 7.1.2 链接失败 |
+| [`desktop-data-and-download-folders.patch`](desktop-data-and-download-folders.patch) | PC 端自定义数据目录与下载目录（含启动参数可见性修复） |
+| [`destroy-all-data.patch`](destroy-all-data.patch) | 主页工具栏销毁按钮：清空全部本机数据并回到引导页 |
+| [`interface-font.patch`](interface-font.patch) | 外观设置里选择界面字体 |
+
+`project-bookkeeping.patch` 不属于功能：它包含本分支的跟踪文档（`TODO.md`、`apps/multiplatform/product/`、`apps/multiplatform/spec/`、`plans/`、`apps/multiplatform/plans/`、`apps/multiplatform/README.md`、`.gitignore`）。这些文档在官方仓库里也存在且上游会持续改动，因此从功能补丁中剥离，单独维护。
+
+## 与历史版本的关系
+
+- 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 起基线为 7.1.4。
+- 旧补丁 `0000-todo-list.patch` … `0039-*.patch` 按提交编号生成，已被本目录的按功能划分方案取代。

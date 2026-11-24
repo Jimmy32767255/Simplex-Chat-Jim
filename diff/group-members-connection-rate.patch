@@ -1,0 +1,220 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+index 6376928b9..1d5b2fe5e 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+@@ -9,6 +9,7 @@ import SectionItemViewSpaceBetween
+ import SectionDividerSpaced
+ import SectionTextFooter
+ import SectionView
++import SectionViewWithButton
+ import androidx.compose.animation.*
+ import androidx.compose.animation.core.animateDpAsState
+ import androidx.compose.desktop.ui.tooling.preview.Preview
+@@ -52,6 +53,7 @@ import chat.simplex.common.views.newchat.SimpleXLinkQRCode
+ import chat.simplex.res.*
+ import dev.icerock.moko.resources.StringResource
+ import kotlinx.coroutines.*
++import kotlin.math.floor
+ 
+ const val SMALL_GROUPS_RCPS_MEM_LIMIT: Int = 20
+ val MEMBER_ROW_AVATAR_SIZE = 42.dp
+@@ -756,7 +758,12 @@ fun ModalData.GroupChatInfoLayout(
+       SectionDividerSpaced()
+ 
+       if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
+-        SectionView(title = String.format(generalGetString(MR.strings.group_info_section_title_num_members), activeSortedMembers.count() + 1), cardShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
++        val (connectedMembers, totalMembers) = groupMembersConnection(activeSortedMembers, groupInfo.membership)
++        SectionViewWithButton(
++          title = String.format(generalGetString(MR.strings.group_info_section_title_num_members), totalMembers),
++          titleButton = { GroupMembersConnectionStatus(connectedMembers, totalMembers) },
++          cardShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
++        ) {
+           if (groupInfo.canAddMembers) {
+             val onAddMembersClick = if (chat.chatInfo.incognito) ::cantInviteIncognitoAlert else addMembers
+             val tint = if (chat.chatInfo.incognito) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
+@@ -1099,6 +1106,55 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
+   )
+ }
+ 
++enum class GroupMembersConnectionRate {
++  ALL_CONNECTED, PARTIALLY_CONNECTED, NONE_CONNECTED
++}
++
++/**
++ * The number of connected members and the total number of members of a group.
++ * The current user's membership is counted in both, as it is in the member list title.
++ *
++ * The member list doesn't normally contain the current user's own membership, so it is added here,
++ * and it is still counted only once if the list does contain it. It counts as connected when its
++ * membership is active: the client can only read the member list while it is connected to the
++ * group, and `GroupInfo.membership` normally has no active connection whose status could be checked,
++ * which used to keep the rate below 100% forever.
++ */
++internal fun groupMembersConnection(members: List<GroupMember>, currentMembership: GroupMember): Pair<Int, Int> {
++  val otherMembers = members.filter { it.groupMemberId != currentMembership.groupMemberId }
++  val currentConnected = if (currentMembership.activeConn != null) currentMembership.ready else currentMembership.memberActive
++  return (otherMembers.count { it.ready } + if (currentConnected) 1 else 0) to (otherMembers.size + 1)
++}
++
++/** The connection rate of a group as a whole, based on how many members have a ready connection. */
++internal fun groupMembersConnectionRate(connected: Int, total: Int): GroupMembersConnectionRate = when {
++  total <= 0 || connected <= 0 -> GroupMembersConnectionRate.NONE_CONNECTED
++  connected >= total -> GroupMembersConnectionRate.ALL_CONNECTED
++  else -> GroupMembersConnectionRate.PARTIALLY_CONNECTED
++}
++
++@Composable
++private fun GroupMembersConnectionStatus(connected: Int, total: Int) {
++  val percentage = if (total > 0) floor(100f * connected / total).toInt() else 0
++  val (icon, tint) = when (groupMembersConnectionRate(connected, total)) {
++    GroupMembersConnectionRate.ALL_CONNECTED -> MR.images.ic_circle_filled to Color.Green
++    GroupMembersConnectionRate.PARTIALLY_CONNECTED -> MR.images.ic_pending_filled to WarningYellow
++    GroupMembersConnectionRate.NONE_CONNECTED -> MR.images.ic_error_filled to MaterialTheme.colors.secondary
++  }
++  Row(
++    verticalAlignment = Alignment.CenterVertically,
++    horizontalArrangement = Arrangement.spacedBy(DEFAULT_SPACE_AFTER_ICON)
++  ) {
++    Text(
++      "$connected/$total ($percentage%)",
++      color = MaterialTheme.colors.secondary,
++      style = MaterialTheme.typography.caption,
++      fontSize = 12.sp
++    )
++    Icon(painterResource(icon), null, Modifier.size(16.dp), tint = tint)
++  }
++}
++
+ @Composable
+ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = true, showlocalAliasAndFullName: Boolean = false, selected: Boolean = false, isChannel: Boolean = false) {
+   @Composable
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
+index 32370ce29..239c66ec0 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/Section.kt
+@@ -132,12 +132,12 @@ fun SectionView(
+ }
+ 
+ @Composable
+-fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () -> Unit)?, contentPadding: PaddingValues = PaddingValues(), headerBottomPadding: Dp = DEFAULT_PADDING, content: (@Composable ColumnScope.() -> Unit)) {
++fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () -> Unit)?, contentPadding: PaddingValues = PaddingValues(), headerBottomPadding: Dp = DEFAULT_PADDING, cardShape: Shape = SectionCardShape, content: (@Composable ColumnScope.() -> Unit)) {
+   val card = LocalCardScreen.current
+   Column {
+     if (title != null || titleButton != null) {
+       val hPadding = if (card) DEFAULT_PADDING + DEFAULT_PADDING_HALF else DEFAULT_PADDING
+-      Row(modifier = Modifier.padding(start = hPadding, end = hPadding, bottom = if (card) 8.dp else headerBottomPadding).fillMaxWidth()) {
++      Row(modifier = Modifier.padding(start = hPadding, end = hPadding, bottom = if (card) 8.dp else headerBottomPadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+         if (title != null) {
+           Text(title, color = MaterialTheme.colors.secondary, style = MaterialTheme.typography.body2, fontSize = if (card) 14.sp else 12.sp, fontWeight = if (card) FontWeight.Medium else FontWeight.Normal)
+         }
+@@ -147,7 +147,7 @@ fun SectionViewWithButton(title: String? = null, titleButton: (@Composable () ->
+         }
+       }
+     }
+-    CardColumn(contentPadding) { content() }
++    CardColumn(contentPadding, cardShape) { content() }
+   }
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt
+new file mode 100644
+index 000000000..2129b2e40
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupMembersConnectionRateTest.kt
+@@ -0,0 +1,96 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.chat.group.GroupMembersConnectionRate
++import chat.simplex.common.views.chat.group.groupMembersConnection
++import chat.simplex.common.views.chat.group.groupMembersConnectionRate
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++// use this command for testing:
++// ./gradlew desktopTest
++class GroupMembersConnectionRateTest {
++  private val readyMember = GroupMember.sampleData
++
++  // the current user's own membership never has the id of a listed member
++  private val currentUserId = 100L
++
++  private fun member(id: Long, status: ConnStatus?, memberStatus: GroupMemberStatus = GroupMemberStatus.MemComplete): GroupMember =
++    readyMember.copy(
++      groupMemberId = id,
++      memberStatus = memberStatus,
++      activeConn = if (status == null) null else Connection.sampleData.copy(connStatus = status)
++    )
++
++  private fun currentUser(status: ConnStatus?, memberStatus: GroupMemberStatus = GroupMemberStatus.MemComplete): GroupMember =
++    member(currentUserId, status, memberStatus)
++
++  @Test
++  fun testAllMembersConnected() {
++    val members = listOf(member(2, ConnStatus.Ready), member(3, ConnStatus.Ready))
++    // the current membership has no active connection to check, it is connected when it is active
++    assertEquals(3 to 3, groupMembersConnection(members, currentUser(status = null)))
++  }
++
++  @Test
++  fun testNoMembersConnected() {
++    val members = listOf(member(2, null), member(3, ConnStatus.Prepared))
++    assertEquals(1 to 3, groupMembersConnection(members, currentUser(status = null)))
++  }
++
++  @Test
++  fun testPartiallyConnected() {
++    val members = listOf(member(2, ConnStatus.Ready), member(3, null), member(4, ConnStatus.Failed("error")))
++    assertEquals(2 to 4, groupMembersConnection(members, currentUser(status = null)))
++  }
++
++  @Test
++  fun testSendReadyIsNotCountedAsConnected() {
++    val members = listOf(member(2, ConnStatus.SndReady))
++    assertEquals(0 to 2, groupMembersConnection(members, currentUser(status = ConnStatus.SndReady)))
++  }
++
++  @Test
++  fun testEmptyGroupCountsOnlyCurrentMembership() {
++    assertEquals(1 to 1, groupMembersConnection(emptyList(), currentUser(status = null)))
++    assertEquals(1 to 1, groupMembersConnection(emptyList(), currentUser(status = ConnStatus.Ready)))
++  }
++
++  @Test
++  fun testRateReachesOneHundredPercent() {
++    val members = listOf(member(2, ConnStatus.Ready), member(3, ConnStatus.Ready))
++    val (connected, total) = groupMembersConnection(members, currentUser(status = null))
++    assertEquals(GroupMembersConnectionRate.ALL_CONNECTED, groupMembersConnectionRate(connected, total))
++  }
++
++  @Test
++  fun testCurrentUserIsCountedOnlyOnce() {
++    // some member lists do contain the current user's own membership
++    val members = listOf(member(currentUserId, ConnStatus.Ready), member(2, ConnStatus.Ready))
++    assertEquals(2 to 2, groupMembersConnection(members, currentUser(status = null)))
++  }
++
++  @Test
++  fun testInactiveCurrentMembershipIsNotCountedAsConnected() {
++    val members = listOf(member(2, ConnStatus.Ready), member(3, ConnStatus.Ready))
++    assertEquals(2 to 3, groupMembersConnection(members, currentUser(status = null, memberStatus = GroupMemberStatus.MemLeft)))
++  }
++
++  @Test
++  fun testRateAllConnected() {
++    assertEquals(GroupMembersConnectionRate.ALL_CONNECTED, groupMembersConnectionRate(13, 13))
++  }
++
++  @Test
++  fun testRatePartiallyConnected() {
++    assertEquals(GroupMembersConnectionRate.PARTIALLY_CONNECTED, groupMembersConnectionRate(6, 13))
++  }
++
++  @Test
++  fun testRateNoneConnected() {
++    assertEquals(GroupMembersConnectionRate.NONE_CONNECTED, groupMembersConnectionRate(0, 13))
++    assertEquals(GroupMembersConnectionRate.NONE_CONNECTED, groupMembersConnectionRate(0, 0))
++    // never over-reports a full connection
++    assertEquals(GroupMembersConnectionRate.ALL_CONNECTED, groupMembersConnectionRate(15, 13))
++  }
++}

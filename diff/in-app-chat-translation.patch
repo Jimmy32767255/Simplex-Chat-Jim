@@ -1,0 +1,2094 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt
+index f192b4da3..984fa79fd 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt
+@@ -28,6 +28,8 @@ actual fun isAppVisibleAndFocused(): Boolean = isAppOnForeground
+ // the manifest declares the scheme
+ actual fun appLinkSchemeRegistered(): Boolean = true
+ 
++actual val systemLanguageCode: String get() = Locale.getDefault().language
++
+ @SuppressLint("StaticFieldLeak")
+ lateinit var androidAppContext: Context
+ var mainActivity: WeakReference<FragmentActivity> = WeakReference(null)
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/translation/TranslationHttp.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/translation/TranslationHttp.android.kt
+new file mode 100644
+index 000000000..42254446d
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/translation/TranslationHttp.android.kt
+@@ -0,0 +1,53 @@
++package chat.simplex.common.translation
++
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import java.io.ByteArrayOutputStream
++import java.io.InputStream
++import java.net.HttpURLConnection
++import java.net.URL
++
++actual suspend fun httpGetText(url: String, headers: Map<String, String>): HttpResult = withContext(Dispatchers.IO) {
++  request("GET", url, headers, null)
++}
++
++actual suspend fun httpPostJson(url: String, headers: Map<String, String>, body: String): HttpResult = withContext(Dispatchers.IO) {
++  request("POST", url, headers, body.toByteArray(Charsets.UTF_8))
++}
++
++private fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): HttpResult {
++  var conn: HttpURLConnection? = null
++  return try {
++    conn = (URL(url).openConnection() as HttpURLConnection).apply {
++      requestMethod = method
++      connectTimeout = 20_000
++      readTimeout = 30_000
++      instanceFollowRedirects = true
++      headers.forEach { (k, v) -> setRequestProperty(k, v) }
++      if (body != null) {
++        doOutput = true
++        setRequestProperty("Content-Type", "application/json; charset=utf-8")
++        outputStream.use { it.write(body) }
++      }
++    }
++    val code = conn.responseCode
++    val stream: InputStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
++    val text = stream.use { it.readBytesToString() }
++    if (code in 200..299) HttpResult.ok(text) else HttpResult.fail("HTTP $code", text)
++  } catch (e: Exception) {
++    HttpResult.fail(e.message ?: e.toString())
++  } finally {
++    conn?.disconnect()
++  }
++}
++
++private fun InputStream.readBytesToString(): String {
++  val out = ByteArrayOutputStream()
++  val buf = ByteArray(8192)
++  while (true) {
++    val n = read(buf)
++    if (n < 0) break
++    out.write(buf, 0, n)
++  }
++  return out.toString("UTF-8")
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..11b3d6771 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -40,6 +40,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
+ import chat.simplex.common.views.usersettings.*
+ import chat.simplex.common.views.usersettings.networkAndServers.defaultConditionsLink
+ import chat.simplex.common.views.usersettings.networkAndServers.serverHostname
++import chat.simplex.common.translation.TranslationConfig
++import kotlinx.serialization.decodeFromString
++import kotlinx.serialization.encodeToString
+ import com.charleskorn.kaml.Yaml
+ import com.charleskorn.kaml.YamlConfiguration
+ import chat.simplex.res.*
+@@ -284,6 +287,18 @@ class AppPreferences {
+     set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
+   )
+ 
++  // In-app chat translation. Purely client-side: the whole configuration (including the rate limits)
++  // is stored as JSON in the local preferences and is never part of the exported AppSettings.
++  // API keys are additionally encrypted (see TranslationService) and stored in `translationSecrets`.
++  private val translationConfigJson = mkStrPreference(SHARED_PREFS_TRANSLATION_CONFIG, null)
++  val translationConfig: SharedPreference<TranslationConfig> = SharedPreference(
++    get = fun() = translationConfigJson.get()?.let { runCatching { jsonShort.decodeFromString<TranslationConfig>(it) }.getOrNull() } ?: TranslationConfig(),
++    set = fun(value) = translationConfigJson.set(jsonShort.encodeToString(value)),
++  )
++  val translationSecrets = mkStrPreference(SHARED_PREFS_TRANSLATION_SECRETS, null)
++  val translationSecretsIv = mkStrPreference(SHARED_PREFS_TRANSLATION_SECRETS_IV, null)
++  val translationAutoTranslate = mkBoolPreference(SHARED_PREFS_TRANSLATION_AUTO_TRANSLATE, false)
++
+   val hintPreferences: List<HintPref> = listOf(
+     hintPref(laNoticeShown, false),
+     hintPref(oneHandUICardShown, false),
+@@ -506,6 +521,10 @@ class AppPreferences {
+     private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
+     private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
+     private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
++    private const val SHARED_PREFS_TRANSLATION_CONFIG = "TranslationConfig"
++    private const val SHARED_PREFS_TRANSLATION_SECRETS = "TranslationSecrets"
++    private const val SHARED_PREFS_TRANSLATION_SECRETS_IV = "TranslationSecretsIv"
++    private const val SHARED_PREFS_TRANSLATION_AUTO_TRANSLATE = "TranslationAutoTranslate"
+     private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
+     private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
+     private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt
+index 1da9d8ff4..b9495fde0 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt
+@@ -23,6 +23,13 @@ expect val appPlatform: AppPlatform
+ 
+ expect val deviceName: String
+ 
++/**
++ * Language code of the locale currently in effect on the platform (e.g. "en", "zh"). Used as the
++ * fallback for code that has to pick a language itself when the app language preference follows the
++ * system ("system" or unset).
++ */
++expect val systemLanguageCode: String
++
+ expect fun isAppVisibleAndFocused(): Boolean
+ 
+ expect fun appLinkSchemeRegistered(): Boolean
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationApi.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationApi.kt
+new file mode 100644
+index 000000000..cfa6f53bf
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationApi.kt
+@@ -0,0 +1,290 @@
++package chat.simplex.common.translation
++
++import kotlinx.serialization.json.*
++
++/**
++ * Pure functions that build provider request URLs/bodies and parse provider responses.
++ *
++ * Everything here is deliberately free of platform/network dependencies so it can be unit-tested on
++ * `commonTest` (see `TranslationApiTest`). The network layer lives in [TranslationHttp] and the
++ * orchestration in [TranslationService].
++ */
++
++// region ---- URL encoding (no java.net in commonMain) ----
++
++internal fun urlEncode(s: String): String {
++  val sb = StringBuilder()
++  for (b in s.encodeToByteArray()) {
++    val c = b.toInt() and 0xFF
++    if ((c in 'A'.code..'Z'.code) || (c in 'a'.code..'z'.code) || (c in '0'.code..'9'.code) ||
++        c == '-'.code || c == '_'.code || c == '.'.code || c == '~'.code) {
++      sb.append(c.toChar())
++    } else {
++      sb.append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
++    }
++  }
++  return sb.toString()
++}
++
++private val HEX = "0123456789ABCDEF".toCharArray()
++
++/** 32-bit left rotation (Kotlin stdlib lacks Integer.rotateLeft in commonMain). */
++private fun rotl(x: Int, n: Int): Int = (x shl (n and 31)) or (x ushr (32 - (n and 31)).let { if (it == 32) 0 else it })
++
++// endregion
++
++// region ---- MD5 (Baidu signing; no java.security in commonMain) ----
++
++/** Standard MD5 hex digest of the UTF-8 bytes of [input] (lower-case hex). */
++internal fun md5Hex(input: String): String {
++  val msg = input.encodeToByteArray()
++  val originalLenBits = msg.size.toLong() * 8
++  // Padding: append 0x80, then zeros until length % 64 == 56, then 8-byte little-endian bit length.
++  val padLen = ((56 - (msg.size + 1) % 64) + 64) % 64
++  val total = msg.size + 1 + padLen + 8
++  val buf = ByteArray(total)
++  msg.copyInto(buf)
++  buf[msg.size] = 0x80.toByte()
++  for (i in 0 until 8) {
++    buf[total - 8 + i] = ((originalLenBits ushr (8 * i)) and 0xFF).toByte()
++  }
++
++  var a0 = 0x67452301
++  var b0 = 0xefcdab89.toInt()
++  var c0 = 0x98badcfe.toInt()
++  var d0 = 0x10325476
++
++  val s = intArrayOf(
++    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
++    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
++    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
++    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
++  )
++  val k = IntArray(64) { i -> (kotlin.math.floor(kotlin.math.abs(kotlin.math.sin(i + 1.0)) * 4294967296.0).toLong() and 0xFFFFFFFFL).toInt() }
++
++  var offset = 0
++  while (offset < total) {
++    val m = IntArray(16)
++    for (i in 0 until 16) {
++      m[i] = (buf[offset + i * 4].toInt() and 0xFF) or
++        ((buf[offset + i * 4 + 1].toInt() and 0xFF) shl 8) or
++        ((buf[offset + i * 4 + 2].toInt() and 0xFF) shl 16) or
++        ((buf[offset + i * 4 + 3].toInt() and 0xFF) shl 24)
++    }
++    var a = a0
++    var b = b0
++    var c = c0
++    var d = d0
++    for (i in 0 until 64) {
++      var f: Int
++      var g: Int
++      when {
++        i < 16 -> { f = (b and c) or (b.inv() and d); g = i }
++        i < 32 -> { f = (d and b) or (d.inv() and c); g = (5 * i + 1) % 16 }
++        i < 48 -> { f = b xor c xor d; g = (3 * i + 5) % 16 }
++        else -> { f = c xor (b or d.inv()); g = (7 * i) % 16 }
++      }
++      val tmp = d
++      d = c
++      c = b
++      val sum = a + f + k[i] + m[g]
++      b = b + rotl(sum, s[i])
++      a = tmp
++    }
++    a0 += a; b0 += b; c0 += c; d0 += d
++    offset += 64
++  }
++
++  fun le(x: Int): String {
++    val sb = StringBuilder()
++    for (i in 0 until 4) sb.append(HEX[(x ushr (8 * i + 4)) and 0x0F]).append(HEX[(x ushr (8 * i)) and 0x0F])
++    return sb.toString()
++  }
++  return (le(a0) + le(b0) + le(c0) + le(d0)).lowercase()
++}
++
++// endregion
++
++// region ---- Google (free endpoint) ----
++
++internal fun googleTranslateUrl(text: String, targetLang: String): String =
++  "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${urlEncode(targetLang)}&dt=t&q=${urlEncode(text)}"
++
++internal fun parseGoogleResponse(body: String): TranslationEntry {
++  return try {
++    val root = Json.parseToJsonElement(body).jsonArray
++    val segments = root[0].jsonArray
++    val sb = StringBuilder()
++    for (seg in segments) {
++      val arr = seg.jsonArray
++      if (arr.size > 0 && arr[0] is JsonPrimitive && arr[0].jsonPrimitive.isString) {
++        sb.append(arr[0].jsonPrimitive.content)
++      }
++    }
++    val detected = if (root.size > 2 && root[2] is JsonPrimitive) root[2].jsonPrimitive.contentOrNull else null
++    TranslationEntry(TranslationStatus.DONE, sb.toString(), detectedLang = detected)
++  } catch (e: Exception) {
++    TranslationEntry(TranslationStatus.ERROR, error = "Google response parse error: ${e.message}")
++  }
++}
++
++// endregion
++
++// region ---- Bing (free edge endpoint) ----
++
++/**
++ * The legacy `edge.microsoft.com/translate/auth` token endpoint was retired in 2026, which made every
++ * Bing translation fail. The free Edge endpoint is now called directly: it needs no token and takes a
++ * bare JSON array of strings.
++ */
++internal fun bingTranslateUrl(targetLang: String): String =
++  "https://edge.microsoft.com/translate/translatetext?from=&to=${urlEncode(msLangCode(targetLang))}"
++
++/**
++ * Microsoft's own language codes: Chinese has to carry the script (`zh-Hans` / `zh-Hant`), otherwise
++ * the request is rejected.
++ */
++internal fun msLangCode(code: String): String = when (code) {
++  "zh" -> "zh-Hans"
++  "zh-TW", "zh-Hant" -> "zh-Hant"
++  else -> code
++}
++
++internal fun bingTranslateBody(text: String): String = buildJsonArray { add(text) }.toString()
++
++internal fun parseBingResponse(body: String): TranslationEntry {
++  return try {
++    val root = Json.parseToJsonElement(body).jsonArray
++    val first = root[0].jsonObject
++    val translated = first["translations"]?.jsonArray?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
++    val detected = first["detectedLanguage"]?.jsonObject?.get("language")?.jsonPrimitive?.contentOrNull
++    if (translated != null) TranslationEntry(TranslationStatus.DONE, translated, detectedLang = detected)
++    else TranslationEntry(TranslationStatus.ERROR, error = "Bing response has no translation")
++  } catch (e: Exception) {
++    TranslationEntry(TranslationStatus.ERROR, error = "Bing response parse error: ${e.message}")
++  }
++}
++
++// endregion
++
++// region ---- Baidu (API key; MD5 signed) ----
++
++internal fun baiduSign(appId: String, q: String, salt: String, key: String): String = md5Hex(appId + q + salt + key)
++
++/**
++ * Builds a Baidu request. [sourceLang] is an already detected language code (or `null` when the
++ * script is inconclusive); when it is known it is sent explicitly as `from`, because Baidu's own
++ * detection (`from=auto`) mislabels some inputs and then returns the text unchanged.
++ */
++internal fun baiduTranslateUrl(
++  appId: String,
++  q: String,
++  salt: String,
++  key: String,
++  targetLang: String,
++  sourceLang: String? = null,
++): String {
++  val sign = baiduSign(appId, q, salt, key)
++  // Baidu uses its own language codes: zh, en, jp, kor, fra, de, spa, ru, ara, th, vie, ...
++  val baiduLang = baiduLangCode(targetLang)
++  val from = sourceLang?.let { baiduLangCode(it) } ?: "auto"
++  return "https://fanyi-api.baidu.com/api/trans/vip/translate?q=${urlEncode(q)}&from=${urlEncode(from)}&to=${urlEncode(baiduLang)}&appid=${urlEncode(appId)}&salt=${urlEncode(salt)}&sign=$sign"
++}
++
++internal fun baiduLangCode(code: String): String = when (code) {
++  "ja" -> "jp"
++  "ko" -> "kor"
++  "fr" -> "fra"
++  "es" -> "spa"
++  "vi" -> "vie"
++  "ar" -> "ara"
++  "th" -> "th"
++  "ru" -> "ru"
++  "en" -> "en"
++  "zh" -> "zh"
++  else -> code
++}
++
++internal fun parseBaiduResponse(body: String): TranslationEntry {
++  return try {
++    val root = Json.parseToJsonElement(body).jsonObject
++    val errCode = root["error_code"]?.jsonPrimitive?.contentOrNull
++    if (errCode != null && errCode != "0" && errCode != "52000") {
++      return TranslationEntry(TranslationStatus.ERROR, error = "Baidu error $errCode: ${root["error_msg"]?.jsonPrimitive?.contentOrNull ?: ""}")
++    }
++    val from = root["from"]?.jsonPrimitive?.contentOrNull
++    // Baidu returns one entry per input line, so the translation has to be re-joined with newlines.
++    val lines = root["trans_result"]?.jsonArray?.mapNotNull { it.jsonObject["dst"]?.jsonPrimitive?.contentOrNull }
++    if (lines.isNullOrEmpty()) return TranslationEntry(TranslationStatus.ERROR, error = "Baidu response has no translation")
++    TranslationEntry(TranslationStatus.DONE, lines.joinToString("\n"), detectedLang = from)
++  } catch (e: Exception) {
++    TranslationEntry(TranslationStatus.ERROR, error = "Baidu response parse error: ${e.message}")
++  }
++}
++
++// endregion
++
++// region ---- AI / Custom (OpenAI Responses protocol) ----
++
++internal fun aiResponsesUrl(baseUrl: String): String {
++  val b = baseUrl.trim().trimEnd('/')
++  val path = if (b.endsWith("/responses")) b else "$b/responses"
++  return path
++}
++
++internal fun aiSystemPrompt(targetLang: String): String {
++  val langName = translationLanguages.firstOrNull { it.code == targetLang }?.displayName ?: targetLang
++  return "You are a professional translation engine. Translate the user's text into $langName. " +
++    "Preserve the original meaning, tone and formatting. Output ONLY the translation, without quotes, " +
++    "explanations or any extra text."
++}
++
++internal fun aiResponsesBody(model: String, text: String, targetLang: String): String =
++  buildJsonObject {
++    put("model", model)
++    put("input", buildJsonArray {
++      add(buildJsonObject {
++        put("role", "system")
++        put("content", aiSystemPrompt(targetLang))
++      })
++      add(buildJsonObject {
++        put("role", "user")
++        put("content", text)
++      })
++    })
++  }.toString()
++
++/** Parse an OpenAI Responses payload, tolerating chat-completions-style fallbacks. */
++internal fun parseAiResponsesResponse(body: String): TranslationEntry {
++  return try {
++    val root = Json.parseToJsonElement(body).jsonObject
++    // 1. top-level convenience field
++    (root["output_text"]?.jsonPrimitive?.contentOrNull ?: "").let { if (it.isNotBlank()) return TranslationEntry(TranslationStatus.DONE, it) }
++    // 2. Responses API: output[].content[].text (type output_text)
++    val output = root["output"]?.jsonArray
++    if (output != null) {
++      val sb = StringBuilder()
++      for (item in output) {
++        val content = item.jsonObject["content"]?.jsonArray ?: continue
++        for (part in content) {
++          val t = part.jsonObject["text"]?.jsonPrimitive?.contentOrNull
++          if (!t.isNullOrBlank()) sb.append(t)
++        }
++      }
++      if (sb.isNotBlank()) return TranslationEntry(TranslationStatus.DONE, sb.toString())
++    }
++    // 3. chat completions fallback: choices[].message.content
++    val choices = root["choices"]?.jsonArray
++    if (choices != null && choices.isNotEmpty()) {
++      val t = choices[0].jsonObject["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
++      if (!t.isNullOrBlank()) return TranslationEntry(TranslationStatus.DONE, t)
++    }
++    // 4. surface an API error if present
++    val err = root["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
++    TranslationEntry(TranslationStatus.ERROR, error = err ?: "AI response has no text")
++  } catch (e: Exception) {
++    TranslationEntry(TranslationStatus.ERROR, error = "AI response parse error: ${e.message}")
++  }
++}
++
++// endregion
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationHttp.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationHttp.kt
+new file mode 100644
+index 000000000..bf7f80104
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationHttp.kt
+@@ -0,0 +1,24 @@
++package chat.simplex.common.translation
++
++/**
++ * Minimal cross-platform HTTP surface used by the translation service.
++ *
++ * `desktopMain` implements it with OkHttp (already a dependency in the desktop source set);
++ * `androidMain` implements it with `java.net.HttpURLConnection` (no new dependency). Both are
++ * `suspend` and run off the main thread.
++ */
++
++data class HttpResult(
++  val success: Boolean,
++  val body: String,
++  val error: String? = null,
++) {
++  companion object {
++    fun ok(body: String) = HttpResult(true, body)
++    fun fail(error: String, body: String = "") = HttpResult(false, body, error)
++  }
++}
++
++expect suspend fun httpGetText(url: String, headers: Map<String, String> = emptyMap()): HttpResult
++
++expect suspend fun httpPostJson(url: String, headers: Map<String, String>, body: String): HttpResult
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationLang.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationLang.kt
+new file mode 100644
+index 000000000..8ff74cdbc
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationLang.kt
+@@ -0,0 +1,125 @@
++package chat.simplex.common.translation
++
++/**
++ * Lightweight, dependency-free language detection and the list of languages offered in the UI.
++ *
++ * This is intentionally a heuristic (script based): it is enough to (a) pick the target language for
++ * "auto" translation and (b) skip translating a message that is already in the target language. It is a
++ * pure function so it can be unit-tested without any platform / network dependency.
++ */
++
++data class Language(val code: String, val displayName: String)
++
++/** Languages offered in the target-language picker and the per-message language menu. */
++val translationLanguages: List<Language> = listOf(
++  Language("en", "English"),
++  Language("zh", "中文 (Chinese)"),
++  Language("ja", "日本語 (Japanese)"),
++  Language("ko", "한국어 (Korean)"),
++  Language("ru", "Русский (Russian)"),
++  Language("fr", "Français (French)"),
++  Language("de", "Deutsch (German)"),
++  Language("es", "Español (Spanish)"),
++  Language("pt", "Português (Portuguese)"),
++  Language("it", "Italiano (Italian)"),
++  Language("ar", "العربية (Arabic)"),
++  Language("hi", "हिन्दी (Hindi)"),
++  Language("th", "ไทย (Thai)"),
++  Language("vi", "Tiếng Việt (Vietnamese)"),
++  Language("id", "Bahasa Indonesia"),
++  Language("tr", "Türkçe (Turkish)"),
++  Language("nl", "Nederlands (Dutch)"),
++  Language("pl", "Polski (Polish)"),
++  Language("uk", "Українська (Ukrainian)"),
++  Language("he", "עברית (Hebrew)"),
++  Language("el", "Ελληνικά (Greek)"),
++)
++
++fun languageDisplayName(code: String): String =
++  translationLanguages.firstOrNull { it.code == code }?.displayName ?: code
++
++/**
++ * Translation language for a UI language code from the app's appearance settings (`zh-CN`, `pt-BR`,
++ * `in`, `iw`, ...). Received messages are translated into the interface language, so the codes have to
++ * be mapped onto [translationLanguages]; anything unmapped falls back to English.
++ */
++fun translationLangForUiLanguage(uiLanguage: String?): String {
++  val raw = uiLanguage?.trim()?.lowercase()?.replace('_', '-')?.takeIf { it.isNotEmpty() } ?: return "en"
++  uiAliases[raw]?.let { return it }
++  val base = raw.substringBefore('-')
++  uiAliases[base]?.let { return it }
++  return if (translationLanguages.any { it.code == base }) base else "en"
++}
++
++/** UI language codes whose translation code differs, including the script-qualified Chinese ones. */
++private val uiAliases: Map<String, String> = mapOf(
++  "in" to "id",
++  "iw" to "he",
++  "zh" to "zh", "zh-cn" to "zh", "zh-sg" to "zh", "zh-hans" to "zh",
++  "zh-tw" to "zh", "zh-hk" to "zh", "zh-hant" to "zh",
++  "pt-br" to "pt", "pt-pt" to "pt",
++)
++
++/**
++ * Best-effort detection of the dominant script/language of [text]. Returns a language code from
++ * [translationLanguages], defaulting to "en" for Latin-script text (European languages can't be
++ * separated cheaply and English is a safe default for the skip check).
++ */
++fun detectLanguage(text: String): String = detectLanguageOrNull(text) ?: "en"
++
++/**
++ * Same detection as [detectLanguage], but returns `null` when the script is inconclusive (Latin
++ * script, where European languages cannot be separated cheaply). Providers that can detect the
++ * source language themselves are better left to do so in that case.
++ */
++fun detectLanguageOrNull(text: String): String? {
++  if (text.isBlank()) return null
++  var cjk = 0
++  var hiraKata = 0
++  var hangul = 0
++  var cyrillic = 0
++  var arabic = 0
++  var hebrew = 0
++  var greek = 0
++  var thai = 0
++  var devanagari = 0
++  var latin = 0
++  var other = 0
++  for (ch in text) {
++    val c = ch.code
++    when {
++      c in 0x3040..0x30FF -> hiraKata++
++      c in 0x4E00..0x9FFF || c in 0x3400..0x4DBF -> cjk++
++      c in 0xAC00..0xD7A3 || c in 0x1100..0x11FF -> hangul++
++      c in 0x0400..0x04FF -> cyrillic++
++      c in 0x0600..0x06FF || c in 0x0750..0x077F -> arabic++
++      c in 0x0590..0x05FF -> hebrew++
++      c in 0x0370..0x03FF -> greek++
++      c in 0x0E00..0x0E7F -> thai++
++      c in 0x0900..0x097F -> devanagari++
++      c in 0x0041..0x005A || c in 0x0061..0x007A || c in 0x00C0..0x024F -> latin++
++      else -> if (!ch.isWhitespace() && !ch.isDigit() && ch.isLetterOrDigit()) other++
++    }
++  }
++  // Japanese uses kana alongside kanji; presence of kana is decisive.
++  if (hiraKata > 0) return "ja"
++  if (hangul > 0) return "ko"
++  if (cyrillic > 0 && cyrillic >= latin) return "ru"
++  if (arabic > 0) return "ar"
++  if (hebrew > 0) return "he"
++  if (greek > 0) return "el"
++  if (thai > 0) return "th"
++  if (devanagari > 0) return "hi"
++  if (cjk > 0) return "zh"
++  return null
++}
++
++/**
++ * Whether [text] already appears to be in [targetLang], in which case automatic translation should
++ * skip it. Only the strong signals (non-Latin scripts and CJK) are used; Latin-script target
++ * languages are always translated because we cannot reliably detect them.
++ */
++fun isLikelyAlreadyInLanguage(text: String, targetLang: String): Boolean {
++  val detected = detectLanguage(text)
++  return detected == targetLang && detected != "en"
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationModels.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationModels.kt
+new file mode 100644
+index 000000000..514a667af
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationModels.kt
+@@ -0,0 +1,94 @@
++package chat.simplex.common.translation
++
++import kotlinx.serialization.Serializable
++
++/**
++ * Translation feature: models and configuration.
++ *
++ * This is a purely client-side feature: the configuration is stored only in the local
++ * [chat.simplex.common.model.AppPreferences] (never in the exported `AppSettings`), and the
++ * API keys are encrypted with the platform [chat.simplex.common.platform.cryptor] before being saved.
++ */
++
++/** Machine-translation / AI providers supported by the translation feature. */
++@Serializable
++enum class TranslationProvider {
++  /** Google Translate free public endpoint (no key). */
++  GOOGLE,
++  /** Bing / Microsoft Translator free public endpoint (no key). */
++  BING,
++  /** Baidu Translate API (requires AppID + secret key). */
++  BAIDU,
++  /** AI translation over the OpenAI Responses protocol (default provider: DeepSeek). */
++  AI;
++
++  val displayName: String
++    get() = when (this) {
++      GOOGLE -> "Google (free)"
++      BING -> "Bing (free)"
++      BAIDU -> "Baidu (API key)"
++      AI -> "AI (OpenAI Responses)"
++    }
++}
++
++/** Rate-limiting parameters for automatic (and manual) translation requests. */
++@Serializable
++data class TranslationRateConfig(
++  /** Minimum delay between two consecutive requests, in milliseconds. */
++  val requestIntervalMs: Long = 600,
++  /** Maximum number of requests that may be in flight at the same time. */
++  val maxConcurrent: Int = 2,
++  /** Maximum number of messages translated in one automatic batch. */
++  val batchLimit: Int = 20,
++) {
++  fun normalized(): TranslationRateConfig = TranslationRateConfig(
++    requestIntervalMs = requestIntervalMs.coerceIn(0, 60_000),
++    maxConcurrent = maxConcurrent.coerceIn(1, 8),
++    batchLimit = batchLimit.coerceIn(1, 100),
++  )
++}
++
++/**
++ * Translation configuration, serialized to JSON and stored in the local preferences.
++ * Non-secret fields only; secrets live in [TranslationSecrets].
++ */
++@Serializable
++data class TranslationConfig(
++  val provider: TranslationProvider = TranslationProvider.GOOGLE,
++  /**
++   * Target language for text the user writes (the compose translation key), e.g. "en". Messages the
++   * user receives are always translated into the interface language instead - see
++   * [chat.simplex.common.translation.translationLangForUiLanguage].
++   */
++  val targetLang: String = "en",
++  val rate: TranslationRateConfig = TranslationRateConfig(),
++  /** Baidu AppID (not secret, but provider-specific). */
++  val baiduAppId: String = "",
++  /** AI (Responses protocol) base URL, e.g. https://api.deepseek.com/v1 */
++  val aiBaseUrl: String = "https://api.deepseek.com/v1",
++  val aiModel: String = "deepseek-chat",
++)
++
++/** Secret material, encrypted as a whole and stored in the local preferences. */
++@Serializable
++data class TranslationSecrets(
++  val baiduKey: String = "",
++  val aiApiKey: String = "",
++)
++
++/** Status of a single translation entry (per chat item / per compose text). */
++@Serializable
++enum class TranslationStatus { IDLE, LOADING, DONE, ERROR }
++
++/** Result of translating one piece of text. */
++@Serializable
++data class TranslationEntry(
++  val status: TranslationStatus = TranslationStatus.IDLE,
++  val translatedText: String? = null,
++  val targetLang: String? = null,
++  val detectedLang: String? = null,
++  val error: String? = null,
++) {
++  val isLoading: Boolean get() = status == TranslationStatus.LOADING
++  val isDone: Boolean get() = status == TranslationStatus.DONE && !translatedText.isNullOrBlank()
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationService.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationService.kt
+new file mode 100644
+index 000000000..951fd14bd
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationService.kt
+@@ -0,0 +1,290 @@
++package chat.simplex.common.translation
++
++import androidx.compose.runtime.mutableStateMapOf
++import chat.simplex.common.model.*
++import chat.simplex.common.platform.Log
++import chat.simplex.common.platform.cryptor
++import chat.simplex.common.views.helpers.toBase64StringForPassphrase
++import chat.simplex.common.views.helpers.toByteArrayFromBase64ForPassphrase
++import kotlinx.coroutines.*
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.Semaphore
++import kotlinx.coroutines.sync.withLock
++import kotlinx.coroutines.sync.withPermit
++import kotlinx.datetime.Clock
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.decodeFromString
++import kotlinx.serialization.encodeToString
++
++/**
++ * Orchestrates translation: holds the observable per-chat-item result registry, dispatches requests
++ * to the configured provider, and enforces the rate limit for automatic translation.
++ *
++ * This is a singleton object backed by Compose snapshot state so the UI recomposes when a translation
++ * arrives. It is a purely client-side feature and never talks to anything but the user-configured
++ * translation provider.
++ */
++object TranslationService {
++  private const val TAG = "TranslationService"
++
++  private val prefs: AppPreferences get() = ChatController.appPrefs
++
++  /** Observable registry of translations keyed by chat item id. */
++  private val results = mutableStateMapOf<Long, TranslationEntry>()
++
++  private val rateMutex = Mutex()
++  private var lastRequestAt: Long = 0
++
++  /**
++   * In-flight automatic-translation jobs keyed by chat item id. Tracked so a request can be cancelled
++   * the moment its message scrolls out of the current viewport ("visible area only" contract). Only
++   * touched from the main thread (Compose callers), so a plain map is enough.
++   */
++  private val autoJobs = mutableMapOf<Long, Job>()
++
++  fun entry(itemId: Long): TranslationEntry? = results[itemId]
++
++  fun clear(itemId: Long) { results.remove(itemId) }
++
++  fun clearAll() { results.clear() }
++
++  // region ---- configuration access ----
++
++  fun config(): TranslationConfig = prefs.translationConfig.get()
++
++  fun secrets(): TranslationSecrets = decodeSecrets(prefs.translationSecrets.get())
++
++  fun saveConfig(c: TranslationConfig) {
++    prefs.translationConfig.set(c)
++  }
++
++  fun saveSecrets(s: TranslationSecrets) {
++    prefs.translationSecrets.set(encodeSecrets(s))
++  }
++
++  /** Whether the current provider already has everything it needs to translate. */
++  fun isConfigured(c: TranslationConfig = config(), s: TranslationSecrets = secrets()): Boolean =
++    when (c.provider) {
++      TranslationProvider.GOOGLE -> true
++      TranslationProvider.BING -> true
++      TranslationProvider.BAIDU -> c.baiduAppId.isNotBlank() && s.baiduKey.isNotBlank()
++      TranslationProvider.AI -> c.aiBaseUrl.isNotBlank() && c.aiModel.isNotBlank() && s.aiApiKey.isNotBlank()
++    }
++
++  // endregion
++
++  // region ---- secrets encryption (best-effort; falls back to plaintext if cryptor unavailable) ----
++
++  private const val SECRETS_ALIAS = "translationSecrets"
++
++  private fun encodeSecrets(s: TranslationSecrets): String {
++    val plain = jsonShort.encodeToString(s)
++    return try {
++      val (data, iv) = cryptor.encryptText(plain, SECRETS_ALIAS)
++      val ivB64 = iv.toBase64StringForPassphrase()
++      prefs.translationSecretsIv.set(ivB64)
++      data.toBase64StringForPassphrase()
++    } catch (e: Exception) {
++      Log.e(TAG, "secrets encryption failed, storing plaintext: ${e.message}")
++      prefs.translationSecretsIv.set(null)
++      plain
++    }
++  }
++
++  private fun decodeSecrets(stored: String?): TranslationSecrets {
++    if (stored.isNullOrBlank()) return TranslationSecrets()
++    val iv = prefs.translationSecretsIv.get()
++    if (iv != null) {
++      try {
++        val plain = cryptor.decryptData(
++          stored.toByteArrayFromBase64ForPassphrase(),
++          iv.toByteArrayFromBase64ForPassphrase(),
++          SECRETS_ALIAS,
++        )
++        if (plain != null) return jsonShort.decodeFromString<TranslationSecrets>(plain)
++      } catch (e: Exception) {
++        Log.e(TAG, "secrets decryption failed: ${e.message}")
++      }
++    }
++    // Backward/fallback: maybe plaintext JSON
++    return runCatching { jsonShort.decodeFromString<TranslationSecrets>(stored) }.getOrElse { TranslationSecrets() }
++  }
++
++  // endregion
++
++  // region ---- rate limiting ----
++
++  private suspend fun awaitRateSlot(cfg: TranslationRateConfig) {
++    rateMutex.withLock {
++      val interval = cfg.normalized().requestIntervalMs
++      if (interval > 0) {
++        val now = Clock.System.now().toEpochMilliseconds()
++        val wait = lastRequestAt + interval - now
++        if (wait > 0) delay(wait)
++        lastRequestAt = Clock.System.now().toEpochMilliseconds()
++      }
++    }
++  }
++
++  // endregion
++
++  // region ---- public translation entry points ----
++
++  /**
++   * Target language for messages the user receives: the app's interface language, mapped onto the
++   * supported translation languages (see [translationLangForUiLanguage]). The configured target
++   * language is only used for the compose translation key, i.e. for text the user writes.
++   */
++  fun incomingTargetLang(): String = translationLangForUiLanguage(TranslationStrings.effectiveLanguage())
++
++  /** Translate a chat item, storing the result in the observable registry under its id. */
++  fun translateChatItem(itemId: Long, text: String, targetLang: String? = null, scope: CoroutineScope) {
++    if (text.isBlank()) return
++    val cfg = config()
++    val target = targetLang ?: incomingTargetLang()
++    results[itemId] = TranslationEntry(TranslationStatus.LOADING, targetLang = target)
++    scope.launch {
++      val entry = try {
++        translateNow(text, target, cfg, secrets())
++      } catch (e: Exception) {
++        TranslationEntry(TranslationStatus.ERROR, error = e.message ?: e.toString(), targetLang = target)
++      }
++      results[itemId] = entry
++    }
++  }
++
++  /** Suspend translation used by the compose translation key (returns the entry directly). */
++  suspend fun translateTextNow(text: String, targetLang: String? = null): TranslationEntry {
++    if (text.isBlank()) return TranslationEntry(TranslationStatus.ERROR, error = "empty text")
++    val cfg = config()
++    val target = targetLang ?: cfg.targetLang
++    return translateNow(text, target, cfg, secrets())
++  }
++
++  /** Sequentially translate the currently visible messages with rate limiting (automatic mode). */
++  fun autoTranslateVisible(items: List<Pair<Long, String>>, scope: CoroutineScope, targetLang: String? = null) {
++    val cfg = config()
++    val rate = cfg.rate.normalized()
++    val target = targetLang ?: incomingTargetLang()
++    if (!isConfigured(cfg, secrets())) return
++    val queue = items
++      .filter { (id, text) -> text.isNotBlank() && results[id]?.isDone != true && results[id]?.isLoading != true && autoJobs[id]?.isActive != true }
++      .filter { (_, text) -> !isLikelyAlreadyInLanguage(text, target) }
++      .take(rate.batchLimit)
++    if (queue.isEmpty()) return
++    val visibleIds = items.map { it.first }.toSet()
++    // A message that already scrolled away must not keep an in-flight automatic request alive.
++    cancelAutomaticOutside(visibleIds)
++    val semaphore = Semaphore(rate.maxConcurrent)
++    for ((id, text) in queue) {
++      autoJobs[id] = scope.launch {
++        try {
++          semaphore.withPermit {
++            awaitRateSlot(rate)
++            // Re-check visibility right before spending a request: the viewport may have moved while
++            // this coroutine was queued behind the semaphore or the rate limiter.
++            if (id !in currentVisibleIds) return@withPermit
++            results[id] = TranslationEntry(TranslationStatus.LOADING, targetLang = target)
++            val entry = try {
++              translateNow(text, target, cfg, secrets())
++            } catch (e: CancellationException) {
++              throw e
++            } catch (e: Exception) {
++              TranslationEntry(TranslationStatus.ERROR, error = e.message ?: e.toString(), targetLang = target)
++            }
++            // If the item left the viewport while the request was in flight, drop the result.
++            if (id in currentVisibleIds) results[id] = entry else results.remove(id)
++          }
++        } finally {
++          if (autoJobs[id] === coroutineContext[Job]) autoJobs.remove(id)
++        }
++      }
++    }
++  }
++
++  /** Ids currently considered visible by the latest automatic-translation pass. */
++  private var currentVisibleIds: Set<Long> = emptySet()
++
++  /** Cancel every in-flight automatic translation whose item is no longer visible. */
++  fun cancelAutomaticOutside(visibleIds: Set<Long>) {
++    currentVisibleIds = visibleIds
++    val iterator = autoJobs.entries.iterator()
++    while (iterator.hasNext()) {
++      val (id, job) = iterator.next()
++      if (id !in visibleIds) {
++        job.cancel()
++        iterator.remove()
++        // Don't leave a permanent "translating" spinner for a message that is off-screen.
++        if (results[id]?.isLoading == true) results.remove(id)
++      }
++    }
++  }
++
++  /** Cancel all in-flight automatic translations (e.g. when leaving the chat or turning the switch off). */
++  fun cancelAllAutomatic() {
++    currentVisibleIds = emptySet()
++    autoJobs.values.forEach { it.cancel() }
++    autoJobs.clear()
++  }
++
++  // endregion
++
++  // region ---- provider dispatch ----
++
++  private suspend fun translateNow(text: String, target: String, cfg: TranslationConfig, s: TranslationSecrets): TranslationEntry {
++    return when (cfg.provider) {
++      TranslationProvider.GOOGLE -> {
++        val res = httpGetText(googleTranslateUrl(text, target))
++        if (!res.success) TranslationEntry(TranslationStatus.ERROR, error = res.error ?: res.body)
++        else parseGoogleResponse(res.body).copy(targetLang = target)
++      }
++      TranslationProvider.BING -> {
++        val res = httpPostJson(
++          bingTranslateUrl(target),
++          mapOf("Content-Type" to "application/json"),
++          bingTranslateBody(text),
++        )
++        if (!res.success) TranslationEntry(TranslationStatus.ERROR, error = res.error ?: res.body, targetLang = target)
++        else parseBingResponse(res.body).copy(targetLang = target)
++      }
++      TranslationProvider.BAIDU -> {
++        val salt = Clock.System.now().toEpochMilliseconds().toString()
++        // Pass the script-detected source language instead of relying on Baidu's own detection.
++        val url = baiduTranslateUrl(cfg.baiduAppId, text, salt, s.baiduKey, target, detectLanguageOrNull(text))
++        val res = httpGetText(url)
++        if (!res.success) TranslationEntry(TranslationStatus.ERROR, error = res.error ?: res.body, targetLang = target)
++        else parseBaiduResponse(res.body).copy(targetLang = target)
++      }
++      TranslationProvider.AI -> {
++        val url = aiResponsesUrl(cfg.aiBaseUrl)
++        val res = httpPostJson(
++          url,
++          mapOf(
++            "Authorization" to "Bearer ${s.aiApiKey}",
++            "Content-Type" to "application/json",
++          ),
++          aiResponsesBody(cfg.aiModel, text, target),
++        )
++        if (!res.success) TranslationEntry(TranslationStatus.ERROR, error = res.error ?: res.body, targetLang = target)
++        else parseAiResponsesResponse(res.body).copy(targetLang = target)
++      }
++    }
++  }
++
++  // endregion
++}
++
++/**
++ * Decide whether the compose translation key can undo a previous translation back to the original.
++ *
++ * Undo is possible only when:
++ *  - a translation was just inserted into the compose box (`translateResult != null`), AND
++ *  - the user has not edited the text since (current text still equals the translated text).
++ * Returns the original text to restore, or null if undo is not available.
++ */
++internal fun canUndoTranslation(translateOriginal: String?, translateResult: String?, currentMessageText: String): String? {
++  val original = translateOriginal ?: return null
++  val result = translateResult ?: return null
++  if (result.isBlank()) return null
++  return if (currentMessageText == result) original else null
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationStrings.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationStrings.kt
+new file mode 100644
+index 000000000..4475ec216
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/translation/TranslationStrings.kt
+@@ -0,0 +1,73 @@
++package chat.simplex.common.translation
++
++import chat.simplex.common.model.ChatController
++import chat.simplex.common.platform.systemLanguageCode
++
++/**
++ * Localized strings for the in-app translation feature.
++ *
++ * They are deliberately kept out of the shared `MR.strings` resources: the moko-resources plugin
++ * generates one giant `MR$strings.<clinit>` method holding every string, and at ~3000 strings it is
++ * already close to the JVM 64 KiB per-method limit — adding more there breaks the whole build with
++ * "Method too large". Keeping the (few dozen) translation strings here avoids that and keeps the
++ * feature self-contained. Language is inferred from the app's interface language preference.
++ */
++object TranslationStrings {
++  /**
++   * The language the interface is actually displayed in. The preference is `null` (or "system") when
++   * the app follows the system language, in which case the platform locale decides - so reading the
++   * preference alone made every non-English system show English.
++   */
++  internal fun effectiveLanguage(): String? {
++    val pref = runCatching { ChatController.appPrefs.appLanguage.get() }.getOrNull()
++    if (pref != null && pref != "system") return pref
++    return runCatching { systemLanguageCode }.getOrNull()
++  }
++
++  private fun isZh(): Boolean = effectiveLanguage()?.startsWith("zh") == true
++
++  fun t(en: String, zh: String): String = if (isZh()) zh else en
++
++  // Generic
++  val translateVerb get() = t("Translate", "翻译")
++  val translating get() = t("Translating…", "正在翻译…")
++  val translationFailed get() = t("Translation failed", "翻译失败")
++  val retry get() = t("Retry", "重试")
++  val hideTranslation get() = t("Hide translation", "隐藏译文")
++  val showOriginal get() = t("Show original", "显示原文")
++  val undoTranslation get() = t("Undo translation", "撤销翻译")
++  val chooseLanguage get() = t("Translate to…", "翻译为…")
++  val original get() = t("Original", "原文")
++  val notConfigured get() = t("Translation is not configured. Set it up in Settings.", "翻译尚未配置，请在设置中配置。")
++  val apiKeyRequired get() = t("API key required", "需要 API 密钥")
++
++  // Settings screen
++  val settingsSummary get() = t("Provider, API keys, languages and automatic translation", "服务提供商、API 密钥、语言与自动翻译")
++  val provider get() = t("Service provider", "服务提供商")
++  val composeTargetLanguage get() = t("Translate typed text to", "输入框内容翻译为")
++  val autoTranslate get() = t("Auto-translate messages in view", "自动翻译当前视图中的消息")
++  val autoTranslateFooter get() = t(
++    "When on, messages in the current view are translated automatically. Requests are rate-limited to avoid bans or draining your balance.",
++    "开启后，当前视图中的消息会被自动翻译。请求已限速，以避免被封禁或耗尽余额。",
++  )
++  val rateLimits get() = t("Rate limits", "速率限制")
++  val requestInterval get() = t("Interval between requests (ms)", "请求间隔（毫秒）")
++  val maxConcurrent get() = t("Max concurrent requests", "最大并发请求数")
++  val batchLimit get() = t("Max messages per batch", "每批最多消息数")
++  val baiduAppId get() = t("Baidu App ID", "百度 App ID")
++  val baiduKey get() = t("Baidu secret key", "百度密钥")
++  val aiBaseUrl get() = t("API base URL", "API 地址")
++  val aiModel get() = t("Model", "模型")
++  val aiApiKey get() = t("API key", "API 密钥")
++  val providerSetup get() = t("Configure the fields below for the selected provider.", "请为所选提供商配置下方字段。")
++  val googleFreeNote get() = t("Google Translate (free) uses a public endpoint and needs no key.", "谷歌翻译（免费）使用公开接口，无需密钥。")
++  val bingFreeNote get() = t("Bing Translator (free) uses a public endpoint and needs no key.", "必应翻译（免费）使用公开接口，无需密钥。")
++  val deepseekDefault get() = t("Default endpoint is DeepSeek (OpenAI Responses protocol).", "默认端点为 DeepSeek（OpenAI Responses 协议）。")
++  val detectLanguageAuto get() = t("Detect language", "自动识别语言")
++
++  /** Explains that received messages follow the interface language instead of the picker above. */
++  fun incomingFollowsInterface(languageName: String) = t(
++    "Messages you receive are translated into your interface language ($languageName). Change it under Appearance → Language.",
++    "收到的消息会固定翻译成界面语言（$languageName）；如需更改，请在「外观 → 语言」中调整。",
++  )
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+index b8a014cac..979295039 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -30,6 +30,7 @@ import androidx.compose.ui.text.*
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.*
+ import chat.simplex.common.model.*
++import chat.simplex.common.translation.*
+ import chat.simplex.common.model.CIDirection.GroupRcv
+ import chat.simplex.common.model.ChatController.appPrefs
+ import chat.simplex.common.model.ChatModel.activeCall
+@@ -2524,6 +2525,42 @@ fun BoxScope.ChatItemsList(
+   )
+   FloatingDate(Modifier.padding(top = 10.dp + topPaddingToContent).align(Alignment.TopCenter), topPaddingToContentPx, mergedItems, listState)
+ 
++  // Auto-translate the messages currently in view when the setting is on. Rate limiting and
++  // concurrency are handled inside TranslationService.autoTranslateVisible. The effect re-runs only
++  // when the setting flips or the set of visible item ids changes (not on unrelated layout updates),
++  // and debounces briefly so a fast scroll does not fire a burst of requests.
++  val autoTranslatePref = remember { appPrefs.translationAutoTranslate.state }
++  LaunchedEffect(Unit) {
++    snapshotFlow {
++      val visibleIds = listState.value.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? ChatViewItemKey)?.first }
++      autoTranslatePref.value to visibleIds
++    }
++      .distinctUntilChanged()
++      .collectLatest { (enabled, visibleIds) ->
++        if (!enabled) {
++          TranslationService.cancelAllAutomatic()
++          return@collectLatest
++        }
++        // Cancel in-flight automatic requests for messages that just left the viewport immediately,
++        // before the debounce, so scrolling away never keeps a provider request alive.
++        TranslationService.cancelAutomaticOutside(visibleIds.toSet())
++        delay(400) // debounce: wait until the visible set settles
++        val merged = mergedItems.value
++        val items = visibleIds.mapNotNull { id ->
++          val index = merged.indexInParentItems[id] ?: return@mapNotNull null
++          val ci = merged.items.getOrNull(index)?.newest()?.item ?: return@mapNotNull null
++          if (ci.id >= 0 && ci.content.msgContent != null && ci.content.text.isNotEmpty()) ci.id to ci.content.text else null
++        }
++        if (items.isNotEmpty()) {
++          TranslationService.autoTranslateVisible(items, scope)
++        }
++      }
++  }
++  // Leaving the chat (or this list) must not leave automatic translation requests running.
++  DisposableEffect(Unit) {
++    onDispose { TranslationService.cancelAllAutomatic() }
++  }
++
+   LaunchedEffect(Unit) {
+     snapshotFlow { listState.value.isScrollInProgress }
+       .onCompletion { chatViewScrollState.value = false }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
+index b98e1e683..bfa8f9a9f 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
+@@ -117,7 +117,12 @@ data class ComposeState(
+   val mentions: MentionedMembers = emptyMap(),
+   // the max file size the user may attach, raised by their active badge unless the chat is incognito; kept in sync on chat switch
+   val maxFileSize: Long = getMaxFileSize(FileProtocol.XFTP),
+-  val sendIncognito: Boolean = false
++  val sendIncognito: Boolean = false,
++  // In-app translation: the original text before the last translation was applied, and the translated
++  // text that replaced it. Used to undo the translation (only while the text is unchanged). Both are
++  // transient UI state and default to null, so old serialized drafts remain compatible.
++  val translateOriginal: String? = null,
++  val translateResult: String? = null,
+ ) {
+   constructor(editingItem: ChatItem, liveMessage: LiveMessage? = null, useLinkPreviews: Boolean): this(
+     ComposeMessage(
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+index 820507122..dcb01a118 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt
+@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.unit.*
+ import chat.simplex.common.model.*
++import chat.simplex.common.translation.*
+ import chat.simplex.common.ui.theme.*
+ import chat.simplex.common.views.chat.item.ItemAction
+ import chat.simplex.common.views.helpers.*
+@@ -242,18 +243,23 @@ fun SendMsgView(
+ 
+           if (!hideSendButton) {
+             val menuItems = MenuItems()
+-            if (menuItems.isNotEmpty()) {
+-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage) { showDropdown.value = true }
+-              DefaultDropdownMenu(showDropdown) {
+-                menuItems.forEach { composable -> composable() }
++            Row(verticalAlignment = Alignment.CenterVertically) {
++              if (cs.message.text.isNotBlank()) {
++                TranslateInputButton(composeState)
++              }
++              if (menuItems.isNotEmpty()) {
++                SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage) { showDropdown.value = true }
++                DefaultDropdownMenu(showDropdown) {
++                  menuItems.forEach { composable -> composable() }
++                }
++                CustomDisappearingMessageDialog(
++                  showCustomDisappearingMessageDialog,
++                  sendMessage = sendMessage,
++                  customDisappearingMessageTimePref = customDisappearingMessageTimePref
++                )
++              } else {
++                SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
+               }
+-              CustomDisappearingMessageDialog(
+-                showCustomDisappearingMessageDialog,
+-                sendMessage = sendMessage,
+-                customDisappearingMessageTimePref = customDisappearingMessageTimePref
+-              )
+-            } else {
+-              SendMsgButton(icon, sendButtonSize, sendButtonAlpha, sendButtonColor, !sendMsgButtonDisabled, sendToConnect, sendMessage)
+             }
+           }
+         }
+@@ -321,6 +327,120 @@ private fun BoxScope.DeleteTextButton(composeState: MutableState<ComposeState>)
+   }
+ }
+ 
++/**
++ * Translation key next to the send button.
++ *
++ * Single click: undo the last inserted translation (if the text was not edited since), otherwise
++ * translate the current input and replace it with the result. Long click: pick a target language
++ * for this session only (does not change the global default).
++ */
++@Composable
++private fun TranslateInputButton(composeState: MutableState<ComposeState>) {
++  val scope = rememberCoroutineScope()
++  val interactionSource = remember { MutableInteractionSource() }
++  var selectedLang by remember { mutableStateOf<String?>(null) }
++  val showLangMenu = remember { mutableStateOf(false) }
++  var translating by remember { mutableStateOf(false) }
++
++  fun doTranslate() {
++    val cs = composeState.value
++    val text = cs.message.text
++    if (text.isBlank()) return
++    if (!TranslationService.isConfigured()) {
++      AlertManager.shared.showAlertMsg(title = TranslationStrings.notConfigured)
++      return
++    }
++    if (translating) return
++    translating = true
++    scope.launch {
++      try {
++        val entry = TranslationService.translateTextNow(text, selectedLang)
++        val translated = entry.translatedText
++        if (entry.isDone && translated != null) {
++          composeState.value = composeState.value.copy(
++            message = ComposeMessage(translated),
++            translateResult = translated,
++            translateOriginal = text,
++          )
++        } else {
++          AlertManager.shared.showAlertMsg(
++            title = TranslationStrings.translationFailed,
++            text = entry.error,
++          )
++        }
++      } catch (e: Exception) {
++        AlertManager.shared.showAlertMsg(
++          title = TranslationStrings.translationFailed,
++          text = e.message,
++        )
++      } finally {
++        translating = false
++      }
++    }
++  }
++
++  Box {
++    Box(
++      modifier = Modifier
++        .size(36.dp)
++        .clip(CircleShape)
++        .combinedClickable(
++          interactionSource = interactionSource,
++          indication = null,
++          onClick = {
++            val cs = composeState.value
++            val original = canUndoTranslation(cs.translateOriginal, cs.translateResult, cs.message.text)
++            if (original != null) {
++              composeState.value = composeState.value.copy(
++                message = ComposeMessage(original),
++                translateOriginal = null,
++                translateResult = null,
++              )
++            } else {
++              doTranslate()
++            }
++          },
++          onLongClick = { showLangMenu.value = true },
++        ),
++      contentAlignment = Alignment.Center
++    ) {
++      if (translating) {
++        CircularProgressIndicator(
++          modifier = Modifier.size(20.dp),
++          strokeWidth = 2.dp,
++          color = MaterialTheme.colors.secondary,
++        )
++      } else {
++        Icon(
++          painterResource(MR.images.ic_translate),
++          contentDescription = TranslationStrings.translateVerb,
++          tint = MaterialTheme.colors.secondary,
++          modifier = Modifier.size(22.dp),
++        )
++      }
++    }
++    DefaultDropdownMenu(showLangMenu) {
++      Text(
++        TranslationStrings.chooseLanguage,
++        Modifier.padding(vertical = DEFAULT_PADDING_HALF, horizontal = DEFAULT_PADDING * 1.5f),
++        fontSize = 16.sp,
++        color = MaterialTheme.colors.secondary,
++      )
++      val currentCode = selectedLang ?: TranslationService.config().targetLang
++      translationLanguages.forEach { lang ->
++        ItemAction(
++          text = if (lang.code == currentCode) "${lang.displayName} ✓" else lang.displayName,
++          onClick = {
++            selectedLang = lang.code
++            showLangMenu.value = false
++            doTranslate()
++          },
++        )
++      }
++    }
++  }
++}
++
+ @Composable
+ private fun RecordVoiceView(recState: MutableState<RecordingState>, stopRecOnNextClick: MutableState<Boolean>) {
+   val rec: RecorderInterface = remember { RecorderNative() }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+index 5c12a3f77..18956969f 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.*
+ import chat.simplex.common.model.*
++import chat.simplex.common.translation.*
+ import chat.simplex.common.model.ChatModel.controller
+ import chat.simplex.common.model.ChatModel.currentUser
+ import chat.simplex.common.platform.*
+@@ -454,6 +455,20 @@ fun ChatItemView(
+                         showMenu.value = false
+                       })
+                     }
++                    if (cItem.content.text.isNotEmpty()) {
++                      val translateScope = rememberCoroutineScope()
++                      if (TranslationService.entry(cItem.id)?.isDone == true) {
++                        ItemAction(TranslationStrings.hideTranslation, painterResource(MR.images.ic_translate), onClick = {
++                          TranslationService.clear(cItem.id)
++                          showMenu.value = false
++                        })
++                      } else {
++                        ItemAction(TranslationStrings.translateVerb, painterResource(MR.images.ic_translate), onClick = {
++                          TranslationService.translateChatItem(cItem.id, cItem.content.text, scope = translateScope)
++                          showMenu.value = false
++                        })
++                      }
++                    }
+                     if (cItem.file != null && (getLoadedFilePath(cItem.file) != null || (chatModel.connectedToRemote() && cachedRemoteReqs[cItem.file.fileSource] != false && cItem.file.loaded))) {
+                       SaveContentItemAction(cItem, saveFileLauncher, showMenu)
+                     } else if (cItem.file != null && cItem.file.fileStatus is CIFileStatus.RcvInvitation && fileSizeValid(cItem.file)) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
+index 391c70c4c..ab065e911 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
+@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.*
+ import chat.simplex.common.model.*
++import chat.simplex.common.translation.*
+ import chat.simplex.common.platform.*
+ import chat.simplex.common.ui.theme.*
+ import chat.simplex.common.views.chat.*
+@@ -269,15 +270,12 @@ fun FramedItemView(
+       }
+     )) {
+     var metaColor = MaterialTheme.colors.secondary
+-    ItemWithMeta(
+-      meta = { CIMetaView(ci, chatTTL, metaColor, showViaProxy = showViaProxy, showTimestamp = showTimestamp) },
+-      overlayMeta = if (captionlessMedia) { { Box(Modifier.padding(end = CHAT_ITEM_TEXT_PADDING)) { CIMetaView(ci, chatTTL, Color.White, showViaProxy = showViaProxy, showTimestamp = showTimestamp, lineHeightColor = messageTextColor()) } } } else null,
+-      metaReserved = metaReserved,
+-      gapBelowCard = terminalReactionsGap(ci).toDp(),
+-      endButton = endButton
+-    ) { inlineMeta ->
++    val meta: @Composable () -> Unit = { CIMetaView(ci, chatTTL, metaColor, showViaProxy = showViaProxy, showTimestamp = showTimestamp) }
++    val overlayMeta: (@Composable () -> Unit)? = if (captionlessMedia) { { Box(Modifier.padding(end = CHAT_ITEM_TEXT_PADDING)) { CIMetaView(ci, chatTTL, Color.White, showViaProxy = showViaProxy, showTimestamp = showTimestamp, lineHeightColor = messageTextColor()) } } } else null
++    val tailRendered = chatItemTailRendered(ci, tailVisible, revealed = true)
++    @Composable
++    fun Content(inlineMeta: (@Composable () -> Unit)?) {
+       Box(contentAlignment = Alignment.BottomEnd) {
+-        val tailRendered = chatItemTailRendered(ci, tailVisible, revealed = true)
+         Column(
+           Modifier
+             .width(IntrinsicSize.Max)
+@@ -482,6 +480,17 @@ fun FramedItemView(
+         }
+       }
+     }
++    Column {
++      ItemWithMeta(meta, overlayMeta, metaReserved, endButton = endButton, gapBelowCard = terminalReactionsGap(ci).toDp()) { Content(it) }
++      Box(
++        Modifier.padding(
++          start = if (!sent && tailRendered) msgTailWidthDp else 0.dp,
++          end = if (sent && tailRendered) msgTailWidthDp else 0.dp
++        )
++      ) {
++        TranslationUnderBubble(ci, linkMode)
++      }
++    }
+   }
+ }
+ 
+@@ -530,6 +539,70 @@ fun CIMarkdownText(
+   }
+ }
+ 
++/**
++ * Renders the bilingual translation of a received/sent message below the item's time/reactions (inside the
++ * classic bubble, below the flat row); display-only and non-destructive.
++ * Shares the observable [TranslationService] registry with both manual (context menu) and automatic
++ * translation, so it needs no extra wiring. Renders nothing when there is no entry yet.
++ */
++@Composable
++fun TranslationUnderBubble(ci: ChatItem, linkMode: SimplexLinkMode) {
++  if (ci.id < 0 || ci.content.text.isEmpty()) return
++  val entry = TranslationService.entry(ci.id) ?: return
++  val terminal = LocalTerminalLayout.current
++  val scope = rememberCoroutineScope()
++  val secondary = MaterialTheme.colors.secondary
++  val body1 = MaterialTheme.typography.body1
++  val translationStyle = body1.copy(color = secondary, lineHeight = 22.sp).merge(chatTextStyle(body1.fontSize, secondary))
++  val retryStyle = translationStyle.copy(color = MaterialTheme.colors.primary)
++  Column(
++    Modifier
++      .widthIn(min = 80.dp)
++      .padding(
++        start = CHAT_ITEM_TEXT_PADDING,
++        end = CHAT_ITEM_TEXT_PADDING,
++        top = if (terminal) 2.dp else 0.dp,
++        bottom = 6.dp,
++      )
++  ) {
++    when {
++      entry.isLoading -> {
++        Text(
++          TranslationStrings.translating,
++          style = translationStyle,
++        )
++      }
++      entry.isDone -> {
++        val translated = entry.translatedText
++        if (translated != null) {
++          MarkdownText(
++            translated,
++            parseToMarkdown(translated),
++            toggleSecrets = true,
++            linkMode = linkMode,
++            style = translationStyle,
++          )
++        }
++      }
++      entry.status == TranslationStatus.ERROR -> {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++          Text(
++            "${TranslationStrings.translationFailed} ",
++            style = translationStyle,
++          )
++          Text(
++            TranslationStrings.retry,
++            Modifier.clickable {
++              TranslationService.translateChatItem(ci.id, ci.content.text, scope = scope)
++            },
++            style = retryStyle,
++          )
++        }
++      }
++    }
++  }
++}
++
+ fun sendCommandMsg(chatsCtx: ChatModel.ChatsContext, chat: Chat, msg: String) {
+   if (chat.chatInfo.sndReady) {
+     withLongRunningApi(slow = 60_000) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index 8f2dda671..259887103 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.*
+ import chat.simplex.common.model.*
+ import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.translation.TranslationStrings
+ import chat.simplex.common.platform.*
+ import chat.simplex.common.ui.theme.*
+ import chat.simplex.common.views.badges.BadgesView
+@@ -128,6 +129,12 @@ fun SettingsLayout(
+     SectionTextFooter(stringResource(badgeBenefits))
+     SectionDividerSpaced()
+ 
++    SectionView {
++      SettingsActionItem(painterResource(MR.images.ic_translate), TranslationStrings.translateVerb, showCustomModal { _, close -> TranslationSettingsView(close) })
++      SectionTextFooter(TranslationStrings.settingsSummary)
++    }
++    SectionDividerSpaced()
++
+     SectionView(stringResource(MR.strings.advanced_settings)) {
+       SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
+       if (appPlatform == AppPlatform.ANDROID) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/TranslationSettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/TranslationSettingsView.kt
+new file mode 100644
+index 000000000..bc3fe5e87
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/TranslationSettingsView.kt
+@@ -0,0 +1,235 @@
++package chat.simplex.common.views.usersettings
++
++import SectionBottomSpacer
++import SectionDividerSpaced
++import SectionTextFooter
++import SectionView
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.text.KeyboardActions
++import androidx.compose.material.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.text.input.ImeAction
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.text.input.TextFieldValue
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.platform.ColumnWithScrollBar
++import chat.simplex.common.translation.*
++import chat.simplex.common.ui.theme.DEFAULT_PADDING
++import chat.simplex.common.views.helpers.*
++import chat.simplex.res.*
++import dev.icerock.moko.resources.compose.painterResource
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.drop
++
++/**
++ * Settings screen for the in-app translation feature.
++ *
++ * All copy comes from [TranslationStrings] (deliberately kept out of `MR.strings`, whose generated
++ * `MR$strings.<clinit>` is already near the JVM 64 KiB per-method limit). Every edit is persisted
++ * immediately through [TranslationService.saveConfig] / [TranslationService.saveSecrets].
++ *
++ * The shell is provided by the caller: [close] is invoked by the app bar / back gesture.
++ */
++@Composable
++fun TranslationSettingsView(close: () -> Unit) {
++  val initialConfig = remember { TranslationService.config() }
++  val initialSecrets = remember { TranslationService.secrets() }
++
++  val provider = remember { mutableStateOf(initialConfig.provider) }
++  val targetLang = remember { mutableStateOf(initialConfig.targetLang) }
++
++  val requestInterval = remember { mutableStateOf(TextFieldValue(initialConfig.rate.requestIntervalMs.toString())) }
++  val maxConcurrent = remember { mutableStateOf(TextFieldValue(initialConfig.rate.maxConcurrent.toString())) }
++  val batchLimit = remember { mutableStateOf(TextFieldValue(initialConfig.rate.batchLimit.toString())) }
++
++  val baiduAppId = remember { mutableStateOf(TextFieldValue(initialConfig.baiduAppId)) }
++  val aiBaseUrl = remember { mutableStateOf(TextFieldValue(initialConfig.aiBaseUrl)) }
++  val aiModel = remember { mutableStateOf(TextFieldValue(initialConfig.aiModel)) }
++
++  val baiduKey = remember { mutableStateOf(TextFieldValue(initialSecrets.baiduKey)) }
++  val aiApiKey = remember { mutableStateOf(TextFieldValue(initialSecrets.aiApiKey)) }
++
++  // Parse the numeric rate fields, falling back to the last saved value on empty/invalid input,
++  // then clamp to the valid range with normalized().
++  fun currentRate(): TranslationRateConfig {
++    val saved = TranslationService.config().rate
++    return TranslationRateConfig(
++      requestIntervalMs = requestInterval.value.text.toLongOrNull() ?: saved.requestIntervalMs,
++      maxConcurrent = maxConcurrent.value.text.toIntOrNull() ?: saved.maxConcurrent,
++      batchLimit = batchLimit.value.text.toIntOrNull() ?: saved.batchLimit,
++    ).normalized()
++  }
++
++  fun saveAll() {
++    TranslationService.saveConfig(
++      TranslationConfig(
++        provider = provider.value,
++        targetLang = targetLang.value,
++        rate = currentRate(),
++        baiduAppId = baiduAppId.value.text.trim(),
++        aiBaseUrl = aiBaseUrl.value.text.trim(),
++        aiModel = aiModel.value.text.trim(),
++      )
++    )
++    TranslationService.saveSecrets(
++      TranslationSecrets(
++        baiduKey = baiduKey.value.text.trim(),
++        aiApiKey = aiApiKey.value.text.trim(),
++      )
++    )
++  }
++
++  // Persist on every change (skip the initial composition snapshot).
++  LaunchedEffect(Unit) {
++    snapshotFlow {
++      listOf(
++        provider.value, targetLang.value,
++        requestInterval.value.text, maxConcurrent.value.text, batchLimit.value.text,
++        baiduAppId.value.text, aiBaseUrl.value.text, aiModel.value.text,
++        baiduKey.value.text, aiApiKey.value.text,
++      )
++    }
++      .drop(1)
++      .distinctUntilChanged()
++      .collect { saveAll() }
++  }
++
++  ModalView(close = close, cardScreen = true) {
++    ColumnWithScrollBar {
++      AppBarTitle(TranslationStrings.translateVerb)
++
++      // ---- Provider ----
++      SectionView(TranslationStrings.provider) {
++        val providers = remember { TranslationProvider.entries.map { it to it.displayName } }
++        ExposedDropDownSettingRow(TranslationStrings.provider, providers, provider) {
++          provider.value = it
++        }
++      }
++      SectionDividerSpaced()
++
++      // ---- Target language for text the user writes ----
++      // Received messages are translated into the interface language instead (see TranslationService).
++      // Read it during composition so the note follows an interface-language change immediately.
++      val incomingLang = TranslationService.incomingTargetLang()
++      SectionView(TranslationStrings.composeTargetLanguage) {
++        val langs = remember { translationLanguages.map { it.code to it.displayName } }
++        ExposedDropDownSettingRow(TranslationStrings.composeTargetLanguage, langs, targetLang) {
++          targetLang.value = it
++        }
++        SectionTextFooter(TranslationStrings.incomingFollowsInterface(languageDisplayName(incomingLang)))
++      }
++      SectionDividerSpaced()
++
++      // ---- Automatic translation ----
++      SectionView(TranslationStrings.autoTranslate) {
++        SettingsPreferenceItem(
++          painterResource(MR.images.ic_translate),
++          TranslationStrings.autoTranslate,
++          appPrefs.translationAutoTranslate,
++        )
++        SectionTextFooter(TranslationStrings.autoTranslateFooter)
++      }
++      SectionDividerSpaced()
++
++      // ---- Rate limits ----
++      SectionView(TranslationStrings.rateLimits) {
++        Column(Modifier.padding(horizontal = DEFAULT_PADDING)) {
++          DefaultConfigurableTextField(
++            requestInterval,
++            TranslationStrings.requestInterval,
++            modifier = Modifier.fillMaxWidth(),
++            isValid = { it.toLongOrNull()?.let { v -> v in 0..60_000 } == true },
++            keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done) }),
++            keyboardType = KeyboardType.Number,
++          )
++          DefaultConfigurableTextField(
++            maxConcurrent,
++            TranslationStrings.maxConcurrent,
++            modifier = Modifier.fillMaxWidth(),
++            isValid = { it.toIntOrNull()?.let { v -> v in 1..8 } == true },
++            keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done) }),
++            keyboardType = KeyboardType.Number,
++          )
++          DefaultConfigurableTextField(
++            batchLimit,
++            TranslationStrings.batchLimit,
++            modifier = Modifier.fillMaxWidth(),
++            isValid = { it.toIntOrNull()?.let { v -> v in 1..100 } == true },
++            keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done) }),
++            keyboardType = KeyboardType.Number,
++          )
++        }
++      }
++      SectionDividerSpaced()
++
++      // ---- Provider-specific fields ----
++      when (provider.value) {
++        TranslationProvider.GOOGLE -> {
++          SectionView(TranslationStrings.provider) {
++            SectionTextFooter(TranslationStrings.googleFreeNote)
++          }
++        }
++        TranslationProvider.BING -> {
++          SectionView(TranslationStrings.provider) {
++            SectionTextFooter(TranslationStrings.bingFreeNote)
++          }
++        }
++        TranslationProvider.BAIDU -> {
++          SectionView(TranslationStrings.providerSetup) {
++            Column(Modifier.padding(horizontal = DEFAULT_PADDING)) {
++              DefaultConfigurableTextField(
++                baiduAppId,
++                TranslationStrings.baiduAppId,
++                modifier = Modifier.fillMaxWidth(),
++                isValid = { true },
++                keyboardActions = KeyboardActions(onNext = { defaultKeyboardAction(ImeAction.Next) }),
++                keyboardType = KeyboardType.Text,
++              )
++              DefaultConfigurableTextField(
++                baiduKey,
++                TranslationStrings.baiduKey,
++                modifier = Modifier.fillMaxWidth(),
++                isValid = { true },
++                keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done) }),
++                keyboardType = KeyboardType.Password,
++              )
++            }
++          }
++        }
++        TranslationProvider.AI -> {
++          SectionView(TranslationStrings.providerSetup) {
++            Column(Modifier.padding(horizontal = DEFAULT_PADDING)) {
++              DefaultConfigurableTextField(
++                aiBaseUrl,
++                TranslationStrings.aiBaseUrl,
++                modifier = Modifier.fillMaxWidth(),
++                isValid = { true },
++                keyboardActions = KeyboardActions(onNext = { defaultKeyboardAction(ImeAction.Next) }),
++                keyboardType = KeyboardType.Text,
++              )
++              DefaultConfigurableTextField(
++                aiModel,
++                TranslationStrings.aiModel,
++                modifier = Modifier.fillMaxWidth(),
++                isValid = { true },
++                keyboardActions = KeyboardActions(onNext = { defaultKeyboardAction(ImeAction.Next) }),
++                keyboardType = KeyboardType.Text,
++              )
++              DefaultConfigurableTextField(
++                aiApiKey,
++                TranslationStrings.aiApiKey,
++                modifier = Modifier.fillMaxWidth(),
++                isValid = { true },
++                keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done) }),
++                keyboardType = KeyboardType.Password,
++              )
++            }
++            SectionTextFooter(TranslationStrings.deepseekDefault)
++          }
++        }
++      }
++      SectionBottomSpacer()
++    }
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TranslationApiTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TranslationApiTest.kt
+new file mode 100644
+index 000000000..25d810ad2
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TranslationApiTest.kt
+@@ -0,0 +1,277 @@
++package chat.simplex.app
++
++import chat.simplex.common.translation.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNotEquals
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++class TranslationApiTest {
++  // ---- MD5 (used for Baidu signing) ----
++  @Test
++  fun testMd5KnownVectors() {
++    assertEquals("d41d8cd98f00b204e9800998ecf8427e", md5Hex(""))
++    assertEquals("900150983cd24fb0d6963f7d28e17f72", md5Hex("abc"))
++    assertEquals("9e107d9d372bb6826bd81d3542a419d6", md5Hex("The quick brown fox jumps over the lazy dog"))
++    assertEquals("e4d909c290d0fb1ca068ffaddf22cbd0", md5Hex("The quick brown fox jumps over the lazy dog."))
++  }
++
++  // ---- URL encoding ----
++  @Test
++  fun testUrlEncode() {
++    assertEquals("hello%20world", urlEncode("hello world"))
++    assertEquals("%E4%BD%A0%E5%A5%BD", urlEncode("你好"))
++    assertEquals("a-_.~", urlEncode("a-_.~"))
++    assertEquals("%26%3D%3F", urlEncode("&=?"))
++  }
++
++  // ---- Language detection ----
++  @Test
++  fun testDetectLanguage() {
++    assertEquals("en", detectLanguage("hello world"))
++    assertEquals("zh", detectLanguage("你好世界"))
++    assertEquals("ja", detectLanguage("こんにちは"))
++    assertEquals("ja", detectLanguage("日本語です"))
++    assertEquals("ko", detectLanguage("안녕하세요"))
++    assertEquals("ru", detectLanguage("Привет мир"))
++    assertEquals("ar", detectLanguage("مرحبا"))
++    assertEquals("he", detectLanguage("שלום"))
++    assertEquals("el", detectLanguage("Γειά σου"))
++    assertEquals("th", detectLanguage("สวัสดี"))
++    assertEquals("hi", detectLanguage("नमस्ते"))
++    assertEquals("en", detectLanguage(""))
++  }
++
++  @Test
++  fun testIsLikelyAlreadyInLanguage() {
++    assertTrue(isLikelyAlreadyInLanguage("你好世界", "zh"))
++    assertTrue(isLikelyAlreadyInLanguage("こんにちは", "ja"))
++    // English is never skipped (Latin scripts are not reliably detectable).
++    assertEquals(false, isLikelyAlreadyInLanguage("hello", "en"))
++    // Wrong target is not skipped.
++    assertEquals(false, isLikelyAlreadyInLanguage("你好", "ja"))
++  }
++
++  // ---- Rate config normalization ----
++  @Test
++  fun testRateConfigNormalized() {
++    val extreme = TranslationRateConfig(requestIntervalMs = -5, maxConcurrent = 999, batchLimit = 9999).normalized()
++    assertEquals(0L, extreme.requestIntervalMs)
++    assertEquals(8, extreme.maxConcurrent)
++    assertEquals(100, extreme.batchLimit)
++    val ok = TranslationRateConfig(requestIntervalMs = 500, maxConcurrent = 2, batchLimit = 20).normalized()
++    assertEquals(TranslationRateConfig(500, 2, 20), ok)
++  }
++
++  // ---- Google ----
++  @Test
++  fun testGoogleUrl() {
++    val url = googleTranslateUrl("hello world", "zh")
++    assertTrue(url.startsWith("https://translate.googleapis.com/translate_a/single"))
++    assertTrue(url.contains("tl=zh"))
++    assertTrue(url.contains("q=hello%20world"))
++  }
++
++  @Test
++  fun testParseGoogleResponse() {
++    val body = """[[["你好世界","hello world",null,null]],null,"en"]"""
++    val e = parseGoogleResponse(body)
++    assertEquals(TranslationStatus.DONE, e.status)
++    assertEquals("你好世界", e.translatedText)
++    assertEquals("en", e.detectedLang)
++  }
++
++  @Test
++  fun testParseGoogleMultiSegment() {
++    val body = """[[["Hello ","hi ",null,null],["world","there",null,null]],null,"en"]"""
++    assertEquals("Hello world", parseGoogleResponse(body).translatedText)
++  }
++
++  // ---- Bing ----
++  @Test
++  fun testParseBingResponse() {
++    val body = """[{"detectedLanguage":{"language":"en","score":1.0},"translations":[{"text":"你好","to":"zh-Hans"}]}]"""
++    val e = parseBingResponse(body)
++    assertEquals(TranslationStatus.DONE, e.status)
++    assertEquals("你好", e.translatedText)
++    assertEquals("en", e.detectedLang)
++  }
++
++  @Test
++  fun testBingBody() {
++    // The free edge endpoint takes a bare array of strings (the old [{"Text": ...}] shape is rejected).
++    assertEquals("""["hi"]""", bingTranslateBody("hi"))
++  }
++
++  @Test
++  fun testBingUrl() {
++    // No token endpoint any more, and Chinese must carry the script.
++    assertEquals("https://edge.microsoft.com/translate/translatetext?from=&to=zh-Hans", bingTranslateUrl("zh"))
++    assertEquals("https://edge.microsoft.com/translate/translatetext?from=&to=en", bingTranslateUrl("en"))
++  }
++
++  @Test
++  fun testMsLangCode() {
++    assertEquals("zh-Hans", msLangCode("zh"))
++    assertEquals("zh-Hant", msLangCode("zh-TW"))
++    assertEquals("ja", msLangCode("ja"))
++  }
++
++  // ---- Baidu ----
++  @Test
++  fun testBaiduSign() {
++    // sign = md5(appId + q + salt + key)
++    assertEquals(md5Hex("appq123key"), baiduSign("app", "q", "123", "key"))
++  }
++
++  @Test
++  fun testBaiduLangCode() {
++    assertEquals("jp", baiduLangCode("ja"))
++    assertEquals("kor", baiduLangCode("ko"))
++    assertEquals("fra", baiduLangCode("fr"))
++    assertEquals("spa", baiduLangCode("es"))
++    assertEquals("en", baiduLangCode("en"))
++    assertEquals("de", baiduLangCode("de"))
++  }
++
++  @Test
++  fun testBaiduUrlUsesDetectedSource() {
++    val withSource = baiduTranslateUrl("app", "你好", "123", "key", "en", "zh")
++    assertTrue(withSource.contains("&from=zh&"))
++    // Latin script is inconclusive locally, so Baidu is left to detect it.
++    val auto = baiduTranslateUrl("app", "hello", "123", "key", "zh", null)
++    assertTrue(auto.contains("&from=auto&"))
++    assertTrue(auto.contains("&to=zh&"))
++  }
++
++  @Test
++  fun testDetectLanguageOrNull() {
++    assertEquals("zh", detectLanguageOrNull("你好"))
++    assertEquals("ja", detectLanguageOrNull("こんにちは"))
++    assertEquals("ru", detectLanguageOrNull("Привет"))
++    assertNull(detectLanguageOrNull("hello"))
++    assertNull(detectLanguageOrNull(""))
++    // detectLanguage still defaults to English.
++    assertEquals("en", detectLanguage("hello"))
++  }
++
++  @Test
++  fun testParseBaiduMultiline() {
++    val body = """{"from":"en","to":"zh","trans_result":[{"src":"a","dst":"甲"},{"src":"b","dst":"乙"}]}"""
++    assertEquals("甲\n乙", parseBaiduResponse(body).translatedText)
++  }
++
++  @Test
++  fun testParseBaiduEmptyResult() {
++    val body = """{"from":"en","to":"zh","trans_result":[]}"""
++    assertEquals(TranslationStatus.ERROR, parseBaiduResponse(body).status)
++  }
++
++  @Test
++  fun testParseBaiduResponse() {
++    val body = """{"from":"en","to":"zh","trans_result":[{"src":"hello","dst":"你好"}]}"""
++    val e = parseBaiduResponse(body)
++    assertEquals(TranslationStatus.DONE, e.status)
++    assertEquals("你好", e.translatedText)
++    assertEquals("en", e.detectedLang)
++  }
++
++  @Test
++  fun testParseBaiduError() {
++    val body = """{"error_code":"54001","error_msg":"Invalid Sign"}"""
++    val e = parseBaiduResponse(body)
++    assertEquals(TranslationStatus.ERROR, e.status)
++    assertTrue(e.error!!.contains("54001"))
++  }
++
++  // ---- AI / Custom (OpenAI Responses) ----
++  @Test
++  fun testAiResponsesUrl() {
++    assertEquals("https://api.deepseek.com/v1/responses", aiResponsesUrl("https://api.deepseek.com/v1"))
++    assertEquals("https://api.deepseek.com/v1/responses", aiResponsesUrl("https://api.deepseek.com/v1/"))
++    // Already ends with /responses: keep as-is.
++    assertEquals("https://x/responses", aiResponsesUrl("https://x/responses"))
++  }
++
++  @Test
++  fun testParseAiResponsesOutputText() {
++    val body = """{"output_text":"你好"}"""
++    assertEquals("你好", parseAiResponsesResponse(body).translatedText)
++  }
++
++  @Test
++  fun testParseAiResponsesOutputArray() {
++    val body = """{"output":[{"type":"message","content":[{"type":"output_text","text":"你好世界"}]}]}"""
++    val e = parseAiResponsesResponse(body)
++    assertEquals(TranslationStatus.DONE, e.status)
++    assertEquals("你好世界", e.translatedText)
++  }
++
++  @Test
++  fun testParseAiResponsesChatCompletionsFallback() {
++    val body = """{"choices":[{"message":{"content":"你好"}}]}"""
++    assertEquals("你好", parseAiResponsesResponse(body).translatedText)
++  }
++
++  @Test
++  fun testParseAiResponsesError() {
++    val body = """{"error":{"message":"invalid api key"}}"""
++    val e = parseAiResponsesResponse(body)
++    assertEquals(TranslationStatus.ERROR, e.status)
++    assertEquals("invalid api key", e.error)
++  }
++
++  @Test
++  fun testAiBodyContainsInput() {
++    val body = aiResponsesBody("deepseek-chat", "hello", "zh")
++    assertTrue(body.contains("\"model\":\"deepseek-chat\""))
++    assertTrue(body.contains("\"role\":\"system\""))
++    assertTrue(body.contains("\"role\":\"user\""))
++    assertTrue(body.contains("hello"))
++  }
++
++  // ---- Compose translation undo logic ----
++  @Test
++  fun testCanUndoTranslation() {
++    // No translation -> nothing to undo.
++    assertNull(canUndoTranslation(null, null, "hello"))
++    // Translate "hi" -> "你好"; text still equals the translation -> can undo to "hi".
++    assertEquals("hi", canUndoTranslation("hi", "你好", "你好"))
++    // User edited after translating -> cannot undo.
++    assertNull(canUndoTranslation("hi", "你好", "你好 world"))
++    // Result empty -> cannot undo.
++    assertNull(canUndoTranslation("hi", "", ""))
++  }
++
++  // ---- Interface language -> translation target for received messages ----
++  @Test
++  fun testTranslationLangForUiLanguage() {
++    // Missing / unresolved interface language falls back to English.
++    assertEquals("en", translationLangForUiLanguage(null))
++    assertEquals("en", translationLangForUiLanguage(""))
++    assertEquals("en", translationLangForUiLanguage("   "))
++    assertEquals("en", translationLangForUiLanguage("system"))
++    // Direct hits.
++    assertEquals("ja", translationLangForUiLanguage("ja"))
++    assertEquals("en", translationLangForUiLanguage("EN"))
++    // Region-qualified codes use the base language.
++    assertEquals("en", translationLangForUiLanguage("en-GB"))
++    assertEquals("de", translationLangForUiLanguage("de_DE"))
++    // Codes whose translation language differs.
++    assertEquals("zh", translationLangForUiLanguage("zh-CN"))
++    assertEquals("zh", translationLangForUiLanguage("zh-TW"))
++    assertEquals("pt", translationLangForUiLanguage("pt-BR"))
++    assertEquals("id", translationLangForUiLanguage("in"))
++    assertEquals("he", translationLangForUiLanguage("iw"))
++    // Interface languages without a translation language fall back to English.
++    assertEquals("en", translationLangForUiLanguage("bg"))
++  }
++
++  @Test
++  fun testTranslationEntryFlags() {
++    assertTrue(TranslationEntry(TranslationStatus.LOADING).isLoading)
++    assertTrue(TranslationEntry(TranslationStatus.DONE, "x").isDone)
++    assertEquals(false, TranslationEntry(TranslationStatus.ERROR).isDone)
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt
+index 167c3f898..1372f90d7 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt
+@@ -15,6 +15,8 @@ actual val deviceName = generalGetString(MR.strings.desktop_device)
+ 
+ actual fun isAppVisibleAndFocused() = simplexWindowState.windowFocused.value
+ 
++actual val systemLanguageCode: String get() = Locale.getDefault().language
++
+ @Suppress("ConstantLocale")
+ val defaultLocale: Locale = Locale.getDefault()
+ 
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/translation/TranslationHttp.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/translation/TranslationHttp.desktop.kt
+new file mode 100644
+index 000000000..124dfc5c8
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/translation/TranslationHttp.desktop.kt
+@@ -0,0 +1,49 @@
++package chat.simplex.common.translation
++
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import okhttp3.MediaType.Companion.toMediaType
++import okhttp3.OkHttpClient
++import okhttp3.Request
++import okhttp3.RequestBody.Companion.toRequestBody
++import java.util.concurrent.TimeUnit
++
++private val translationHttpClient: OkHttpClient by lazy {
++  OkHttpClient.Builder()
++    .followRedirects(true)
++    .followSslRedirects(true)
++    .connectTimeout(20, TimeUnit.SECONDS)
++    .readTimeout(30, TimeUnit.SECONDS)
++    .writeTimeout(30, TimeUnit.SECONDS)
++    .build()
++}
++
++private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
++
++actual suspend fun httpGetText(url: String, headers: Map<String, String>): HttpResult = withContext(Dispatchers.IO) {
++  try {
++    val builder = Request.Builder().url(url).get()
++    headers.forEach { (k, v) -> builder.header(k, v) }
++    translationHttpClient.newCall(builder.build()).execute().use { resp ->
++      val body = resp.body?.string() ?: ""
++      if (resp.isSuccessful) HttpResult.ok(body)
++      else HttpResult.fail("HTTP ${resp.code}", body)
++    }
++  } catch (e: Exception) {
++    HttpResult.fail(e.message ?: e.toString())
++  }
++}
++
++actual suspend fun httpPostJson(url: String, headers: Map<String, String>, body: String): HttpResult = withContext(Dispatchers.IO) {
++  try {
++    val builder = Request.Builder().url(url).post(body.toRequestBody(JSON_MEDIA))
++    headers.forEach { (k, v) -> builder.header(k, v) }
++    translationHttpClient.newCall(builder.build()).execute().use { resp ->
++      val respBody = resp.body?.string() ?: ""
++      if (resp.isSuccessful) HttpResult.ok(respBody)
++      else HttpResult.fail("HTTP ${resp.code}", respBody)
++    }
++  } catch (e: Exception) {
++    HttpResult.fail(e.message ?: e.toString())
++  }
++}
+diff --git a/apps/multiplatform/external/nanohttpd/upstream b/apps/multiplatform/external/nanohttpd/upstream
+deleted file mode 160000
+index efb2ebf85..000000000
+--- a/apps/multiplatform/external/nanohttpd/upstream
++++ /dev/null
+@@ -1 +0,0 @@
+-Subproject commit efb2ebf85a2b06f7c508aba9eaad5377e3a01e81
+diff --git a/apps/multiplatform/external/nanohttpd/upstream b/apps/multiplatform/external/nanohttpd/upstream
+new file mode 120000
+index 000000000..12d999d97
+--- /dev/null
++++ b/apps/multiplatform/external/nanohttpd/upstream
+@@ -0,0 +1 @@
++/home/HuHu/Dev/Repo/Storage/SimpleX-Chat/apps/multiplatform/external/nanohttpd/upstream
+\ No newline at end of file

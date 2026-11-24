@@ -1,0 +1,292 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 18d0a566a..93315c60a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -152,7 +152,11 @@ object ChatModel {
+   val ctrlInitInProgress = mutableStateOf(false)
+   val dbMigrationInProgress = mutableStateOf(false)
+   val incompleteInitializedDbRemoved = mutableStateOf(false)
+-  // map of connections network statuses, key is agent connection id
++  // map of the group member lists loaded for the chat list connection rate dots, key is the group id.
++  // Session-local: never persisted, never part of AppSettings.
++  val groupMembersForRate = mutableStateMapOf<Long, List<GroupMember>>()
++  // group ids whose member list was already requested for the connection rate dot in this session
++  internal val groupRateRequested = mutableSetOf<Long>()
+   val switchingUsersAndHosts = mutableStateOf(false)
+ 
+   // current chat
+@@ -421,6 +425,21 @@ object ChatModel {
+     }
+   }
+ 
++  /**
++   * Keeps the chat list connection rate cache in sync with a single member update, mirroring the
++   * filtered list the core returns from `apiListMembers`: active members are added or replaced,
++   * members that are not active anymore are dropped.
++   */
++  fun updateGroupMembersForRate(groupInfo: GroupInfo, member: GroupMember) {
++    val cached = groupMembersForRate[groupInfo.groupId] ?: return
++    val index = cached.indexOfFirst { it.groupMemberId == member.groupMemberId }
++    groupMembersForRate[groupInfo.groupId] = when {
++      !member.memberActive -> if (index == -1) cached else cached.filterIndexed { i, _ -> i != index }
++      index == -1 -> cached + member
++      else -> cached.toMutableList().apply { this[index] = member }
++    }
++  }
++
+   // Spec: spec/state.md#ChatsContext
+   class ChatsContext(val secondaryContextFilter: SecondaryContextFilter?) {
+     val chats = mutableStateOf(SnapshotStateList<Chat>())
+@@ -2079,6 +2098,20 @@ class ContactRef(
+   val id: ChatId get() = "@$contactId"
+ }
+ 
++/**
++ * The group chats whose member list still has to be loaded to show the connection rate dot in the
++ * chat list: channels (relay groups), groups the user is no longer part of and the groups whose list
++ * was already requested in this session are skipped.
++ */
++internal fun groupChatsForConnectionRate(chats: List<Chat>, requested: Set<Long>): List<Chat> =
++  chats.filter { chat ->
++    val groupInfo = (chat.chatInfo as? ChatInfo.Group)?.groupInfo
++    groupInfo != null &&
++      !groupInfo.useRelays &&
++      groupInfo.membership.memberActive &&
++      groupInfo.groupId !in requested
++  }
++
+ @Serializable
+ data class Connection(
+   val connId: Long,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..88fd8d833 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -3049,6 +3049,7 @@ object ChatController {
+         if (active(r.user)) {
+           withContext(Dispatchers.Main) {
+             chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.toMember)
++            chatModel.updateGroupMembersForRate(r.groupInfo, r.toMember)
+           }
+           withContext(Dispatchers.Main) {
+             chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.toMember)
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+index 6376928b9..9fd056014 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
+@@ -1099,6 +1099,41 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
+   )
+ }
+ 
++enum class GroupMembersConnectionRate {
++  ALL_CONNECTED, PARTIALLY_CONNECTED, NONE_CONNECTED
++}
++
++/**
++ * The number of connected members and the total number of members of a group.
++ * The current user's membership is counted in both, as it is in the member list title.
++ */
++internal fun groupMembersConnection(members: List<GroupMember>, currentMembership: GroupMember): Pair<Int, Int> =
++  (members.count { it.ready } + if (currentMembership.ready) 1 else 0) to (members.size + 1)
++
++/** The connection rate of a group as a whole, based on how many members have a ready connection. */
++internal fun groupMembersConnectionRate(connected: Int, total: Int): GroupMembersConnectionRate = when {
++  total <= 0 || connected <= 0 -> GroupMembersConnectionRate.NONE_CONNECTED
++  connected >= total -> GroupMembersConnectionRate.ALL_CONNECTED
++  else -> GroupMembersConnectionRate.PARTIALLY_CONNECTED
++}
++
++internal fun groupMembersSectionVisible(nextConnectPrepared: Boolean, useRelays: Boolean): Boolean =
++  !nextConnectPrepared && !useRelays
++
++/**
++ * The connection rate of a group as a dot: green when every member is connected, yellow when only
++ * some are, grey when nobody is. It is shown in the member list title and in the chat list.
++ */
++@Composable
++fun GroupMembersConnectionRateDot(connected: Int, total: Int, size: Dp = 16.dp) {
++  val (icon, tint) = when (groupMembersConnectionRate(connected, total)) {
++    GroupMembersConnectionRate.ALL_CONNECTED -> MR.images.ic_circle_filled to Color.Green
++    GroupMembersConnectionRate.PARTIALLY_CONNECTED -> MR.images.ic_pending_filled to WarningYellow
++    GroupMembersConnectionRate.NONE_CONNECTED -> MR.images.ic_error_filled to MaterialTheme.colors.secondary
++  }
++  Icon(painterResource(icon), null, Modifier.size(size), tint = tint)
++}
++
+ @Composable
+ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = true, showlocalAliasAndFullName: Boolean = false, selected: Boolean = false, isChannel: Boolean = false) {
+   @Composable
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+index 3c399ab1e..f9ade5caf 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+@@ -251,6 +251,32 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
+     }
+   }
+ 
++  // Member lists are not part of the chat list data, so they are loaded once per session in the
++  // background to show the group members connection rate dot next to the group names.
++  val groupChatIds = remember { derivedStateOf { chatModel.chats.value.filter { it.chatInfo is ChatInfo.Group }.map { it.id } } }
++  LaunchedEffect(groupChatIds.value) {
++    val pending = groupChatsForConnectionRate(chatModel.chats.value, chatModel.groupRateRequested)
++    if (pending.isEmpty()) return@LaunchedEffect
++    for (chat in pending) {
++      (chat.chatInfo as? ChatInfo.Group)?.let { chatModel.groupRateRequested.add(it.groupInfo.groupId) }
++    }
++    withBGApi {
++      for (chat in pending) {
++        val groupInfo = (chat.chatInfo as? ChatInfo.Group)?.groupInfo ?: continue
++        // The group can disappear while its member list is being requested. Failing silently keeps
++        // the dot hidden instead of crashing the app, and the group is not retried this session.
++        try {
++          val members = chatModel.controller.apiListMembers(chat.remoteHostId, groupInfo.groupId)
++          withContext(Dispatchers.Main) {
++            chatModel.groupMembersForRate[groupInfo.groupId] = members
++          }
++        } catch (e: Exception) {
++          Log.d(TAG, "Failed to load members for the chat list connection rate, group ${groupInfo.groupId}: ${e.stackTraceToString()}")
++        }
++      }
++    }
++  }
++
+   if (appPlatform.isDesktop) {
+     KeyChangeEffect(chatModel.chatId.value) {
+       if (chatModel.chatId.value != null && !ModalManager.end.isLastModalOpen(ModalViewId.SECONDARY_CHAT)) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+index 48e09cb67..a9a8a5180 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+@@ -31,6 +31,9 @@ import chat.simplex.common.model.ChatController.appPrefs
+ import chat.simplex.common.model.GroupInfo
+ import chat.simplex.common.platform.*
+ import chat.simplex.common.views.chat.*
++import chat.simplex.common.views.chat.group.GroupMembersConnectionRateDot
++import chat.simplex.common.views.chat.group.groupMembersConnection
++import chat.simplex.common.views.chat.group.groupMembersSectionVisible
+ import chat.simplex.common.views.newchat.planAndConnect
+ import chat.simplex.common.views.chat.item.*
+ import chat.simplex.res.*
+@@ -173,7 +176,16 @@ fun ChatPreviewView(
+             else -> if (cInfo.groupInfo.nextConnectPrepared) MaterialTheme.colors.primary else Color.Unspecified
+           }
+         }
+-        chatPreviewTitleText(color = color)
++        Row(verticalAlignment = Alignment.CenterVertically) {
++          // Connection rate of the group members, loaded in the background for the chat list
++          val members = chatModel.groupMembersForRate[cInfo.groupInfo.groupId]
++          if (members != null && groupMembersSectionVisible(cInfo.groupInfo.nextConnectPrepared, cInfo.groupInfo.useRelays)) {
++            val (connected, total) = groupMembersConnection(members, cInfo.groupInfo.membership)
++            GroupMembersConnectionRateDot(connected, total)
++            Spacer(Modifier.width(4.dp))
++          }
++          chatPreviewTitleText(color = color)
++        }
+       }
+       else -> chatPreviewTitleText()
+     }
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupConnectionRateCacheTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupConnectionRateCacheTest.kt
+new file mode 100644
+index 000000000..170845514
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/GroupConnectionRateCacheTest.kt
+@@ -0,0 +1,99 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import kotlin.test.*
++
++// use this command for testing:
++// ./gradlew desktopTest
++class GroupConnectionRateCacheTest {
++  private fun member(id: Long, status: GroupMemberStatus = GroupMemberStatus.MemComplete, groupId: Long = id): GroupMember =
++    GroupMember.sampleData.copy(groupMemberId = id, groupId = groupId, memberStatus = status)
++
++  private fun groupChat(
++    groupId: Long,
++    useRelays: Boolean = false,
++    membershipStatus: GroupMemberStatus = GroupMemberStatus.MemComplete
++  ): Chat {
++    val groupInfo = GroupInfo.sampleData.copy(
++      groupId = groupId,
++      useRelays = useRelays,
++      membership = member(groupId, membershipStatus, groupId)
++    )
++    return Chat(remoteHostId = null, chatInfo = ChatInfo.Group(groupInfo, groupChatScope = null), chatItems = arrayListOf())
++  }
++
++  @Test
++  fun testOrdinaryGroupChatsAreRequested() {
++    val chats = listOf(groupChat(1), Chat.sampleData, groupChat(2))
++    assertEquals(listOf(1L, 2L), groupChatsForConnectionRate(chats, emptySet()).map { it.chatInfo.apiId })
++  }
++
++  @Test
++  fun testChannelsAreSkipped() {
++    val chats = listOf(groupChat(1, useRelays = true), groupChat(2))
++    assertEquals(listOf(2L), groupChatsForConnectionRate(chats, emptySet()).map { it.chatInfo.apiId })
++  }
++
++  @Test
++  fun testGroupsWithoutActiveMembershipAreSkipped() {
++    val chats = listOf(groupChat(1, membershipStatus = GroupMemberStatus.MemLeft), groupChat(2, membershipStatus = GroupMemberStatus.MemRemoved))
++    assertTrue(groupChatsForConnectionRate(chats, emptySet()).isEmpty())
++  }
++
++  @Test
++  fun testAlreadyRequestedGroupsAreSkipped() {
++    val chats = listOf(groupChat(1), groupChat(2))
++    assertEquals(listOf(2L), groupChatsForConnectionRate(chats, setOf(1L)).map { it.chatInfo.apiId })
++  }
++
++  @Test
++  fun testNonGroupChatsAreSkipped() {
++    assertTrue(groupChatsForConnectionRate(listOf(Chat.sampleData), emptySet()).isEmpty())
++  }
++
++  @Test
++  fun testMemberUpdateReplacesCachedMember() {
++    ChatModel.groupMembersForRate.clear()
++    ChatModel.groupMembersForRate[1L] = listOf(member(1), member(2))
++    val changed = member(2).copy(localDisplayName = "bob")
++    ChatModel.updateGroupMembersForRate(GroupInfo.sampleData.copy(groupId = 1), changed)
++    assertEquals(listOf(member(1), changed), ChatModel.groupMembersForRate[1L])
++  }
++
++  @Test
++  fun testMemberUpdateAppendsNewActiveMember() {
++    ChatModel.groupMembersForRate.clear()
++    ChatModel.groupMembersForRate[1L] = listOf(member(1))
++    val added = member(3)
++    ChatModel.updateGroupMembersForRate(GroupInfo.sampleData.copy(groupId = 1), added)
++    assertEquals(listOf(member(1), added), ChatModel.groupMembersForRate[1L])
++  }
++
++  @Test
++  fun testMemberUpdateRemovesInactiveMember() {
++    ChatModel.groupMembersForRate.clear()
++    ChatModel.groupMembersForRate[1L] = listOf(member(1), member(2))
++    ChatModel.updateGroupMembersForRate(GroupInfo.sampleData.copy(groupId = 1), member(2).copy(memberStatus = GroupMemberStatus.MemLeft))
++    assertEquals(listOf(member(1)), ChatModel.groupMembersForRate[1L])
++  }
++
++  @Test
++  fun testMemberUpdateIgnoresUncachedGroup() {
++    ChatModel.groupMembersForRate.clear()
++    ChatModel.updateGroupMembersForRate(GroupInfo.sampleData.copy(groupId = 7), member(1))
++    assertNull(ChatModel.groupMembersForRate[7L])
++  }
++
++  @Test
++  fun testInactiveNewMemberIsNotAdded() {
++    ChatModel.groupMembersForRate.clear()
++    ChatModel.groupMembersForRate[1L] = listOf(member(1))
++    ChatModel.updateGroupMembersForRate(GroupInfo.sampleData.copy(groupId = 1), member(2, GroupMemberStatus.MemInvited))
++    assertEquals(listOf(member(1)), ChatModel.groupMembersForRate[1L])
++  }
++
++  @AfterTest
++  fun clearCache() {
++    ChatModel.groupMembersForRate.clear()
++  }
++}

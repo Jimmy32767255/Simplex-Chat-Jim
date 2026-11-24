@@ -1,0 +1,233 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/TimeFormat.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/TimeFormat.android.kt
+new file mode 100644
+index 000000000..abbc24702
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/TimeFormat.android.kt
+@@ -0,0 +1,7 @@
++package chat.simplex.common.platform
++
++import android.text.format.DateFormat
++
++// The Android setting is a user preference of its own, it does not always follow the locale.
++actual fun systemUses24HourFormat(): Boolean =
++  DateFormat.is24HourFormat(androidAppContext)
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 18d0a566a..d6bea4c1a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -4123,6 +4123,22 @@ fun getTimestampDateText(t: Instant): String {
+   return "$weekday, $dayMonthYear"
+ }
+ 
++// Whether a time of day is rendered in the 24-hour format: an explicit preference wins, `SYSTEM`
++// defers to the platform setting.
++internal fun uses24HourFormat(format: TimeFormat, systemUses24Hour: Boolean): Boolean = when (format) {
++  TimeFormat.SYSTEM -> systemUses24Hour
++  TimeFormat.HOUR_12 -> false
++  TimeFormat.HOUR_24 -> true
++}
++
++internal fun timeOfDayPattern(use24Hour: Boolean): String = if (use24Hour) "HH:mm" else "h:mm a"
++
++internal fun timeOfDayPatternWithSeconds(use24Hour: Boolean): String = if (use24Hour) "HH:mm:ss" else "h:mm:ss a"
++
++// reads the preference state so that the change recomposes everything that shows a time
++private fun preferredTimeFormatUses24Hour(): Boolean =
++  uses24HourFormat(ChatController.appPrefs.timeFormat.state.value, systemUses24HourFormat())
++
+ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+   val tz = TimeZone.currentSystemDefault()
+   val now: LocalDateTime = Clock.System.now().toLocalDateTime(tz)
+@@ -4132,7 +4148,7 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+       (period.years == 0 && period.months == 0 && period.days == 1 && now.hour < 12 && time.hour >= 18 )
+   val dateFormatter =
+     if (recent || shortFormat) {
+-      DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
++      DateTimeFormatter.ofPattern(timeOfDayPattern(preferredTimeFormatUses24Hour()), Locale.getDefault())
+     } else {
+       val dayMonthFormat = when (Locale.getDefault().country) {
+         "US" -> "M/dd"
+@@ -4157,8 +4173,9 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+ fun localTimestamp(t: Instant): String {
+   val tz = TimeZone.currentSystemDefault()
+   val ts: LocalDateTime = t.toLocalDateTime(tz)
+-  val dateFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+-  return ts.toJavaLocalDateTime().format(dateFormatter)
++  val date = ts.toJavaLocalDateTime().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
++  val time = ts.toJavaLocalDateTime().format(DateTimeFormatter.ofPattern(timeOfDayPatternWithSeconds(preferredTimeFormatUses24Hour()), Locale.getDefault()))
++  return "$date, $time"
+ }
+ 
+ fun localDate(t: Instant): String {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..fc36083cc 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -101,6 +101,23 @@ enum class CloseBehavior {
+   companion object { val default = Ask }
+ }
+ 
++// How times of day are rendered. `SYSTEM` asks the platform for its 12/24-hour setting, the other
++// values override it. Spec: spec/state.md#TimeFormat
++enum class TimeFormat {
++  SYSTEM, HOUR_12, HOUR_24;
++
++  val text: String
++    get() = when (this) {
++      SYSTEM -> generalGetString(MR.strings.time_format_system)
++      HOUR_12 -> generalGetString(MR.strings.time_format_12h)
++      HOUR_24 -> generalGetString(MR.strings.time_format_24h)
++    }
++
++  companion object {
++    val default = SYSTEM
++  }
++}
++
+ class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
+ 
+ // Spec: spec/state.md#AppPreferences
+@@ -284,6 +301,8 @@ class AppPreferences {
+     set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
+   )
+ 
++  val timeFormat: SharedPreference<TimeFormat> = mkSafeEnumPreference(SHARED_PREFS_TIME_FORMAT, TimeFormat.default)
++
+   val hintPreferences: List<HintPref> = listOf(
+     hintPref(laNoticeShown, false),
+     hintPref(oneHandUICardShown, false),
+@@ -506,6 +525,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
+     private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
+     private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
++    private const val SHARED_PREFS_TIME_FORMAT = "TimeFormat"
+     private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
+     private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
+     private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/TimeFormat.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/TimeFormat.kt
+new file mode 100644
+index 000000000..6d2c24c2b
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/TimeFormat.kt
+@@ -0,0 +1,10 @@
++package chat.simplex.common.platform
++
++/**
++ * Whether the operating system is configured to display times of day in the 24-hour format.
++ *
++ * Used by the `SYSTEM` value of `TimeFormat`; a user preference can override it. Kept as an
++ * expect/actual pair because only the platform can read the OS setting (it is independent from the
++ * locale on Android and from the locale alone on desktop).
++ */
++expect fun systemUses24HourFormat(): Boolean
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index 8f2dda671..690f95d66 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -128,6 +128,16 @@ fun SettingsLayout(
+     SectionTextFooter(stringResource(badgeBenefits))
+     SectionDividerSpaced()
+ 
++    SectionView {
++      val timeFormat = remember { appPrefs.timeFormat.state }
++      val formats = remember { TimeFormat.entries.map { it to it.text } }
++      ExposedDropDownSettingRow(stringResource(MR.strings.settings_time_format), formats, timeFormat, icon = painterResource(MR.images.ic_schedule)) {
++        appPrefs.timeFormat.set(it)
++      }
++      SectionTextFooter(stringResource(MR.strings.time_format_footer))
++    }
++    SectionDividerSpaced()
++
+     SectionView(stringResource(MR.strings.advanced_settings)) {
+       SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
+       if (appPlatform == AppPlatform.ANDROID) {
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..022017d28 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -3373,4 +3373,9 @@
+   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
+   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
++  <string name="settings_time_format">Time format</string>
++  <string name="time_format_system">System default</string>
++  <string name="time_format_12h">12-hour</string>
++  <string name="time_format_24h">24-hour</string>
++  <string name="time_format_footer">How times are shown in chats and in message details.</string>
+ </resources>
+\ No newline at end of file
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..6c1043928 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -3016,4 +3016,9 @@
+     <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
+     <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
+     <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
++    <string name="settings_time_format">时间制式</string>
++    <string name="time_format_system">跟随系统</string>
++    <string name="time_format_12h">12 小时制</string>
++    <string name="time_format_24h">24 小时制</string>
++    <string name="time_format_footer">控制聊天中和消息详情里显示的时间格式。</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TimeFormatTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TimeFormatTest.kt
+new file mode 100644
+index 000000000..571b358d1
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/TimeFormatTest.kt
+@@ -0,0 +1,38 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class TimeFormatTest {
++  @Test
++  fun testSystemFollowsThePlatform() {
++    assertTrue(uses24HourFormat(TimeFormat.SYSTEM, systemUses24Hour = true))
++    assertFalse(uses24HourFormat(TimeFormat.SYSTEM, systemUses24Hour = false))
++  }
++
++  @Test
++  fun testExplicitFormatsOverrideThePlatform() {
++    assertFalse(uses24HourFormat(TimeFormat.HOUR_12, systemUses24Hour = true))
++    assertFalse(uses24HourFormat(TimeFormat.HOUR_12, systemUses24Hour = false))
++    assertTrue(uses24HourFormat(TimeFormat.HOUR_24, systemUses24Hour = true))
++    assertTrue(uses24HourFormat(TimeFormat.HOUR_24, systemUses24Hour = false))
++  }
++
++  @Test
++  fun testTimePatterns() {
++    assertEquals("HH:mm", timeOfDayPattern(use24Hour = true))
++    assertEquals("h:mm a", timeOfDayPattern(use24Hour = false))
++    assertEquals("HH:mm:ss", timeOfDayPatternWithSeconds(use24Hour = true))
++    assertEquals("h:mm:ss a", timeOfDayPatternWithSeconds(use24Hour = false))
++  }
++
++  @Test
++  fun testDefaultPreferenceIsSystem() {
++    assertEquals(TimeFormat.SYSTEM, TimeFormat.default)
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/TimeFormat.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/TimeFormat.desktop.kt
+new file mode 100644
+index 000000000..93498b52e
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/TimeFormat.desktop.kt
+@@ -0,0 +1,11 @@
++package chat.simplex.common.platform
++
++import java.text.DateFormat
++import java.text.SimpleDateFormat
++
++// On desktop the JVM exposes the 12/24-hour convention through the default locale's short time
++// pattern: 24-hour patterns use `H` (or `k` for 1-based hours), 12-hour ones use `h`.
++actual fun systemUses24HourFormat(): Boolean {
++  val pattern = (DateFormat.getTimeInstance(DateFormat.SHORT) as? SimpleDateFormat)?.toPattern()
++  return pattern == null || pattern.contains('H') || pattern.contains('k')
++}

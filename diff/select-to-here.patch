@@ -1,0 +1,287 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatSelectionRange.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatSelectionRange.kt
+new file mode 100644
+index 000000000..5f9f16fc9
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatSelectionRange.kt
+@@ -0,0 +1,50 @@
++package chat.simplex.common.views.chat
++
++/**
++ * "Select to here" support for the multi-select mode of the chat view.
++ *
++ * The chat list renders one row per [MergedItem], and a row can contain several chat items
++ * when consecutive items are merged (or when a group of items is collapsed).
++ * Selecting a range therefore works with row indexes and expands every row to all its chat item ids.
++ */
++
++/**
++ * Chat item ids of the row rendered by this merged item, in the order they are stored in the merged item.
++ */
++internal fun mergedItemChatItemIds(merged: MergedItem): List<Long> = when (merged) {
++  is MergedItem.Single -> listOf(merged.item.item.id)
++  is MergedItem.Grouped -> merged.items.map { it.item.id }
++}
++
++/**
++ * Rows between the row of the anchor chat item and [edgeRow], inclusive, or null when either of them is unknown.
++ */
++internal fun selectionRangeRows(mergedItems: MergedItems, anchorId: Long?, edgeRow: Int): IntRange? {
++  if (anchorId == null) return null
++  val anchorRow = mergedItems.indexInParentItems[anchorId] ?: return null
++  if (edgeRow !in mergedItems.items.indices) return null
++  return if (anchorRow <= edgeRow) anchorRow..edgeRow else edgeRow..anchorRow
++}
++
++/**
++ * Chat item ids added by "select to here": every item of every row between the anchor item and [edgeRow].
++ */
++internal fun selectionToHereIds(mergedItems: MergedItems, anchorId: Long?, edgeRow: Int): List<Long> {
++  val rows = selectionRangeRows(mergedItems, anchorId, edgeRow) ?: return emptyList()
++  return rows.flatMap { mergedItemChatItemIds(mergedItems.items[it]) }
++}
++
++/**
++ * Whether "select to here" would add anything on top of the [selected] items,
++ * so that the button is only shown when it has an effect.
++ */
++internal fun selectionToHereAddsItems(mergedItems: MergedItems, anchorId: Long?, edgeRow: Int, selected: Set<Long>): Boolean =
++  selectionToHereIds(mergedItems, anchorId, edgeRow).any { it !in selected }
++
++/**
++ * Indexes of the topmost and of the bottommost visible rows of the chat list
++ * (the list is reversed, so index 0 is at the bottom, i.e. the newest message).
++ * The top edge is the larger index and the bottom edge is the smaller one.
++ */
++internal fun visibleEdgeRows(visibleRowIndexes: List<Int>): Pair<Int, Int>? =
++  if (visibleRowIndexes.isEmpty()) null else visibleRowIndexes.max() to visibleRowIndexes.min()
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+index b8a014cac..4da90880b 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -1886,6 +1886,8 @@ fun BoxScope.ChatItemsList(
+     }
+   })
+   SaveReportsStateOnDispose(chatsCtx, listState)
++  // the item that the "select to here" action counts the range from: the last item selected by the user
++  val selectionAnchor = rememberSaveable(chatInfo.id) { mutableStateOf(null as Long?) }
+   val maxHeight = remember { derivedStateOf { listState.value.layoutInfo.viewportEndOffset - topPaddingToContentPx.value } }
+   val loadingMoreItems = remember { mutableStateOf(false) }
+   val animatedScrollingInProgress = remember { mutableStateOf(false) }
+@@ -1982,7 +1984,7 @@ fun BoxScope.ChatItemsList(
+                 highlightedItems.value = setOf()
+               }
+           }
+-          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems) }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
++          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems); selectionAnchor.value = cItem.id }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
+         }
+       }
+ 
+@@ -2273,6 +2275,7 @@ fun BoxScope.ChatItemsList(
+             Box(Modifier.matchParentSize().clickable {
+               val checked = selectedChatItems.value?.contains(cItem.id) == true
+               selectUnselectChatItem(select = !checked, cItem, revealed, selectedChatItems, reversedChatItems)
++              if (!checked) selectionAnchor.value = cItem.id
+             })
+           }
+         }
+@@ -2523,6 +2526,22 @@ fun BoxScope.ChatItemsList(
+     loadMessages
+   )
+   FloatingDate(Modifier.padding(top = 10.dp + topPaddingToContent).align(Alignment.TopCenter), topPaddingToContentPx, mergedItems, listState)
++  SelectToHereButton(
++    mergedItems,
++    selectedChatItems,
++    selectionAnchor,
++    listState,
++    topEdge = true,
++    modifier = Modifier.padding(top = 10.dp + topPaddingToContent + 36.dp).align(Alignment.TopCenter)
++  )
++  SelectToHereButton(
++    mergedItems,
++    selectedChatItems,
++    selectionAnchor,
++    listState,
++    topEdge = false,
++    modifier = Modifier.padding(bottom = composeViewHeight.value + DEFAULT_PADDING).align(Alignment.BottomCenter)
++  )
+ 
+   LaunchedEffect(Unit) {
+     snapshotFlow { listState.value.isScrollInProgress }
+@@ -3385,6 +3404,53 @@ private fun LoadingProgressIndicator() {
+   }
+ }
+ 
++/**
++ * A floating "select to here" action shown at the top or the bottom edge of the chat list while items are selected.
++ * It extends the selection from [selectionAnchor] to the edge row of the list, and it is hidden when there is nothing to add.
++ */
++@Composable
++private fun SelectToHereButton(
++  mergedItems: State<MergedItems>,
++  selectedChatItems: MutableState<Set<Long>?>,
++  selectionAnchor: MutableState<Long?>,
++  listState: State<LazyListState>,
++  topEdge: Boolean,
++  modifier: Modifier
++) {
++  val selected = selectedChatItems.value ?: return
++  val anchorId = selectionAnchor.value ?: return
++  val edges = visibleEdgeRows(listState.value.layoutInfo.visibleItemsInfo.map { it.index }) ?: return
++  val edgeRow = if (topEdge) edges.first else edges.second
++  if (!selectionToHereAddsItems(mergedItems.value, anchorId, edgeRow, selected)) return
++  Surface(
++    modifier.clip(RoundedCornerShape(50)).clickable {
++      val ids = selectionToHereIds(mergedItems.value, anchorId, edgeRow)
++      if (ids.isNotEmpty()) selectedChatItems.value = (selectedChatItems.value ?: setOf()) + ids
++    }.then(modifier),
++    shape = RoundedCornerShape(50),
++    color = MaterialTheme.colors.background,
++    elevation = 4.dp
++  ) {
++    Row(
++      verticalAlignment = Alignment.CenterVertically,
++      modifier = Modifier.padding(horizontal = DEFAULT_PADDING, vertical = DEFAULT_PADDING_HALF)
++    ) {
++      Icon(
++        painterResource(if (topEdge) MR.images.ic_chevron_up else MR.images.ic_chevron_down),
++        contentDescription = null,
++        tint = MaterialTheme.colors.primary,
++        modifier = Modifier.size(18.dp)
++      )
++      Text(
++        generalGetString(MR.strings.select_to_here),
++        style = MaterialTheme.typography.caption,
++        color = MaterialTheme.colors.primary,
++        modifier = Modifier.padding(start = DEFAULT_PADDING_HALF)
++      )
++    }
++  }
++}
++
+ private fun selectUnselectChatItem(
+   select: Boolean,
+   ci: ChatItem,
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..a1eee7cd5 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -439,6 +439,7 @@
+   <string name="moderate_verb">Moderate</string>
+   <string name="report_verb">Report</string>
+   <string name="select_verb">Select</string>
++  <string name="select_to_here">Select to here</string>
+   <string name="expand_verb">Expand</string>
+   <string name="delete_message__question">Delete message?</string>
+   <string name="delete_messages__question">Delete %d messages?</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..49ef2ed47 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -1922,6 +1922,7 @@
+     <string name="delete_messages_mark_deleted_warning">消息将被标记为删除。收信人将可以揭示这些消息。</string>
+     <string name="delete_members_messages__question">删除成员的 %d 条消息吗？</string>
+     <string name="select_verb">选择</string>
++    <string name="select_to_here">选择到此处</string>
+     <string name="compose_message_placeholder">写消息</string>
+     <string name="selected_chat_items_nothing_selected">什么也没选中</string>
+     <string name="selected_chat_items_selected_n">已选中 %d</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatSelectionRangeTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatSelectionRangeTest.kt
+new file mode 100644
+index 000000000..0c23db785
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatSelectionRangeTest.kt
+@@ -0,0 +1,94 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.ChatItem
++import chat.simplex.common.views.chat.*
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlin.test.*
++
++class ChatSelectionRangeTest {
++  private fun single(id: Long): MergedItem.Single =
++    MergedItem.Single(ListItem(ChatItem.getSampleData(id = id), null, null, 0), 0)
++
++  private fun grouped(ids: List<Long>): MergedItem.Grouped = MergedItem.Grouped(
++    items = ArrayList(ids.map { ListItem(ChatItem.getSampleData(id = it), null, null, 0) }),
++    revealed = false,
++    revealedIdsWithinGroup = mutableListOf(),
++    rangeInReversed = MutableStateFlow(0..0),
++    mergeCategory = null,
++    unreadIds = mutableSetOf(),
++    startIndexInReversedItems = 0
++  )
++
++  // rows are numbered from the bottom: row 0 is the newest message
++  private fun mergedItems(rows: List<MergedItem>): MergedItems {
++    val indexInParentItems = mutableMapOf<Long, Int>()
++    rows.forEachIndexed { row, merged ->
++      mergedItemChatItemIds(merged).forEach { indexInParentItems[it] = row }
++    }
++    return MergedItems(rows, emptyList(), indexInParentItems)
++  }
++
++  @Test
++  fun testRowOfSingleItemHasOneId() {
++    assertEquals(listOf(7L), mergedItemChatItemIds(single(7L)))
++  }
++
++  @Test
++  fun testRowOfCollapsedGroupHasAllIds() {
++    assertEquals(listOf(3L, 2L, 1L), mergedItemChatItemIds(grouped(listOf(3L, 2L, 1L))))
++  }
++
++  @Test
++  fun testRangeRowsFromAnchorTowardsTopOfList() {
++    val items = mergedItems(listOf(single(10L), single(9L), single(8L), single(7L)))
++    // anchor is in row 1, the top edge of the list is row 3
++    assertEquals(1..3, selectionRangeRows(items, anchorId = 9L, edgeRow = 3))
++  }
++
++  @Test
++  fun testRangeRowsFromAnchorTowardsBottomOfList() {
++    val items = mergedItems(listOf(single(10L), single(9L), single(8L), single(7L)))
++    assertEquals(0..2, selectionRangeRows(items, anchorId = 8L, edgeRow = 0))
++  }
++
++  @Test
++  fun testRangeRowsOfSingleRowIsThatRow() {
++    val items = mergedItems(listOf(single(10L), single(9L)))
++    assertEquals(1..1, selectionRangeRows(items, anchorId = 9L, edgeRow = 1))
++  }
++
++  @Test
++  fun testNoRangeWithoutAnchorOrWithUnknownEdge() {
++    val items = mergedItems(listOf(single(10L), single(9L)))
++    assertNull(selectionRangeRows(items, anchorId = null, edgeRow = 1))
++    assertNull(selectionRangeRows(items, anchorId = 11L, edgeRow = 1))
++    assertNull(selectionRangeRows(items, anchorId = 10L, edgeRow = 2))
++    assertNull(selectionRangeRows(items, anchorId = 10L, edgeRow = -1))
++    assertTrue(selectionToHereIds(items, null, 1).isEmpty())
++  }
++
++  @Test
++  fun testSelectToHereExpandsMergedRowsToAllTheirItems() {
++    val items = mergedItems(listOf(single(10L), grouped(listOf(9L, 8L)), single(7L), single(6L)))
++    // from the anchored newest-of-group item in row 1 to the top edge row 3
++    assertEquals(listOf(9L, 8L, 7L, 6L), selectionToHereIds(items, anchorId = 9L, edgeRow = 3))
++    // and towards the bottom edge, covering that group again
++    assertEquals(listOf(10L, 9L, 8L), selectionToHereIds(items, anchorId = 8L, edgeRow = 0))
++  }
++
++  @Test
++  fun testSelectToHereAddsOnlyUnselectedItems() {
++    val items = mergedItems(listOf(single(10L), single(9L), single(8L)))
++    assertTrue(selectionToHereAddsItems(items, anchorId = 10L, edgeRow = 2, selected = setOf(10L)))
++    assertTrue(selectionToHereAddsItems(items, anchorId = 10L, edgeRow = 2, selected = setOf(10L, 9L)))
++    assertFalse(selectionToHereAddsItems(items, anchorId = 10L, edgeRow = 2, selected = setOf(10L, 9L, 8L)))
++    assertFalse(selectionToHereAddsItems(items, anchorId = 10L, edgeRow = 0, selected = setOf(10L)))
++  }
++
++  @Test
++  fun testVisibleEdgeRows() {
++    assertNull(visibleEdgeRows(emptyList()))
++    assertEquals(3 to 1, visibleEdgeRows(listOf(1, 2, 3)))
++    assertEquals(4 to 4, visibleEdgeRows(listOf(4)))
++  }
++}

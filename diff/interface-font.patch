@@ -1,0 +1,530 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+index 71d7ff3cb..b1783638a 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt
+@@ -2,6 +2,7 @@ package chat.simplex.common.platform
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.graphics.Typeface
+ import android.graphics.drawable.ColorDrawable
+ import android.os.Build
+ import android.text.InputType
+@@ -26,6 +27,7 @@ import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.viewinterop.AndroidView
++import androidx.core.content.res.ResourcesCompat
+ import androidx.core.graphics.drawable.DrawableCompat
+ import androidx.core.view.children
+ import androidx.core.view.inputmethod.EditorInfoCompat
+@@ -34,9 +36,11 @@ import androidx.core.widget.doAfterTextChanged
+ import androidx.core.widget.doOnTextChanged
+ import chat.simplex.common.R
+ import chat.simplex.common.helpers.toURI
++import chat.simplex.common.model.AppFont
+ import chat.simplex.common.model.ChatController.appPrefs
+ import chat.simplex.common.model.ChatModel
+ import chat.simplex.common.ui.theme.CurrentColors
++import chat.simplex.common.ui.theme.fontFamily
+ import chat.simplex.common.views.chat.*
+ import chat.simplex.common.views.helpers.*
+ import chat.simplex.res.*
+@@ -96,6 +100,7 @@ actual fun PlatformTextField(
+   }
+ 
+   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
++  val typeface = interfaceTypeface(textStyle.value)
+   AndroidView(modifier = Modifier, factory = { context ->
+     val editText = @SuppressLint("AppCompatCustomView") object: EditText(context) {
+       override fun setOnReceiveContentListener(
+@@ -132,6 +137,7 @@ actual fun PlatformTextField(
+     editText.inputType = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or editText.inputType
+     editText.setTextColor(textColor.toArgb())
+     editText.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
++    editText.typeface = typeface ?: editText.typeface
+     editText.background = ColorDrawable(Color.Transparent.toArgb())
+     editText.textDirection = if (isRtl) EditText.TEXT_DIRECTION_LOCALE else EditText.TEXT_DIRECTION_ANY_RTL
+     editText.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
+@@ -176,6 +182,7 @@ actual fun PlatformTextField(
+     it.setHintTextColor(hintColor.toArgb())
+     it.hint = placeholder
+     it.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
++    it.typeface = typeface ?: Typeface.DEFAULT
+     it.isFocusable = composeState.value.preview !is ComposePreview.VoicePreview
+     it.isFocusableInTouchMode = it.isFocusable
+     if (cs.message.text != it.text.toString() || cs.message.selection.start != it.selectionStart || cs.message.selection.end != it.selectionEnd) {
+@@ -211,3 +218,22 @@ private fun ComposeOverlay(text: String, textStyle: MutableState<TextStyle>, pad
+     style = textStyle.value.copy(fontStyle = FontStyle.Italic)
+   )
+ }
++
++// The field is a native `EditText`, so it does not inherit the Compose typography. Comparing the
++// family keeps the emoji styles (`largeEmojiFont`) working: they carry their own family, and only the
++// styles that use the interface family are mirrored here.
++@Composable
++private fun interfaceTypeface(textStyle: TextStyle): Typeface? {
++  val font = remember { appPrefs.interfaceFont.state }.value
++  val interfaceFamily = font.fontFamily()
++  if (textStyle.fontFamily != null && textStyle.fontFamily != interfaceFamily) return null
++  return remember(font) {
++    when (font) {
++      AppFont.INTER -> ResourcesCompat.getFont(androidAppContext, R.font.inter_regular)
++      AppFont.SANS_SERIF -> Typeface.SANS_SERIF
++      AppFont.SERIF -> Typeface.SERIF
++      AppFont.MONOSPACE -> Typeface.MONOSPACE
++      AppFont.CURSIVE -> Typeface.create("cursive", Typeface.NORMAL)
++    }
++  }
++}
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/Appearance.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/Appearance.android.kt
+index e5ae2b8a9..a8e00b6fd 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/Appearance.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/Appearance.android.kt
+@@ -151,6 +151,9 @@ fun AppearanceScope.AppearanceLayout(
+       }
+     }
+ 
++    SectionDividerSpaced()
++    InterfaceFontSection()
++
+     SectionDividerSpaced()
+     FontScaleSection()
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..b984aca5a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -101,6 +101,27 @@ enum class CloseBehavior {
+   companion object { val default = Ask }
+ }
+ 
++// The family the whole interface is rendered in. `INTER` is the bundled face the app shipped with and
++// stays the default; the other values are Compose's generic system families, which always resolve to a
++// real face on every platform (unlike a font file, which can be missing or unreadable).
++// Spec: spec/state.md#AppFont
++enum class AppFont {
++  INTER, SANS_SERIF, SERIF, MONOSPACE, CURSIVE;
++
++  val text: String
++    get() = when (this) {
++      INTER -> generalGetString(MR.strings.interface_font_inter)
++      SANS_SERIF -> generalGetString(MR.strings.interface_font_sans_serif)
++      SERIF -> generalGetString(MR.strings.interface_font_serif)
++      MONOSPACE -> generalGetString(MR.strings.interface_font_monospace)
++      CURSIVE -> generalGetString(MR.strings.interface_font_cursive)
++    }
++
++  companion object {
++    val default = INTER
++  }
++}
++
+ class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
+ 
+ // Spec: spec/state.md#AppPreferences
+@@ -254,6 +275,9 @@ class AppPreferences {
+   val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
+   val fontScale = mkFloatPreference(SHARED_PREFS_FONT_SCALE, 1f)
+   val densityScale = mkFloatPreference(SHARED_PREFS_DENSITY_SCALE, 1f)
++  // Kept out of `AppSettings`: the bundled `Inter` is always present, while a system family depends on
++  // the device, so exporting it would impose a look the other machine may not be able to match.
++  val interfaceFont: SharedPreference<AppFont> = mkSafeEnumPreference(SHARED_PREFS_INTERFACE_FONT, AppFont.default)
+   val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
+   val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
+ 
+@@ -518,6 +542,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
+     private const val SHARED_PREFS_FONT_SCALE = "FontScale"
+     private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
++    private const val SHARED_PREFS_INTERFACE_FONT = "InterfaceFont"
+     private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
+     private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
+     private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+index aade56f30..bc97d5a55 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+@@ -831,8 +831,6 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+       }
+   }
+   MaterialTheme(
+-    colors = theme.colors,
+-    typography = Typography,
+     shapes = Shapes,
+     content = {
+       val density = Density(LocalDensity.current.density * desktopDensityScaleMultiplier, LocalDensity.current.fontScale * fontSizeMultiplier)
+@@ -860,8 +858,6 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+ @Composable
+ fun SimpleXThemeOverride(theme: ThemeManager.ActiveTheme, content: @Composable () -> Unit) {
+   MaterialTheme(
+-    colors = theme.colors,
+-    typography = Typography,
+     shapes = Shapes,
+     content = {
+       val rememberedAppColors = remember {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt
+index 9b0f89c36..9f7a8cde1 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt
+@@ -1,50 +1,76 @@
+ package chat.simplex.common.ui.theme
+ 
+ import androidx.compose.material.Typography
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.text.font.*
+ import androidx.compose.ui.unit.sp
++import chat.simplex.common.model.AppFont
++import chat.simplex.common.model.ChatController.appPrefs
+ 
+-// Set of Material typography styles to start with
+-val Typography = Typography(
+-  h1 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Bold,
+-    fontSize = 33.5.sp,
+-  ),
+-  h2 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 24.sp
+-  ),
+-  h3 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 18.5.sp
+-  ),
+-  h4 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 17.5.sp
+-  ),
+-  body1 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 16.sp
+-  ),
+-  body2 = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 14.sp
+-  ),
+-  button = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 16.sp,
+-  ),
+-  caption = TextStyle(
+-    fontFamily = Inter,
+-    fontWeight = FontWeight.Normal,
+-    fontSize = 18.sp
++// Family the interface is rendered in. `INTER` is the bundled face, the rest are Compose's generic
++// system families; both keep every weight and size below untouched, only the family changes.
++// Spec: spec/services/theme.md#typography
++fun AppFont.fontFamily(): FontFamily = when (this) {
++  AppFont.INTER -> Inter
++  AppFont.SANS_SERIF -> FontFamily.SansSerif
++  AppFont.SERIF -> FontFamily.Serif
++  AppFont.MONOSPACE -> FontFamily.Monospace
++  AppFont.CURSIVE -> FontFamily.Cursive
++}
++
++// Spec: spec/services/theme.md#typography
++fun typographyFor(font: AppFont): Typography {
++  val family = font.fontFamily()
++  return Typography(
++    h1 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Bold,
++      fontSize = 33.5.sp,
++    ),
++    h2 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 24.sp
++    ),
++    h3 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 18.5.sp
++    ),
++    h4 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 17.5.sp
++    ),
++    body1 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 16.sp
++    ),
++    body2 = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 14.sp
++    ),
++    button = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 16.sp,
++    ),
++    caption = TextStyle(
++      fontFamily = family,
++      fontWeight = FontWeight.Normal,
++      fontSize = 18.sp
++    )
+   )
+-)
++}
++
++// The typography of the active interface font. Reading the preference state is what makes a change in
++// the settings take effect immediately, without restarting the app.
++@Composable
++fun appTypography(): Typography {
++  val font = remember { appPrefs.interfaceFont.state }.value
++  return remember(font) { typographyFor(font) }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+index 48e09cb67..fd21694ea 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
+@@ -238,7 +238,7 @@ fun ChatPreviewView(
+         maxLines = 2,
+         overflow = TextOverflow.Ellipsis,
+         style = TextStyle(
+-          fontFamily = Inter,
++          fontFamily = MaterialTheme.typography.body2.fontFamily,
+           fontSize = 15.sp,
+           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
+           lineHeight = 21.sp
+@@ -293,7 +293,7 @@ fun ChatPreviewView(
+         maxLines = 2,
+         overflow = TextOverflow.Ellipsis,
+         style = TextStyle(
+-          fontFamily = Inter,
++          fontFamily = MaterialTheme.typography.body2.fontFamily,
+           fontSize = 15.sp,
+           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
+           lineHeight = 21.sp
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactConnectionView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactConnectionView.kt
+index ddfc4b74a..d8d7fe022 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactConnectionView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactConnectionView.kt
+@@ -43,7 +43,7 @@ fun ContactConnectionView(contactConnection: PendingContactConnection) {
+         Modifier.heightIn(min = 46.sp.toDp()).padding(top = 3.sp.toDp()),
+         maxLines = 2,
+         style = TextStyle(
+-          fontFamily = Inter,
++          fontFamily = MaterialTheme.typography.body2.fontFamily,
+           fontSize = 15.sp,
+           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
+           lineHeight = 21.sp
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
+index fb575498c..ef1a93034 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
+@@ -41,7 +41,7 @@ fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
+         Modifier.heightIn(min = 46.sp.toDp()).padding(top = 3.sp.toDp()),
+         maxLines = 2,
+         style = TextStyle(
+-          fontFamily = Inter,
++          fontFamily = MaterialTheme.typography.body2.fontFamily,
+           fontSize = 15.sp,
+           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
+           lineHeight = 21.sp
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+index 940dfc0fc..268f5dd4f 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+@@ -9,6 +9,7 @@ import itemHPadding
+ import SectionItemViewSpaceBetween
+ import SectionItemViewWithoutMinPadding
+ import SectionView
++import SectionTextFooter
+ import androidx.compose.foundation.*
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+ import androidx.compose.foundation.layout.*
+@@ -273,6 +274,21 @@ object AppearanceScope {
+     }
+   }
+ 
++  @Composable
++  fun InterfaceFontSection() {
++    val interfaceFont = remember { appPrefs.interfaceFont.state }
++    SectionView(stringResource(MR.strings.interface_font_section)) {
++      ExposedDropDownSettingRow(
++        stringResource(MR.strings.interface_font),
++        AppFont.entries.map { it to it.text },
++        interfaceFont,
++        icon = null,
++        onSelected = { appPrefs.interfaceFont.set(it) }
++      )
++      SectionTextFooter(stringResource(MR.strings.interface_font_footer))
++    }
++  }
++
+   @Composable
+   fun ChatThemePreview(
+     theme: DefaultTheme,
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..a1a0e7853 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -2289,6 +2289,14 @@
+   <string name="color_wallpaper_tint">Wallpaper accent</string>
+   <string name="theme_remove_image">Remove image</string>
+   <string name="appearance_font_size">Font size</string>
++  <string name="interface_font_section">Interface font</string>
++  <string name="interface_font">Font</string>
++  <string name="interface_font_inter">Inter (default)</string>
++  <string name="interface_font_sans_serif">Sans serif</string>
++  <string name="interface_font_serif">Serif</string>
++  <string name="interface_font_monospace">Monospace</string>
++  <string name="interface_font_cursive">Cursive</string>
++  <string name="interface_font_footer">Changes the font of the whole interface, including chat messages. Emoji and code keep their own fonts.</string>
+   <string name="appearance_zoom">Zoom</string>
+   <string name="appearance_app_toolbars">App toolbars</string>
+   <string name="appearance_in_app_bars_alpha">Transparency</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..abcb729c7 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -1857,6 +1857,14 @@
+     <string name="servers_info_uploaded">已上传</string>
+     <string name="member_info_member_disabled">已停用</string>
+     <string name="appearance_font_size">字体大小</string>
++    <string name="interface_font_section">界面字体</string>
++    <string name="interface_font">字体</string>
++    <string name="interface_font_inter">Inter（默认）</string>
++    <string name="interface_font_sans_serif">无衬线</string>
++    <string name="interface_font_serif">衬线</string>
++    <string name="interface_font_monospace">等宽</string>
++    <string name="interface_font_cursive">手写体</string>
++    <string name="interface_font_footer">更改整个界面的字体，聊天消息也包括在内。表情和代码仍使用各自的字体。</string>
+     <string name="member_inactive_title">成员不活跃</string>
+     <string name="member_inactive_desc">如果成员变得活跃，可能会在之后传输消息。</string>
+     <string name="servers_info_messages_sent">发送的消息</string>
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/Appearance.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/Appearance.desktop.kt
+index 7a48f3727..0c8ef4f43 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/Appearance.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/Appearance.desktop.kt
+@@ -83,6 +83,9 @@ fun AppearanceScope.AppearanceLayout(
+     SectionDividerSpaced()
+     ProfileImageSection()
+ 
++    SectionDividerSpaced()
++    InterfaceFontSection()
++
+     SectionDividerSpaced()
+     FontScaleSection()
+ 
+diff --git a/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt b/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt
+new file mode 100644
+index 000000000..0c2347e1a
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt
+@@ -0,0 +1,101 @@
++package chat.simplex.app
++
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.sp
++import chat.simplex.common.model.AppFont
++import chat.simplex.common.ui.theme.fontFamily
++import chat.simplex.common.ui.theme.typographyFor
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertNotEquals
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class InterfaceFontTest {
++  @Test
++  fun testDefaultIsTheBundledInter() {
++    assertEquals(AppFont.INTER, AppFont.default)
++  }
++
++  // `Inter` is loaded from font files through skiko, which the desktop test JVM cannot initialise
++  // (the same limitation that makes the layout tests need a display). The default is therefore
++  // asserted as the enum value, and the mapping itself is covered for the system families below.
++  @Test
++  fun testInterIsTheDefaultOption() {
++    assertEquals(AppFont.INTER, AppFont.default)
++    assertEquals(AppFont.INTER, AppFont.entries.first())
++  }
++
++  @Test
++  fun testSystemFamiliesMapToTheirComposeAliases() {
++    assertEquals(FontFamily.SansSerif, AppFont.SANS_SERIF.fontFamily())
++    assertEquals(FontFamily.Serif, AppFont.SERIF.fontFamily())
++    assertEquals(FontFamily.Monospace, AppFont.MONOSPACE.fontFamily())
++    assertEquals(FontFamily.Cursive, AppFont.CURSIVE.fontFamily())
++  }
++
++  @Test
++  fun testTypographyKeepsSizesAndWeightsForEveryFont() {
++    val weights = mapOf(
++      "h1" to FontWeight.Bold,
++      "h2" to FontWeight.Normal,
++      "h3" to FontWeight.Normal,
++      "h4" to FontWeight.Normal,
++      "body1" to FontWeight.Normal,
++      "body2" to FontWeight.Normal,
++      "button" to FontWeight.Normal,
++      "caption" to FontWeight.Normal,
++    )
++    val sizes = mapOf(
++      "h1" to 33.5.sp,
++      "h2" to 24.sp,
++      "h3" to 18.5.sp,
++      "h4" to 17.5.sp,
++      "body1" to 16.sp,
++      "body2" to 14.sp,
++      "button" to 16.sp,
++      "caption" to 18.sp,
++    )
++    // INTER is excluded: constructing its FontFamily needs the skiko native libraries, which the
++    // desktop test JVM does not load. Every other family is a plain Compose alias.
++    for (font in AppFont.entries.filter { it != AppFont.INTER }) {
++      val t = typographyFor(font)
++      val actual = mapOf(
++        "h1" to t.h1,
++        "h2" to t.h2,
++        "h3" to t.h3,
++        "h4" to t.h4,
++        "body1" to t.body1,
++        "body2" to t.body2,
++        "button" to t.button,
++        "caption" to t.caption,
++      )
++      for ((name, style) in actual) {
++        assertEquals(font.fontFamily(), style.fontFamily, "$name family for $font")
++        assertEquals(weights[name], style.fontWeight, "$name weight for $font")
++        assertEquals(sizes[name], style.fontSize, "$name size for $font")
++      }
++    }
++  }
++
++  @Test
++  fun testTypographyOnlyDiffersInTheFamily() {
++    val sans = typographyFor(AppFont.SANS_SERIF)
++    val serif = typographyFor(AppFont.SERIF)
++    assertNotEquals(sans.body1.fontFamily, serif.body1.fontFamily)
++    assertEquals(sans.body1.fontSize, serif.body1.fontSize)
++    assertEquals(sans.body1.fontWeight, serif.body1.fontWeight)
++    assertTrue(sans.h1.fontSize.value > sans.body1.fontSize.value)
++  }
++
++  // Labels are resolved through `generalGetString`, which needs the app resources; only the shape of
++  // the option list is asserted here.
++  @Test
++  fun testTheOptionsAreDistinct() {
++    assertEquals(5, AppFont.entries.size)
++    assertEquals(AppFont.entries.size, AppFont.entries.toSet().size)
++    for (font in AppFont.entries) assertTrue(font.name.isNotEmpty())
++  }
++}
+\ No newline at end of file

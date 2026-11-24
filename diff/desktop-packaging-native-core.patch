@@ -1,0 +1,217 @@
+diff --git a/apps/multiplatform/desktop/build.gradle.kts b/apps/multiplatform/desktop/build.gradle.kts
+index 5b762190b..e06f33a80 100644
+--- a/apps/multiplatform/desktop/build.gradle.kts
++++ b/apps/multiplatform/desktop/build.gradle.kts
+@@ -1,4 +1,5 @@
+ import org.gradle.internal.extensions.stdlib.toDefaultLowerCase
++import java.nio.file.Files
+ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+ import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+ 
+@@ -258,3 +259,120 @@ afterEvaluate {
+     }
+   }
+ }
++
++// ---- Distribution resources: the native core ----
++// Main.kt loads `libapp-lib.<ext>` from `compose.application.resources.dir`, which is populated from
++// the subdirectories of `appResourcesRootDir` above ("linux-x64", "macos-arm64", "windows-x64", ...).
++// The Haskell core (libapp-lib + libsimplex + libHS*) has to be staged there, otherwise packaging
++// silently produces an app that dies on startup with UnsatisfiedLinkError because the resources
++// directory is empty. The libraries are linked rather than copied: the directory is ~600 MB, and a
++// symlink keeps packaging cheap while still bundling everything the loader needs.
++val hostOs = System.getProperty("os.name", "generic").toDefaultLowerCase()
++val hostArch = System.getProperty("os.arch", "generic").toDefaultLowerCase()
++val hostIsArm = hostArch.contains("aarch64") || hostArch.contains("arm64")
++val coreLibsResourcesSubdir = when {
++  hostOs.contains("linux") -> if (hostIsArm) "linux-arm64" else "linux-x64"
++  hostOs.contains("mac") -> if (hostIsArm) "macos-arm64" else "macos-x64"
++  hostOs.contains("win") -> if (hostIsArm) "windows-arm64" else "windows-x64"
++  else -> null
++}
++val coreLibsSourceSubdir = when (coreLibsResourcesSubdir) {
++  "linux-x64" -> "linux-x86_64"
++  "linux-arm64" -> "linux-aarch64"
++  "macos-x64" -> "mac-x86_64"
++  "macos-arm64" -> "mac-aarch64"
++  "windows-x64" -> "windows-x86_64"
++  "windows-arm64" -> "windows-aarch64"
++  else -> null
++}
++val stageCoreLibs = tasks.register("stageCoreLibs") {
++  group = "distribution"
++  description = "Stages the native Haskell core into the Compose Desktop app resources directory"
++  // A stale resources directory silently produces a package that cannot start, so always verify it.
++  outputs.upToDateWhen { false }
++  doLast {
++    val subdir = coreLibsResourcesSubdir
++    val source = coreLibsSourceSubdir
++    if (subdir == null || source == null) {
++      logger.info("Unknown platform, skipping native core staging")
++      return@doLast
++    }
++    val src = project.file("$cppPath/desktop/libs/$source")
++    if (!src.isDirectory) {
++      throw GradleException(
++        "Native core libraries are missing: $src does not exist, so the packaged app would fail to " +
++        "start with UnsatisfiedLinkError. Build the Haskell core for this platform first " +
++        "(see README, 'Build the core'), then re-run the packaging task."
++      )
++    }
++    val linksDir = project.file("../build/links")
++    linksDir.mkdirs()
++    val dest = File(linksDir, subdir)
++    if (dest.exists() && !Files.isSymbolicLink(dest.toPath())) {
++      // A real directory (e.g. Windows DLLs copied by cmakeBuildAndCopy): fill in what is missing.
++      project.copy {
++        from(src)
++        into(dest)
++        include("*.so*", "*.dylib", "*.dll")
++        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
++      }
++      return@doLast
++    }
++    if (dest.exists()) dest.delete()
++    try {
++      Files.createSymbolicLink(dest.toPath(), src.toPath())
++    } catch (e: Exception) {
++      logger.info("Cannot link ${dest.path}, copying instead: ${e.message}")
++      project.copy {
++        from(src)
++        into(dest)
++        include("*.so*", "*.dylib", "*.dll")
++      }
++    }
++  }
++}
++tasks.matching { it.name == "prepareAppResources" || it.name == "run" || it.name == "runDistributable" }
++  .configureEach { dependsOn(stageCoreLibs) }
++
++// ---- Distribution launcher: preload libzstd ----
++// The Haskell core is opened by the GHC RTS with RTLD_GLOBAL, and libHSzstd exports the 268 ZSTD_/ZDICT_
++// symbols. Mesa's libgallium resolves them lazily, so after the core is loaded Mesa's zstd calls bind to
++// the Haskell copy and the OpenGL backend segfaults in ZSTD_freeDDict when it flushes the shader cache.
++// Preloading the real libzstd keeps both sides on one implementation. jpackage's launcher is a native
++// binary and simplex.cfg only carries JVM options, so the preload is applied by a wrapper beside `bin/`.
++val distAppDir = project.file("../release/main/app/simplex")
++val libzstdCandidates = listOfNotNull(
++  coreLibsSourceSubdir?.let { project.file("../common/src/commonMain/cpp/desktop/libs/$it/libzstd.so.1") },
++  File("/usr/lib/libzstd.so.1"),
++  File("/usr/lib/x86_64-linux-gnu/libzstd.so.1"),
++  File("/usr/lib/aarch64-linux-gnu/libzstd.so.1")
++)
++
++tasks.matching { it.name == "createDistributable" }.configureEach {
++  doLast {
++    if (coreLibsResourcesSubdir?.startsWith("linux") != true) return@doLast
++    if (!distAppDir.isDirectory) return@doLast
++    val zstd = libzstdCandidates.firstOrNull { it.isFile }
++    if (zstd == null) {
++      logger.warn("libzstd.so.1 not found, the launcher will fall back to the system library")
++    } else {
++      project.copy {
++        from(zstd)
++        into(File(distAppDir, "lib/app"))
++        rename { "libzstd.so.1" }
++      }
++    }
++    val wrapper = File(distAppDir, "simplex")
++    wrapper.writeText(
++      """
++      #!/bin/sh
++      # Preloads the real libzstd, see the comment next to the launcher task in desktop/build.gradle.kts.
++      APPDIR=${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")
++      ZSTD="${'$'}APPDIR/lib/app/libzstd.so.1"
++      [ -f "${'$'}ZSTD" ] || ZSTD=/usr/lib/libzstd.so.1
++      LD_PRELOAD="${'$'}ZSTD${'$'}{LD_PRELOAD:+:${'$'}LD_PRELOAD}" exec "${'$'}APPDIR/bin/simplex" "${'$'}@"
++      """.trimIndent() + "\n"
++    )
++    wrapper.setExecutable(true)
++  }
++}
+diff --git a/scripts/desktop/fetch-core-libs.sh b/scripts/desktop/fetch-core-libs.sh
+new file mode 100755
+index 000000000..85d7e9707
+--- /dev/null
++++ b/scripts/desktop/fetch-core-libs.sh
+@@ -0,0 +1,80 @@
++#!/usr/bin/env bash
++# Installs the Haskell core libraries (libsimplex, libHS*, libcrypto, libffi) that the desktop app
++# links against into apps/multiplatform/common/src/commonMain/cpp/desktop/libs/<platform>.
++#
++# That directory is not tracked by git (apps/multiplatform/.gitignore): the libraries are prebuilt
++# binaries, not source. Without them `:desktop:stageCoreLibs` fails, and with libraries from another
++# version the app starts but cannot parse core responses (for example "failed to list users" from
++# `usersList`), so the client and the core have to come from the same release.
++#
++# The libraries are extracted from the official desktop package of the same version, which keeps the
++# client code in this repository and the packaged core in sync.
++#
++# Usage:
++#   scripts/desktop/fetch-core-libs.sh [version]
++#
++# The version defaults to `desktop.version_name` from apps/multiplatform/gradle.properties. Set
++# HTTPS_PROXY / https_proxy to download through a proxy, for example https_proxy=http://127.0.0.1:1080.
++#
++# `libapp-lib.so` is built from this repository by `common:cmakeBuild` and is preserved.
++
++set -euo pipefail
++
++repo_root="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
++gradle_props="$repo_root/apps/multiplatform/gradle.properties"
++version="${1:-$(sed -n 's/^desktop\.version_name=//p' "$gradle_props" | tr -d '[:space:]')}"
++
++if [ -z "$version" ]; then
++  echo "Cannot determine the version, pass it as the first argument" >&2
++  exit 1
++fi
++
++case "$(uname -m)" in
++  x86_64 | amd64) deb_arch=x86_64 ;;
++  aarch64 | arm64) deb_arch=aarch64 ;;
++  *)
++    echo "Unsupported architecture: $(uname -m)" >&2
++    exit 1
++    ;;
++esac
++
++libs_dir="$repo_root/apps/multiplatform/common/src/commonMain/cpp/desktop/libs/linux-$deb_arch"
++work_dir="$repo_root/apps/multiplatform/build/dl/core-$version-$deb_arch"
++deb="$work_dir/simplex-desktop.deb"
++url="https://github.com/simplex-chat/simplex-chat/releases/download/v$version/simplex-desktop-ubuntu-24_04-$deb_arch.deb"
++
++mkdir -p "$work_dir"
++if [ ! -f "$deb" ]; then
++  echo "Downloading $url"
++  curl --fail --location --retry 3 -o "$deb" "$url"
++fi
++
++echo "Extracting the core libraries"
++rm -rf "$work_dir/extract"
++mkdir -p "$work_dir/extract"
++(
++  cd "$work_dir/extract"
++  ar x "$deb" data.tar.zst
++  tar --zstd -xf data.tar.zst ./opt/simplex/lib/app/resources
++)
++
++src="$work_dir/extract/opt/simplex/lib/app/resources"
++if [ ! -d "$src" ]; then
++  echo "Unexpected package layout: $src is missing" >&2
++  exit 1
++fi
++
++mkdir -p "$libs_dir"
++# libapp-lib is compiled from common/src/commonMain/cpp, keep the local build instead of the packaged one.
++if [ -f "$libs_dir/libapp-lib.so" ]; then
++  cp -a "$libs_dir/libapp-lib.so" "$work_dir/libapp-lib.so"
++fi
++find "$libs_dir" -maxdepth 1 -name '*.so*' -delete
++cp -a "$src"/. "$libs_dir"/
++if [ -f "$work_dir/libapp-lib.so" ]; then
++  cp -a "$work_dir/libapp-lib.so" "$libs_dir/libapp-lib.so"
++fi
++
++core_version="$(strings "$libs_dir/libsimplex.so" | grep -o 'libHSsimplexmq-[0-9.]*' | head -1 || true)"
++echo "Installed $(find "$libs_dir" -maxdepth 1 -name '*.so*' | wc -l) libraries into ${libs_dir#"$repo_root"/}"
++echo "Core: ${core_version:-unknown} (expected version $version)"

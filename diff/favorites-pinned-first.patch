@@ -1,0 +1,212 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 18d0a566a..b22e5bcc0 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -2079,6 +2079,20 @@ class ContactRef(
+   val id: ChatId get() = "@$contactId"
+ }
+ 
++/** Whether the chat is marked as favorite, i.e. it shows up in the favorites filter of the chat list. */
++internal fun isFavoriteChat(chat: Chat): Boolean = chat.chatInfo.chatSettings?.favorite == true
++
++/**
++ * Moves the favorite chats to the top of the home chat list when [favoritesAsPinned] is enabled,
++ * so that favorited contacts and groups stay visible above the recently active ones. The order inside
++ * both groups is kept, and the list is returned unchanged when the preference is off.
++ */
++internal fun favoritesPinnedFirst(chats: List<Chat>, favoritesAsPinned: Boolean): List<Chat> {
++  if (!favoritesAsPinned) return chats
++  val (favorites, others) = chats.partition { isFavoriteChat(it) }
++  return favorites + others
++}
++
+ @Serializable
+ data class Connection(
+   val connId: Long,
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 2ae326b79..6e06ada30 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -284,6 +284,10 @@ class AppPreferences {
+     set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
+   )
+ 
++  // Show the favorite contacts and groups at the top of the home chat list, like pinned chats.
++  // Client-side display preference only: the chat order itself is not changed or persisted.
++  val favoritesAsPinned = mkBoolPreference(SHARED_PREFS_FAVORITES_AS_PINNED, false)
++
+   val hintPreferences: List<HintPref> = listOf(
+     hintPref(laNoticeShown, false),
+     hintPref(oneHandUICardShown, false),
+@@ -506,6 +510,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
+     private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
+     private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
++    private const val SHARED_PREFS_FAVORITES_AS_PINNED = "FavoritesAsPinned"
+     private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
+     private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
+     private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+index 3c399ab1e..e7e5806c1 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+@@ -1039,7 +1039,11 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
+   val searchShowingSimplexLink = remember { mutableStateOf(false) }
+   val searchChatFilteredBySimplexLink = remember { mutableStateOf<Set<String>>(emptySet()) }
+   val connectNameCandidate = remember { mutableStateOf<String?>(null) }
+-  val chats = filteredChats(searchShowingSimplexLink, searchChatFilteredBySimplexLink, searchText.value.text, allChats.value.toList(), activeFilter.value)
++  val favoritesAsPinned = remember { appPrefs.favoritesAsPinned.state }
++  val chats = favoritesPinnedFirst(
++    filteredChats(searchShowingSimplexLink, searchChatFilteredBySimplexLink, searchText.value.text, allChats.value.toList(), activeFilter.value),
++    favoritesAsPinned.value
++  )
+   val topPaddingToContent = topPaddingToContent(false)
+   val blankSpaceSize = if (oneHandUI.value) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + AppBarHeight * fontSizeSqrtMultiplier else topPaddingToContent
+   LazyColumnWithScrollBar(
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index 8f2dda671..fec0c168f 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -1,6 +1,7 @@
+ package chat.simplex.common.views.usersettings
+ 
+ import SectionBottomSpacer
++import SectionTextFooter
+ import itemHPadding
+ import SectionItemView
+ import SectionDividerSpaced
+@@ -128,6 +129,16 @@ fun SettingsLayout(
+     SectionTextFooter(stringResource(badgeBenefits))
+     SectionDividerSpaced()
+ 
++    SectionView(stringResource(MR.strings.settings_chat_list)) {
++      SettingsPreferenceItem(
++        painterResource(MR.images.ic_star),
++        stringResource(MR.strings.favorites_as_pinned),
++        appPrefs.favoritesAsPinned
++      )
++      SectionTextFooter(stringResource(MR.strings.favorites_as_pinned_footer))
++    }
++    SectionDividerSpaced()
++
+     SectionView(stringResource(MR.strings.advanced_settings)) {
+       SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
+       if (appPlatform == AppPlatform.ANDROID) {
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..7644fa1d8 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -3373,4 +3373,7 @@
+   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
+   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
++  <string name="settings_chat_list">Chat list</string>
++  <string name="favorites_as_pinned">Treat favorites as pinned</string>
++  <string name="favorites_as_pinned_footer">Favorite contacts and groups will always be shown at the top of the chat list, above the other chats.</string>
+ </resources>
+\ No newline at end of file
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..4fb0b5adc 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -3016,4 +3016,7 @@
+     <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
+     <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
+     <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
++    <string name="settings_chat_list">对话列表</string>
++    <string name="favorites_as_pinned">将收藏视为置顶</string>
++    <string name="favorites_as_pinned_footer">已收藏的联系人和群组将始终显示在对话列表的最上方，位于其他对话之前。</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/FavoritesPinnedFirstTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/FavoritesPinnedFirstTest.kt
+new file mode 100644
+index 000000000..bf99e3942
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/FavoritesPinnedFirstTest.kt
+@@ -0,0 +1,87 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++// use this command for testing:
++// ./gradlew desktopTest
++class FavoritesPinnedFirstTest {
++  private fun settings(favorite: Boolean): ChatSettings =
++    ChatSettings(enableNtfs = MsgFilter.All, sendRcpts = null, favorite = favorite)
++
++  private fun directChat(contactId: Long, favorite: Boolean): Chat =
++    Chat(
++      remoteHostId = null,
++      chatInfo = ChatInfo.Direct(Contact.sampleData.copy(contactId = contactId, chatSettings = settings(favorite))),
++      chatItems = arrayListOf()
++    )
++
++  private fun groupChat(groupId: Long, favorite: Boolean): Chat =
++    Chat(
++      remoteHostId = null,
++      chatInfo = ChatInfo.Group(GroupInfo.sampleData.copy(groupId = groupId, chatSettings = settings(favorite)), groupChatScope = null),
++      chatItems = arrayListOf()
++    )
++
++  @Test
++  fun testOrderIsUnchangedWhenThePreferenceIsOff() {
++    val chats = listOf(directChat(1, favorite = false), groupChat(2, favorite = true), directChat(3, favorite = false))
++    assertEquals(chats, favoritesPinnedFirst(chats, favoritesAsPinned = false))
++  }
++
++  @Test
++  fun testFavoriteChatsAreMovedToTheTop() {
++    val first = directChat(1, favorite = false)
++    val favorite = groupChat(2, favorite = true)
++    val last = directChat(3, favorite = false)
++    assertEquals(listOf(favorite, first, last), favoritesPinnedFirst(listOf(first, favorite, last), favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testOrderInsideBothGroupsIsPreserved() {
++    val c1 = directChat(1, favorite = false)
++    val c2 = directChat(2, favorite = true)
++    val g3 = groupChat(3, favorite = false)
++    val g4 = groupChat(4, favorite = true)
++    val c5 = directChat(5, favorite = true)
++    val g6 = groupChat(6, favorite = false)
++    assertEquals(listOf(c2, g4, c5, c1, g3, g6), favoritesPinnedFirst(listOf(c1, c2, g3, g4, c5, g6), favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testNoFavoritesLeavesTheListAsIs() {
++    val chats = listOf(directChat(1, favorite = false), groupChat(2, favorite = false))
++    assertEquals(chats, favoritesPinnedFirst(chats, favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testAllFavoritesLeavesTheListAsIs() {
++    val chats = listOf(directChat(1, favorite = true), groupChat(2, favorite = true))
++    assertEquals(chats, favoritesPinnedFirst(chats, favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testEmptyListStaysEmpty() {
++    assertEquals(emptyList(), favoritesPinnedFirst(emptyList(), favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testChatWithoutSettingsIsNotFavorite() {
++    val chatWithoutSettings = Chat(
++      remoteHostId = null,
++      chatInfo = ChatInfo.ContactRequest.sampleData,
++      chatItems = arrayListOf()
++    )
++    assertEquals(false, isFavoriteChat(chatWithoutSettings))
++    val favorite = groupChat(2, favorite = true)
++    assertEquals(listOf(favorite, chatWithoutSettings), favoritesPinnedFirst(listOf(chatWithoutSettings, favorite), favoritesAsPinned = true))
++  }
++
++  @Test
++  fun testGroupsAndContactsAreBothRecognised() {
++    assertEquals(true, isFavoriteChat(directChat(1, favorite = true)))
++    assertEquals(true, isFavoriteChat(groupChat(2, favorite = true)))
++    assertEquals(false, isFavoriteChat(directChat(3, favorite = false)))
++  }
++}

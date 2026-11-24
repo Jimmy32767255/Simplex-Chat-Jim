@@ -1,0 +1,749 @@
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 18d0a566a..ba45ca06e 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -4168,6 +4168,168 @@ fun localDate(t: Instant): String {
+   return ts.toJavaLocalDateTime().format(dateFormatter)
+ }
+ 
++/**
++ * The name of whoever sent a message: the group member for a received group message, the contact for
++ * a received direct message, and the user's own name for a sent message. The local alias ("note")
++ * takes precedence over the profile name wherever one can be set.
++ *
++ * [ownName] is the name of the user; for a group chat the member name of the user in that group wins
++ * over it, because that is the name the chat itself shows. Channel posts have no sender name.
++ */
++internal fun ciSenderName(ci: ChatItem, chatInfo: ChatInfo, ownName: String? = null): String? =
++  dirSenderName(ci.chatDir, chatInfo, ownName)
++
++/**
++ * The name of the sender of a message in the given direction. Quoted messages carry their own direction,
++ * so this is also used for the author of a quote.
++ */
++internal fun dirSenderName(dir: CIDirection?, chatInfo: ChatInfo, ownName: String? = null): String? = when (dir) {
++  // GroupMember.displayName already prefers the local alias
++  is CIDirection.GroupRcv -> dir.groupMember.displayName
++  is CIDirection.DirectRcv -> (chatInfo as? ChatInfo.Direct)?.contact?.let { it.localAlias.ifEmpty { it.displayName } }
++  is CIDirection.GroupSnd -> ownGroupMemberName(chatInfo) ?: ownName
++  // Messages in a chat with oneself, and sent direct messages, are all written by the user
++  is CIDirection.DirectSnd, is CIDirection.LocalSnd, is CIDirection.LocalRcv -> ownName
++  else -> null
++}
++
++// The name the user has in this group, if this is a group chat; the per-group profile can differ from
++// the main profile name.
++private fun ownGroupMemberName(chatInfo: ChatInfo): String? =
++  (chatInfo as? ChatInfo.Group)?.groupInfo?.membership?.displayName?.ifEmpty { null }
++
++/**
++ * Whether a chat item can be copied as text. Every item the chat lets the user select has some text to
++ * copy: a message its text or the name of its file, an attachment a placeholder, and an event or a
++ * feature the description the chat shows. Live (voice) dummies and reports are excluded: they have no
++ * final text and their contents are not the user's messages.
++ */
++internal fun canCopyChatItem(ci: ChatItem, isChannel: Boolean = false): Boolean =
++  ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport && ciCopyBody(ci, isChannel).isNotBlank()
++
++/**
++ * The quote line that goes in front of a copied message when it replies to another one, in the form
++ * `[引用：“text”——author]`. The quoted text is folded onto one line, because the whole quote has to stay
++ * readable inside the brackets. Returns null when the message quotes nothing, or quotes only an empty text.
++ */
++internal fun ciQuoteLine(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String? {
++  val quote = ci.quotedItem ?: return null
++  val quoted = quote.text.replace(Regex("\\s+"), " ").trim()
++  if (quoted.isEmpty()) return null
++  val author = dirSenderName(quote.chatDir, chatInfo, ownName)
++  return if (author != null) {
++    String.format(generalGetString(MR.strings.copy_quote_with_author), quoted, author)
++  } else {
++    String.format(generalGetString(MR.strings.copy_quote), quoted)
++  }
++}
++
++/**
++ * The message text as it is copied: the quote line (when the message replies to one) and then the body,
++ * which is what the chat shows for that item (see [ciCopyBody]).
++ */
++internal fun ciTextWithQuote(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String {
++  val body = ciCopyBody(ci, chatInfo.isChannel)
++  val quote = ciQuoteLine(ci, chatInfo, ownName)
++  return if (quote != null) "$quote\n$body" else body
++}
++
++/**
++ * The body of a copied item, i.e. everything under the `sender, time` header. A message copies its own
++ * text, an attachment copies what the chat shows for it (a placeholder when it has no text) followed by
++ * the caption when there is one, and an event, a feature change or a call copies the description the chat
++ * renders, so a copy never invents wording the chat does not use.
++ */
++internal fun ciCopyBody(ci: ChatItem, isChannel: Boolean): String {
++  val content = ci.content
++  val mc = content.msgContent
++  return when {
++    mc is MsgContent.MCImage -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_image_placeholder))
++    mc is MsgContent.MCVideo -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_video_placeholder))
++    mc is MsgContent.MCVoice -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_voice_placeholder))
++    mc != null -> ci.text(isChannel)
++    content.isEventItem -> ciCopyEventText(ci, isChannel)
++    else -> content.text(isChannel)
++  }
++}
++
++// The placeholder stands for the attachment, the caption under it is the user's own text and is kept.
++private fun ciCopyMedia(caption: String, placeholder: String): String =
++  if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
++
++// The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
++// no sender in its header either.
++private val CIContent.isEventItem: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent,
++  is CIContent.RcvChatFeature,
++  is CIContent.SndChatFeature,
++  is CIContent.RcvChatPreference,
++  is CIContent.SndChatPreference,
++  is CIContent.RcvGroupFeature,
++  is CIContent.SndGroupFeature,
++  is CIContent.RcvChatFeatureRejected,
++  is CIContent.RcvGroupFeatureRejected -> true
++  else -> false
++}
++
++// Event texts such as "已连接" / "connected" have no subject of their own, and the chat puts the member name
++// in front of them; the name goes into the body, because an event has no sender line to carry it.
++private val CIContent.showsMemberInline: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent -> true
++  else -> false
++}
++
++private fun ciCopyEventText(ci: ChatItem, isChannel: Boolean): String {
++  val text = ci.content.text(isChannel)
++  val name = if (ci.content.showsMemberInline) ci.memberDisplayName else null
++  return if (name != null) "$name $text" else text
++}
++
++/**
++ * One copied message: the sender name (when there is one), the time the message was SENT and the body,
++ * preceded by the quote line when the message replies to another one.
++ * [timeText] is passed in so that the formatting stays testable and the caller decides how the
++ * timestamp is presented.
++ */
++internal fun chatItemToText(ci: ChatItem, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String {
++  val time = timeText(ci.meta.itemTs)
++  val name = if (ci.content.isEventItem) null else ciSenderName(ci, chatInfo, ownName)
++  val header = if (name != null) "$name, $time" else time
++  return "$header\n${ciTextWithQuote(ci, chatInfo, ownName)}"
++}
++
++/**
++ * The text copied for several messages, in the order they are shown in the chat, separated by an
++ * empty line. Items that cannot be copied are skipped.
++ */
++internal fun chatItemsToText(items: List<ChatItem>, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String =
++  items.filter { canCopyChatItem(it, chatInfo.isChannel) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
++
++/**
++ * The text the multi-select toolbar puts on the clipboard for [selected].
++ */
++internal fun copyItemsText(
++  chatItems: List<ChatItem>,
++  selected: Set<Long>,
++  chatInfo: ChatInfo,
++  ownName: String?,
++  timeText: (Instant) -> String
++): String =
++  chatItemsToText(selectedChatItemsInOrder(chatItems, selected), chatInfo, ownName, timeText)
++
++// `ChatsContext.chatItems` is stored oldest first (the chat view reverses it for rendering), so keeping the
++// list order is what puts the oldest message first in the copied text.
++internal fun selectedChatItemsInOrder(chatItems: List<ChatItem>, selected: Set<Long>): List<ChatItem> =
++  chatItems.filter { selected.contains(it.id) }
++
+ @Serializable
+ sealed class CIStatus {
+   @Serializable @SerialName("sndNew") class SndNew: CIStatus()
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+index b8a014cac..a4e5bee5a 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -362,6 +362,21 @@ fun ChatView(
+                       }
+                     }
+                   },
++                  copyItems = {
++                    val itemIds = selectedChatItems.value
++                    if (itemIds != null) {
++                      val ownName = chatModel.currentUser.value?.profile?.displayName
++                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { getTimestampText(it) }
++                      // The button is enabled as soon as one item is copyable, but a selection can still
++                      // consist of items that yield nothing (deleted ones), so say so instead of silently copying "".
++                      if (text.isEmpty()) {
++                        showToast(generalGetString(MR.strings.nothing_to_copy))
++                      } else {
++                        clipboard.setText(AnnotatedString(text))
++                        showToast(generalGetString(MR.strings.copied))
++                      }
++                    }
++                  },
+                   forwardItems = {
+                     val itemIds = selectedChatItems.value
+ 
+@@ -1106,7 +1121,8 @@ fun ChatLayout(
+                     },
+                     archiveItems = { archiveItems(remoteHostId, chatInfo, selectedChatItems) },
+                     moderateItems = {},
+-                    forwardItems = {}
++                    forwardItems = {},
++                    copyItems = {}
+                   )
+                 }
+               }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+index 3f3278ee5..853049d90 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+@@ -66,6 +66,7 @@ fun SelectedItemsButtonsToolbar(
+   archiveItems: () -> Unit,
+   moderateItems: () -> Unit,
+   forwardItems: () -> Unit,
++  copyItems: () -> Unit,
+ ) {
+   val deleteEnabled = remember { mutableStateOf(false) }
+   val deleteForEveryoneEnabled = remember { mutableStateOf(false) }
+@@ -73,6 +74,7 @@ fun SelectedItemsButtonsToolbar(
+   val canModerate = remember { mutableStateOf(false) }
+   val moderateEnabled = remember { mutableStateOf(false) }
+   val forwardEnabled = remember { mutableStateOf(false) }
++  val copyEnabled = remember { mutableStateOf(false) }
+   val deleteCountProhibited = remember { mutableStateOf(false) }
+   val forwardCountProhibited = remember { mutableStateOf(false) }
+   Box {
+@@ -118,12 +120,21 @@ fun SelectedItemsButtonsToolbar(
+           tint = if (!forwardEnabled.value || forwardCountProhibited.value || chatsCtx.secondaryContextFilter != null) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
+         )
+       }
++
++      IconButton({ copyItems() }, enabled = copyEnabled.value && !deleteCountProhibited.value) {
++        Icon(
++          painterResource(MR.images.ic_content_copy),
++          stringResource(MR.strings.copy_selected_messages),
++          Modifier.size(22.dp),
++          tint = if (!copyEnabled.value || deleteCountProhibited.value) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
++        )
++      }
+     }
+     Divider(Modifier.align(Alignment.TopStart))
+   }
+   val chatItems = remember { derivedStateOf { chatsCtx.chatItems.value } }
+   LaunchedEffect(chatInfo, chatItems.value, selectedChatItems.value) {
+-    recheckItems(chatInfo, chatItems.value, selectedChatItems, deleteEnabled, deleteForEveryoneEnabled, canArchiveReports, canModerate, moderateEnabled, forwardEnabled, deleteCountProhibited, forwardCountProhibited)
++    recheckItems(chatInfo, chatItems.value, selectedChatItems, deleteEnabled, deleteForEveryoneEnabled, canArchiveReports, canModerate, moderateEnabled, forwardEnabled, copyEnabled, deleteCountProhibited, forwardCountProhibited)
+   }
+ }
+ 
+@@ -136,6 +147,7 @@ private fun recheckItems(chatInfo: ChatInfo,
+   canModerate: MutableState<Boolean>,
+   moderateEnabled: MutableState<Boolean>,
+   forwardEnabled: MutableState<Boolean>,
++  copyEnabled: MutableState<Boolean>,
+   deleteCountProhibited: MutableState<Boolean>,
+   forwardCountProhibited: MutableState<Boolean>
+ ) {
+@@ -168,6 +180,9 @@ private fun recheckItems(chatInfo: ChatInfo,
+   canArchiveReports.value = rCanArchiveReports
+   moderateEnabled.value = rModerateEnabled
+   forwardEnabled.value = rForwardEnabled
++  // Copy is offered for any selection: it skips the items that yield no text and says so when none does,
++  // so one special item never disables copying the rest of the selection.
++  copyEnabled.value = rSelectedChatItems.isNotEmpty()
+   selectedChatItems.value = rSelectedChatItems
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+index 5c12a3f77..b1fa80ee6 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+@@ -380,9 +380,39 @@ fun ChatItemView(
+               }
+             }
+ 
++            // Copy for any item outside the normal-message menu below: an event, a feature change, an E2EE
++            // info row, a call or an invitation. Only items that yield some text get it.
++            @Composable
++            fun SpecialItemCopyAction(clipboard: ClipboardManager) {
++              if (canCopyChatItem(cItem, cInfo.isChannel)) {
++                ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
++                  copyItemToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
++                  showMenu.value = false
++                })
++              }
++            }
++
+             @Composable
+             fun DeleteItemMenu() {
++              val clipboard = LocalClipboardManager.current
+               DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
++                if (cItem.canBeDeletedForSelf) {
++                  Divider()
++                  SelectItemAction(showMenu, selectChatItem)
++                }
++              }
++            }
++
++            // Menu of the special items (events, features, preferences, E2EE info, calls, invitations): they
++            // have no reply, forward, edit or reactions, but the user can still copy and select them.
++            @Composable
++            fun SpecialItemDropdownMenu() {
++              val clipboard = LocalClipboardManager.current
++              DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                ItemInfoAction(cInfo, cItem, showItemDetails, showMenu)
+                 DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
+                 if (cItem.canBeDeletedForSelf) {
+                   Divider()
+@@ -604,11 +634,11 @@ fun ChatItemView(
+               }
+             }
+ 
+-            @Composable fun CallItem(status: CICallStatus, duration: Int) {
++            @Composable fun CallItem(status: CICallStatus, duration: Int, menu: @Composable () -> Unit) {
+               CompositionLocalProvider(LocalBubbleLayout provides false) {
+                 CICallItemView(cInfo, cItem, status, duration, showTimestamp = showTimestamp, acceptCall, cInfo.timedMessagesTTL)
+               }
+-              DeleteItemMenu()
++              menu()
+             }
+ 
+             fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
+@@ -717,8 +747,8 @@ fun ChatItemView(
+                 is CIContent.RcvMsgContent -> ContentItem()
+                 is CIContent.SndDeleted -> LegacyDeletedItem()
+                 is CIContent.RcvDeleted -> LegacyDeletedItem()
+-                is CIContent.SndCall -> CallItem(c.status, c.duration)
+-                is CIContent.RcvCall -> CallItem(c.status, c.duration)
++                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
++                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
+                 is CIContent.RcvIntegrityError -> if (developerTools) {
+                   IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
+                   DeleteItemMenu()
+@@ -734,15 +764,15 @@ fun ChatItemView(
+                 }
+                 is CIContent.RcvGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvDirectEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupEventContent -> {
+                   when (c.rcvGroupEvent) {
+@@ -750,30 +780,30 @@ fun ChatItemView(
+                     is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupEventContent -> {
+                   when (c.sndGroupEvent) {
+                     is SndGroupEvent.UserPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatPreference -> {
+                   val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
+@@ -782,23 +812,23 @@ fun ChatItemView(
+                 }
+                 is CIContent.SndChatPreference -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndModerated -> DeletedItem()
+                 is CIContent.RcvModerated -> DeletedItem()
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 860516cd0..06cf10115 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -391,6 +391,12 @@
+   <string name="reply_verb">Reply</string>
+   <string name="share_verb">Share</string>
+   <string name="copy_verb">Copy</string>
++  <string name="copy_quote_with_author">[Quote: “%1$s”——%2$s]</string>
++  <string name="copy_quote">[Quote: “%1$s”]</string>
++  <string name="copy_image_placeholder">[image]</string>
++  <string name="copy_video_placeholder">[video]</string>
++  <string name="copy_voice_placeholder">[voice message]</string>
++  <string name="nothing_to_copy">Nothing to copy</string>
+   <string name="save_simplex_name_question">Save SimpleX name?</string>
+   <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
+   <string name="channel_simplex_name">Channel SimpleX name</string>
+@@ -811,6 +817,7 @@
+   <string name="no_details">no details</string>
+   <string name="add_contact">One-time invitation link</string>
+   <string name="copied">Copied to clipboard</string>
++  <string name="copy_selected_messages">Copy selected messages</string>
+ 
+   <!-- NewChatSheet -->
+   <string name="add_contact_or_create_group">Start new chat</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 8681dedc9..1ff21cd2c 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -314,6 +314,7 @@
+     <string name="alert_title_contact_connection_pending">联系人尚未连接！</string>
+     <string name="icon_descr_context">上下文图标</string>
+     <string name="copied">已复制到剪贴板</string>
++    <string name="copy_selected_messages">复制选中消息</string>
+     <string name="contact_connection_pending">连接中……</string>
+     <string name="create_group_link">创建群链接</string>
+     <string name="create_group">创建私密群</string>
+@@ -330,6 +331,12 @@
+     <string name="error_adding_members">添加成员错误</string>
+     <string name="hide_notification">隐藏</string>
+     <string name="copy_verb">复制</string>
++    <string name="copy_quote_with_author">[引用：“%1$s”——%2$s]</string>
++    <string name="copy_quote">[引用：“%1$s”]</string>
++    <string name="copy_image_placeholder">[图片]</string>
++    <string name="copy_video_placeholder">[视频]</string>
++    <string name="copy_voice_placeholder">[语音消息]</string>
++    <string name="nothing_to_copy">没有可复制的内容</string>
+     <string name="hide_verb">隐藏</string>
+     <string name="how_to">如何</string>
+     <string name="icon_descr_help">帮助</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+new file mode 100644
+index 000000000..d3e2b6d31
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+@@ -0,0 +1,269 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.helpers.generalGetString
++import chat.simplex.res.*
++import kotlinx.datetime.Instant
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class SelectedMessagesCopyTest {
++  private val ts = Instant.parse("2026-10-28T02:30:00Z")
++
++  // a deterministic timestamp renderer, the real one is localized and time-zone dependent
++  private val timeText: (Instant) -> String = { "T(${it.toEpochMilliseconds()})" }
++
++  private val renderedTs = "T(${ts.toEpochMilliseconds()})"
++
++  private fun member(displayName: String, alias: String = ""): GroupMember =
++    GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = displayName, localAlias = alias)
++    )
++
++  private fun directInfo(alias: String = "", displayName: String = "Alice"): ChatInfo.Direct =
++    ChatInfo.Direct(
++      Contact.sampleData.copy(
++        profile = Contact.sampleData.profile.copy(displayName = displayName, localAlias = alias)
++      )
++    )
++
++  private fun groupInfo(): ChatInfo.Group = ChatInfo.Group(GroupInfo.sampleData, groupChatScope = null)
++
++  private fun groupRcv(text: String, sender: GroupMember, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(sender), ts = ts, text = text)
++
++  private fun directRcv(text: String, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), ts = ts, text = text)
++
++  private fun snd(text: String, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.DirectSnd(), ts = ts, text = text)
++
++  @Test
++  fun testGroupMessageUsesLocalAlias() {
++    val ci = groupRcv("hello", member("Alice", alias = "Ali"))
++    assertEquals("Ali, $renderedTs\nhello", chatItemToText(ci, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testGroupMessageWithoutAliasUsesProfileName() {
++    val ci = groupRcv("hello", member("Alice"))
++    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testDirectMessageUsesContactAlias() {
++    val ci = directRcv("hi")
++    assertEquals("Ali, $renderedTs\nhi", chatItemToText(ci, directInfo(alias = "Ali"), "Me", timeText))
++  }
++
++  @Test
++  fun testDirectMessageWithoutAliasUsesContactName() {
++    val ci = directRcv("hi")
++    assertEquals("Alice, $renderedTs\nhi", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnDirectMessageUsesOwnName() {
++    assertEquals("Me, $renderedTs\nhi", chatItemToText(snd("hi"), directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnGroupMessageUsesOwnMemberNameOfThatGroup() {
++    // the per-group profile name wins over the main profile name, because that is what the chat shows
++    assertEquals("alice, $renderedTs\nhi", chatItemToText(sndFor(1, "hi"), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnGroupMessageFallsBackToOwnNameWithoutMembership() {
++    val membershipWithoutName = GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = "")
++    )
++    val groupWithoutName = ChatInfo.Group(GroupInfo.sampleData.copy(membership = membershipWithoutName), null)
++    assertEquals("Me, $renderedTs\nhi", chatItemToText(sndFor(1, "hi"), groupWithoutName, "Me", timeText))
++  }
++
++  @Test
++  fun testNoteMessageUsesOwnName() {
++    val note = ChatItem.getSampleData(id = 1, dir = CIDirection.LocalSnd(), ts = ts, text = "note")
++    assertEquals("Me, $renderedTs\nnote", chatItemToText(note, ChatInfo.Local.sampleData, "Me", timeText))
++  }
++
++  @Test
++  fun testSendTimeIsUsedNotReceiveTime() {
++    // createdAt is the receive time, itemTs is the send time
++    val ci = groupRcv("hello", member("Alice", alias = "Ali")).copy(
++      meta = groupRcv("hello", member("Alice")).meta.copy(
++        itemTs = ts,
++        createdAt = Instant.parse("2027-01-01T00:00:00Z")
++      )
++    )
++    assertTrue(chatItemToText(ci, groupInfo(), "Me", timeText).contains(renderedTs))
++    assertFalse(chatItemToText(ci, groupInfo(), "Me", timeText).contains("T(1798761600000)"))
++  }
++
++  @Test
++  fun testSeveralMessagesAreSeparatedByABlankLineInConversationOrder() {
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = sndFor(3, "three")
++    val text = chatItemsToText(listOf(first, second, third), groupInfo(), "Me", timeText)
++    assertEquals("Alice, $renderedTs\none\n\nBob, $renderedTs\ntwo\n\nalice, $renderedTs\nthree", text)
++  }
++
++  private fun sndFor(id: Long, text: String): ChatItem =
++    ChatItem.getSampleData(id = id, dir = CIDirection.GroupSnd(), ts = ts, text = text)
++
++  @Test
++  fun testDeletedMessageIsSkipped() {
++    val alive = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "alive")
++    val deleted = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "dead", itemDeleted = CIDeleted.Deleted(null))
++    assertEquals("Alice, $renderedTs\nalive", chatItemsToText(listOf(alive, deleted), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testFileMessageIsCopiedAsItsName() {
++    val ci = ChatItem.getFileMsgContentSample(id = 1, fileName = "report.pdf")
++    assertEquals("Alice, ${getTimestampTextOf(ci)}\nreport.pdf", chatItemToText(ci, directInfo(), "Me", { getTimestampTextOf(ci) }))
++  }
++
++  private fun getTimestampTextOf(ci: ChatItem): String = "T(${ci.meta.itemTs.toEpochMilliseconds()})"
++
++  @Test
++  fun testEmptySelectionIsEmptyText() {
++    assertEquals("", chatItemsToText(emptyList(), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testCanCopyChatItem() {
++    assertTrue(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv())))
++    assertFalse(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))))
++    // a special item yields the description the chat shows, so it is copyable too
++    assertTrue(canCopyChatItem(connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))))
++    assertFalse(canCopyChatItem(ChatItem.getSampleData(id = ChatItem.TEMP_LIVE_CHAT_ITEM_ID, dir = CIDirection.DirectRcv(), itemLive = true)))
++  }
++
++  // --- special items: events, features, media without text ---
++
++  private fun eventCi(id: Long = 1, dir: CIDirection = CIDirection.DirectRcv(), content: CIContent, ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = dir,
++      meta = CIMeta.getSample(id, ts, content.text, CIStatus.RcvRead()),
++      content = content,
++      quotedItem = null,
++      reactions = listOf(),
++      file = null
++    )
++
++  private fun connEventCi(event: RcvConnEvent, ts: Instant = this.ts): ChatItem =
++    eventCi(content = CIContent.RcvConnEventContent(event), ts = ts)
++
++  private fun groupEventCi(event: RcvGroupEvent, sender: GroupMember, id: Long = 1): ChatItem =
++    eventCi(id = id, dir = CIDirection.GroupRcv(sender), content = CIContent.RcvGroupEventContent(event))
++
++  @Test
++  fun testConnectionEventIsCopiedWithTimeOnly() {
++    // an own event has no sender in the chat, the copy must not invent one
++    val ci = connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))
++    val text = chatItemToText(ci, directInfo(), "Me", timeText)
++    assertEquals("$renderedTs\n${generalGetString(MR.strings.conn_event_ratchet_sync_required)}", text)
++  }
++
++  @Test
++  fun testGroupEventKeepsTheMemberNameTheChatShows() {
++    // "已连接" / "Connected" alone says nothing, the chat prefixes the member name
++    val ci = groupEventCi(RcvGroupEvent.MemberConnected(), member("Alice", alias = "Ali"))
++    val text = chatItemToText(ci, groupInfo(), "Me", timeText)
++    assertEquals("$renderedTs\nAli ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testSpecialItemInSelectionNoLongerBlocksTheOthers() {
++    // the bug: one non-message item used to disable the whole copy action
++    val message = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "hello")
++    val event = groupEventCi(RcvGroupEvent.MemberConnected(), member("Bob", alias = "Bob"), id = 2)
++    val text = copyItemsText(listOf(message, event), setOf(1L, 2L), groupInfo(), "Me", timeText)
++    assertEquals("Alice, $renderedTs\nhello\n\n$renderedTs\nBob ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testImageWithoutCaptionIsCopiedAsPlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testImageWithCaptionKeepsTheCaptionUnderThePlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("look at this", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}\nlook at this", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testVideoAndVoicePlaceholders() {
++    val video = fileCi(MsgContent.MCVideo("", image = "data", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_video_placeholder)}", chatItemToText(video, directInfo(), "Me", timeText))
++    val voice = fileCi(MsgContent.MCVoice("", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_voice_placeholder)}", chatItemToText(voice, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testTextMessageIsCopiedExactlyAsBefore() {
++    val ci = directRcv("hello")
++    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testNothingToCopyTextIsEmpty() {
++    // a selection of deleted items yields nothing, the view shows a toast for it
++    val deleted = ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))
++    assertEquals("", copyItemsText(listOf(deleted), setOf(1L), directInfo(), "Me", timeText))
++  }
++
++  private fun fileCi(mc: MsgContent): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(1, ts, mc.text, CIStatus.RcvRead()),
++      content = CIContent.RcvMsgContent(mc),
++      quotedItem = null,
++      reactions = listOf(),
++      file = CIFile.getSample(fileName = "file.bin", fileSize = 100, fileStatus = CIFileStatus.RcvComplete)
++    )
++
++  @Test
++  fun testSelectionKeepsTheOldestFirstOrderOfChatItems() {
++    // ChatsContext.chatItems is stored oldest first, the selection must not reorder it
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = ChatItem.getSampleData(id = 3, dir = CIDirection.GroupRcv(member("Carol")), ts = ts, text = "three")
++    val selected = setOf(1L, 2L, 3L)
++    val ordered = selectedChatItemsInOrder(listOf(first, second, third), selected)
++    assertEquals(listOf(1L, 2L, 3L), ordered.map { it.id })
++    assertEquals("Alice, $renderedTs\none\n\nBob, $renderedTs\ntwo\n\nCarol, $renderedTs\nthree", chatItemsToText(ordered, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testSelectionSkipsUnselectedItemsAndKeepsOrder() {
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = ChatItem.getSampleData(id = 3, dir = CIDirection.GroupRcv(member("Carol")), ts = ts, text = "three")
++    // a Set has no order of its own, the result follows the list, so the oldest selected message comes first
++    assertEquals(listOf(1L, 3L), selectedChatItemsInOrder(listOf(first, second, third), setOf(3L, 1L)).map { it.id })
++    assertEquals(emptyList(), selectedChatItemsInOrder(listOf(first, second, third), emptySet()))
++  }
++
++  @Test
++  fun testSenderNameForOwnAndReceivedItems() {
++    val chatInfo = directInfo(alias = "Ali")
++    assertEquals("Me", ciSenderName(snd("hi"), chatInfo, "Me"))
++    assertEquals("Me", ciSenderName(ChatItem.getSampleData(dir = CIDirection.LocalSnd(), text = "note"), chatInfo, "Me"))
++    assertEquals("Me", ciSenderName(ChatItem.getSampleData(dir = CIDirection.LocalRcv(), text = "note"), chatInfo, "Me"))
++    assertEquals("Ali", ciSenderName(directRcv("hi"), chatInfo, "Me"))
++    assertEquals("alice", ciSenderName(sndFor(1, "hi"), groupInfo(), "Me"))
++    // channel posts and other system-like directions have no sender name
++    assertNull(ciSenderName(ChatItem.getSampleData(dir = CIDirection.ChannelRcv(), text = "post"), chatInfo, "Me"))
++  }
++}
