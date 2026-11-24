@@ -43,7 +43,7 @@ There are 3 medium and 1 low severity findings, all of which require a high diff
 
 3 of these issues are improved in v6.1, and the remaining issues are accepted. Below we are commenting on these findings in detail, and also on the released improvements. 
 
-The full cryptographic design review is available [here](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/SimpleX_Design_Review_2024_Summary_Report_12_08_2024.pdf).
+The full cryptographic design review is available [here](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/SimpleX_Design_Review_2024_Summary_Report_12_08_2024.pdf).
 
 We are very thankful to Trail of Bits and their engineers for their work identifying these issues and helping us make SimpleX Chat more secure.
 
@@ -51,7 +51,7 @@ We are very thankful to Trail of Bits and their engineers for their work identif
 
 #### Protocols specifications (informational)
 
-The review finding #1 is that the protocols specification is informal. We addressed [reported](https://github.com/simplex-chat/simplexmq/commit/7b6c86c6c1093cdae5ad2ee566655828076bc25c) [inconsistencies](https://github.com/simplex-chat/simplex-chat/commit/1cb3c25478db0f2a42c943f7469f5f9f75752a27), and we accept that we need to improve specification beyond verbose descriptions and ABNF syntax specification, and add algebraic notations and sequence diagrams. Having said that, the current specification correctly describes the implemented protocol, without any contradictions.
+The review finding #1 is that the protocols specification is informal. We addressed [reported](https://github.com/simplex-chat/simplexmq/commit/7b6c86c6c1093cdae5ad2ee566655828076bc25c) [inconsistencies](https://github.com/Jimmy32767255/Simplex-Chat-Jim/commit/1cb3c25478db0f2a42c943f7469f5f9f75752a27), and we accept that we need to improve specification beyond verbose descriptions and ABNF syntax specification, and add algebraic notations and sequence diagrams. Having said that, the current specification correctly describes the implemented protocol, without any contradictions.
 
 #### User-correlating attacks via introduced latency or via GET command of messaging protocol (medium and low severity)
 
@@ -86,7 +86,7 @@ XRCP protocol is used for connecting desktop and mobile. There are two findings 
 
 SHA256 is now [replaced with SHA3-256](https://github.com/simplex-chat/simplexmq/pull/1302/files), as was [recommended](https://www.ietf.org/archive/id/draft-josefsson-ntruprime-hybrid-01.html) by the internet draft about hybrid key agreement that XRCP uses.
 
-Even though XRCP sessions are short lived, and usually the connection happens over local network, we added forward secrecy to XRCP sessions [here](https://github.com/simplex-chat/simplexmq/pull/1328/files) and [here](https://github.com/simplex-chat/simplex-chat/pull/4926/files) &mdash; each request from desktop app to mobile app is now encrypted with a new key derived from chain ratchets. This improves security of this connection.
+Even though XRCP sessions are short lived, and usually the connection happens over local network, we added forward secrecy to XRCP sessions [here](https://github.com/simplex-chat/simplexmq/pull/1328/files) and [here](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/4926/files) &mdash; each request from desktop app to mobile app is now encrypted with a new key derived from chain ratchets. This improves security of this connection.
 
 We believe that it is unnecessary to have in-session break-in recovery in XRCP protocol, as there is break-in recovery between the sessions.
 
@@ -165,7 +165,7 @@ Some links to answer the most common questions:
 
 [What are the risks to have identifiers assigned to the users](./20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md#why-having-users-identifiers-is-bad-for-the-users).
 
-[Technical details and limitations](https://github.com/simplex-chat/simplex-chat#privacy-and-security-technical-details-and-limitations).
+[Technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#privacy-and-security-technical-details-and-limitations).
 
 [Frequently asked questions](../docs/FAQ.md).
 
@@ -183,7 +183,7 @@ Our pledge to our users is that SimpleX protocols are and will remain open, and 
 
 Your donations help us raise more funds &mdash; any amount, even the price of the cup of coffee, makes a big difference for us.
 
-See [this section](https://github.com/simplex-chat/simplex-chat/tree/master#help-us-with-donations) for the ways to donate.
+See [this section](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/master#help-us-with-donations) for the ways to donate.
 
 Thank you,
 

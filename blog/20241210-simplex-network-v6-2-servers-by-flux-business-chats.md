@@ -36,7 +36,7 @@ When both SimpleX Chat and Flux servers are enabled, the app will use servers of
 
 Read more about why SimpleX network benefits from multiple operators in [our previous post](./20241125-servers-operated-by-flux-true-privacy-and-decentralization-for-all-users.md).
 
-You can also read about our plan [how network operators will make money](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/rfcs/2024-04-26-commercial-model.md), while continuing to protect users privacy, based on network design rather than on trust to operators, and without any cryptocurrency emission.
+You can also read about our plan [how network operators will make money](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/rfcs/2024-04-26-commercial-model.md), while continuing to protect users privacy, based on network design rather than on trust to operators, and without any cryptocurrency emission.
 
 ### Business chats
 
@@ -92,7 +92,7 @@ Some links to answer the most common questions:
 
 [What are the risks to have identifiers assigned to the users](./20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md#why-having-users-identifiers-is-bad-for-the-users).
 
-[Technical details and limitations](https://github.com/simplex-chat/simplex-chat#privacy-and-security-technical-details-and-limitations).
+[Technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#privacy-and-security-technical-details-and-limitations).
 
 [Frequently asked questions](../docs/FAQ.md).
 
@@ -110,7 +110,7 @@ Our pledge to our users is that SimpleX protocols are and will remain open, and 
 
 Your donations help us raise more funds &mdash; any amount, even the price of the cup of coffee, makes a big difference for us.
 
-See [this section](https://github.com/simplex-chat/simplex-chat/#please-support-us-with-your-donations) for the ways to donate.
+See [this section](https://github.com/Jimmy32767255/Simplex-Chat-Jim/#please-support-us-with-your-donations) for the ways to donate.
 
 Thank you,
 

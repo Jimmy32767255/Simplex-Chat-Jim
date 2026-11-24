@@ -20,7 +20,7 @@ What's new in v5.8:
 - [group improvements](#group-improvements) - reduced traffic and additional preferences.
 - improved networking, message and file delivery.
 
-Also, we added Persian interface language to the Android and desktop apps, thanks to [our users and Weblate](https://github.com/simplex-chat/simplex-chat#help-translating-simplex-chat).
+Also, we added Persian interface language to the Android and desktop apps, thanks to [our users and Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim#help-translating-simplex-chat).
 
 ## Private message routing
 
@@ -144,7 +144,7 @@ Some links to answer the most common questions:
 
 [What are the risks to have identifiers assigned to the users](./20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md#why-having-users-identifiers-is-bad-for-the-users).
 
-[Technical details and limitations](https://github.com/simplex-chat/simplex-chat#privacy-and-security-technical-details-and-limitations).
+[Technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#privacy-and-security-technical-details-and-limitations).
 
 [Frequently asked questions](../docs/FAQ.md).
 
@@ -162,7 +162,7 @@ Our pledge to our users is that SimpleX protocols are and will remain open, and 
 
 Your donations help us raise more funds – any amount, even the price of the cup of coffee, makes a big difference for us.
 
-See [this section](https://github.com/simplex-chat/simplex-chat/tree/master#help-us-with-donations) for the ways to donate.
+See [this section](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/master#help-us-with-donations) for the ways to donate.
 
 Thank you,
 

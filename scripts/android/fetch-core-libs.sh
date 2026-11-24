@@ -36,7 +36,7 @@ install_arch() {
   local apk_arch="$1"
   local abi="$2"
   local apk="$work_dir/simplex-$apk_arch.apk"
-  local url="https://github.com/simplex-chat/simplex-chat/releases/download/v$version/simplex-$apk_arch.apk"
+  local url="https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v$version/simplex-$apk_arch.apk"
 
   if [ ! -f "$apk" ]; then
     echo "Downloading $url"

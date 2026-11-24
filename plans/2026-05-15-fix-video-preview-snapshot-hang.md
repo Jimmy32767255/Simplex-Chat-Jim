@@ -1,6 +1,6 @@
 # Desktop: video playback hangs after a preview snapshot stalls
 
-Branch: `nd/fix-video` · final code commit `4c7073bdc` · PR [#6983](https://github.com/simplex-chat/simplex-chat/pull/6983).
+Branch: `nd/fix-video` · final code commit `4c7073bdc` · PR [#6983](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6983).
 
 ## 1. Problem statement
 
@@ -14,7 +14,7 @@ On Desktop with several videos in a chat, clicking the play button on the second
 ... main video output error: Failed to grab a snapshot
 ```
 
-The bug appeared after PR [#6924](https://github.com/simplex-chat/simplex-chat/pull/6924) (`ab2d03630`), which switched the preview helper player from the shared `vlcFactory` to a dedicated `vlcPreviewFactory` with `--avcodec-hw=none`. Hardware-accelerated decoding had previously masked the underlying fragility. Scope: Desktop only.
+The bug appeared after PR [#6924](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6924) (`ab2d03630`), which switched the preview helper player from the shared `vlcFactory` to a dedicated `vlcPreviewFactory` with `--avcodec-hw=none`. Hardware-accelerated decoding had previously masked the underlying fragility. Scope: Desktop only.
 
 ## 2. Root cause
 

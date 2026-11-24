@@ -51,8 +51,8 @@ echo -e "trust\n5\ny\nquit" | gpg --command-fd 0 --edit-key build@simplex.chat
 Download the file with executable hashes and the signature. For example, to verify the `v6.5.0-beta.3` release:
 
 ```sh
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/_sha256sums.asc'
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/_sha256sums'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/_sha256sums.asc'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/_sha256sums'
 ```
 
 Verify the signature:
@@ -66,10 +66,10 @@ gpg --verify _sha256sums.asc _sha256sums
 Download the APK files and signatures. For example, to verify the `v6.5.0-beta.3` release:
 
 ```sh
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/simplex-aarch64.apk'
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/_simplex-aarch64.apk.asc'
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/simplex-armv7a.apk'
-curl -LO 'https://github.com/simplex-chat/simplex-chat/releases/download/v6.5.0-beta.3/_simplex-armv7a.apk.asc'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/simplex-aarch64.apk'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/_simplex-aarch64.apk.asc'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/simplex-armv7a.apk'
+curl -LO 'https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v6.5.0-beta.3/_simplex-armv7a.apk.asc'
 ```
 
 Verify the signatures:
@@ -132,7 +132,7 @@ To reproduce the build you must have:
 1. Download script:
 
    ```sh
-   curl -LO 'https://raw.githubusercontent.com/simplex-chat/simplex-chat/refs/heads/master/scripts/simplex-chat-reproduce-builds.sh'
+   curl -LO 'https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/refs/heads/master/scripts/simplex-chat-reproduce-builds.sh'
    ```
 
 2. Make it executable:
@@ -178,7 +178,7 @@ In addition to basic requirements, Android build will:
 1. Download script:
 
    ```sh
-   curl -LO 'https://raw.githubusercontent.com/simplex-chat/simplex-chat/refs/heads/master/scripts/simplex-chat-reproduce-builds-android.sh'
+   curl -LO 'https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/refs/heads/master/scripts/simplex-chat-reproduce-builds-android.sh'
    ```
 
 2. Make it executable:

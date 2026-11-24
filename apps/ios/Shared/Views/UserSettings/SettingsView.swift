@@ -510,7 +510,7 @@ struct SettingsView: View {
 
             Section(header: Text("Support the project").foregroundColor(theme.colors.secondary)) {
                 settingsRow("keyboard", color: theme.colors.secondary) {
-                    ExternalLink("Contribute", destination: URL(string: "https://github.com/simplex-chat/simplex-chat#contribute")!)
+                    ExternalLink("Contribute", destination: URL(string: "https://github.com/Jimmy32767255/Simplex-Chat-Jim#contribute")!)
                 }
                 settingsRow("star", color: theme.colors.secondary) {
                     Button("Rate the app") {
@@ -519,7 +519,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                ExternalLink(destination: URL(string: "https://github.com/simplex-chat/simplex-chat")!) {
+                ExternalLink(destination: URL(string: "https://github.com/Jimmy32767255/Simplex-Chat-Jim")!) {
                     ZStack(alignment: .leading) {
                         Image(colorScheme == .dark ? "github_light" : "github")
                             .resizable()

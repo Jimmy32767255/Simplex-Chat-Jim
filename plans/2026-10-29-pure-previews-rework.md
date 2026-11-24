@@ -2,7 +2,7 @@
 
 Date: 2026-10-29.
 
-Pull request: https://github.com/simplex-chat/simplex-chat/pull/7938. Branch: ep/pure-previews.
+Pull request: https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/7938. Branch: ep/pure-previews.
 
 The branch had 109 preview-only parameters, each marked `// do not pass`, in 65 files. All are removed. Previews run master's code, except three views split into a loader and a layout, and one environment value for the QR picture.
 

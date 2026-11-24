@@ -66,7 +66,7 @@ function replaceLink(link, _env) {
     linkFile = linkFile.replace('/website/src', '')
     if (fs.existsSync(linkFile)) {
       // this condition works if the link is a valid project file
-      const githubUrl = "https://github.com/simplex-chat/simplex-chat/blob/stable"
+      const githubUrl = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable"
       const repoRoot = hostFile.slice(0, hostFile.indexOf('/website/src'))
       const repoPath = linkFile.slice(repoRoot.length)
       return `${githubUrl}${repoPath}`

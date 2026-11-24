@@ -24,7 +24,7 @@ permalink: "/blog/20250729-simplex-chat-v6-4-1-welcome-contacts-protect-groups-a
 
 Also, we added 3 new interface languages to Android and desktop apps: Indonesian, Romanian and Vietnamese.
 
-Huge thanks to our users who [contributed translations](https://github.com/simplex-chat/simplex-chat#help-translating-simplex-chat).
+Huge thanks to our users who [contributed translations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#help-translating-simplex-chat).
 
 ## What's new in v6.4.1
 
@@ -98,7 +98,7 @@ We improved networking layer by increasing request timeouts for all background r
 The app security depends on security of its components and its build process, and many of these components are created by third parties. In this version we improved the build process to control the upgrades of these components:
 - all 3rd party GitHub actions used during the build are now moved to [the forks we control](https://github.com/simplex-chat?q=action&type=fork&sort=name) - it prevents supply chain attacks via build actions.
 - we now build VLC library for all platforms from the source code ourselves, in [this repository](https://github.com/simplex-chat/vlc).
-- SQLCipher and [Haskell dependencies](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/dependencies/HASKELL.md) versions were already "locked" prior to this version.
+- SQLCipher and [Haskell dependencies](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/dependencies/HASKELL.md) versions were already "locked" prior to this version.
 
 **Automatic virus scanning**
 
@@ -108,11 +108,11 @@ You can see the scan results [here](https://github.com/simplex-chat/simplex-viru
 
 **Reproducible builds**
 
-In addition to [server builds](https://github.com/simplex-chat/simplexmq/releases/tag/v6.4.1) that were reproducible since v6.3, the builds of Linux CLI and desktop apps are now reproducible too. You can build Linux apps from source using [this script](https://github.com/simplex-chat/simplex-chat/blob/master/scripts/simplex-chat-reproduce-builds.sh).
+In addition to [server builds](https://github.com/simplex-chat/simplexmq/releases/tag/v6.4.1) that were reproducible since v6.3, the builds of Linux CLI and desktop apps are now reproducible too. You can build Linux apps from source using [this script](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/scripts/simplex-chat-reproduce-builds.sh).
 
 *Please note*: Linux package upgrades may change the build.
 
-Stable builds of Linux apps are now independently reproduced and [signed by our and Flux teams](https://github.com/simplex-chat/simplex-chat/releases/tag/v6.4.1) - it verifies the integrity of GitHub builds.
+Stable builds of Linux apps are now independently reproduced and [signed by our and Flux teams](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/tag/v6.4.1) - it verifies the integrity of GitHub builds.
 
 Huge thanks to [Flux](https://runonflux.com/) for doing that and for providing their servers via the app.
 
@@ -124,7 +124,7 @@ Some links to answer the most common questions:
 
 [What are the risks to have identifiers assigned to the users](./20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md#why-having-users-identifiers-is-bad-for-the-users).
 
-[Technical details and limitations](https://github.com/simplex-chat/simplex-chat#privacy-and-security-technical-details-and-limitations).
+[Technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#privacy-and-security-technical-details-and-limitations).
 
 [Frequently asked questions](../docs/FAQ.md).
 
@@ -142,7 +142,7 @@ Our pledge to our users is that SimpleX protocols are and will remain open, and 
 
 Your donations help us raise more funds &mdash; any amount, even the price of the cup of coffee, makes a big difference for us.
 
-See [this section](https://github.com/simplex-chat/simplex-chat/#please-support-us-with-your-donations) for the ways to donate.
+See [this section](https://github.com/Jimmy32767255/Simplex-Chat-Jim/#please-support-us-with-your-donations) for the ways to donate.
 
 Thank you,
 

@@ -18,7 +18,7 @@ permalink: "/blog/20250308-simplex-chat-v6-3-new-user-experience-safety-in-publi
 - [better chat navigation](#better-chat-navigation): [organize chats into lists](#organize-chats-into-lists) and [jump to found and forwarded messages](#jump-to-found-and-forwarded-messages).
 - [privacy and security improvements](#privacy-and-security-improvements): [chat retention period](#set-message-retention-period-in-chats) and [private media file names](#private-media-file-names).
 
-Also, we added Catalan interface language to Android and desktop apps, thanks to [our users and Weblate](https://github.com/simplex-chat/simplex-chat#help-translating-simplex-chat).
+Also, we added Catalan interface language to Android and desktop apps, thanks to [our users and Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim#help-translating-simplex-chat).
 
 The last but not the least - [server builds are now reproducible](#reproducible-server-builds).
 
@@ -161,7 +161,7 @@ Some links to answer the most common questions:
 
 [What are the risks to have identifiers assigned to the users](./20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md#why-having-users-identifiers-is-bad-for-the-users).
 
-[Technical details and limitations](https://github.com/simplex-chat/simplex-chat#privacy-and-security-technical-details-and-limitations).
+[Technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim#privacy-and-security-technical-details-and-limitations).
 
 [Frequently asked questions](../docs/FAQ.md).
 
@@ -179,7 +179,7 @@ Our pledge to our users is that SimpleX protocols are and will remain open, and 
 
 Your donations help us raise more funds &mdash; any amount, even the price of the cup of coffee, makes a big difference for us.
 
-See [this section](https://github.com/simplex-chat/simplex-chat/#please-support-us-with-your-donations) for the ways to donate.
+See [this section](https://github.com/Jimmy32767255/Simplex-Chat-Jim/#please-support-us-with-your-donations) for the ways to donate.
 
 Thank you,
 

@@ -184,7 +184,7 @@ The blog post with the announcement is coming on 3/23/2024.
 - do not share contact address in member profile.
 - many fixes!
 
-Also, we added Hungarian (Android only) and Turkish interface - thanks to the users and Weblate (https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat).
+Also, we added Hungarian (Android only) and Turkish interface - thanks to the users and Weblate (https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat).
 
 ## v5.4
 
@@ -278,7 +278,7 @@ Also, the users have added Japanese and Portuguese (Brazil) interfaces (the latt
 - support for IPv6 server addresses.
 - configurable SOCKS proxy host and port in Android app.
 
-Also we added Polish interface language – [thanks to the users and Weblate](https://github.com/simplex-chat/simplex-chat#help-translating-simplex-chat).
+Also we added Polish interface language – [thanks to the users and Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim#help-translating-simplex-chat).
 
 See more details in this post: https://simplex.chat/blog/20230422-simplex-chat-vision-funding-v5-videos-files-passcode.html
 
@@ -380,7 +380,7 @@ Changes:
 Local database encryption with passphrase on iOS, Android, Linux, Mac!
 
 Mobile apps:
-- configurable WebRTC ICE servers - see https://github.com/simplex-chat/simplex-chat/blob/stable/docs/WEBRTC.md
+- configurable WebRTC ICE servers - see https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/WEBRTC.md
 - improved stability of establishing direct and group connections, files transfers and message reception.
 - support for animated images on Android
 - German language UI
@@ -436,7 +436,7 @@ Mobile clients:
 - export and import of chat database, allowing to move the chat profile to another device,
 - improved privacy and performance of the protocol.
 
-Please see [this post](https://github.com/simplex-chat/simplex-chat/blob/stable/blog/20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md) for more details.
+Please see [this post](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/blog/20220711-simplex-chat-v3-released-ios-notifications-audio-video-calls-database-export-import-protocol-improvements.md) for more details.
 
 ## v2.2
 
@@ -477,7 +477,7 @@ Changes:
 - The new protocol to exchange files, in preparation to support images, files and groups in mobile apps. It makes sending files to groups much more efficient, and allows attaching files to the text messages. This version is backwards and forwards compatible, so you can exchange the files with the previous version. It will not be possible to receive the files sent from the next version (1.7) in the previous version (1.5) - please upgrade.
 - **Up arrow** key in the terminal can be used to edit the last message you sent.
 - CLI option to execute a single command / send one message, e.g. to use in CI to notify about the build completion, or for any other scenario.
-- Library support + [chat bot examples](https://github.com/simplex-chat/simplex-chat/tree/stable/apps) to create SimpleX Chat chat bots.
+- Library support + [chat bot examples](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/apps) to create SimpleX Chat chat bots.
 
 ## v1.5
 
@@ -534,7 +534,7 @@ Changes:
 
 ### The most private and secure chat and application platform
 
-We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) is our first application, a messaging application built on the SimpleX platform.
+We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/Jimmy32767255/Simplex-Chat-Jim) is our first application, a messaging application built on the SimpleX platform.
 
 ### What is SimpleX?
 
@@ -548,5 +548,5 @@ Performance and space efficiency improvements - protocol overhead is reduced fro
 
 Shorter invitation and contact links due to switching from long RSA to much shorter Curve448/25519 keys - for example, you can connect to the team via [team's SimpleX Chat contact address](https://simplex.chat/contact#/?v=1&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FK1rslx-m5bpXVIdMZg9NLUZ_8JBm8xTt%23MCowBQYDK2VuAyEALDeVe-sG8mRY22LsXlPgiwTNs9dbiLrNuA7f3ZMAJ2w%3D) (you need to use it in terminal app) or just by using `/simplex` command in the chat.
 
-This [this post](https://github.com/simplex-chat/simplex-chat/blob/master/blog/20220112-simplex-chat-v1-released.md) for more information.
+This [this post](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/blog/20220112-simplex-chat-v1-released.md) for more information.
 

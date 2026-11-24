@@ -1,6 +1,6 @@
 # Package releases
 
-Repository: simplex-chat/simplex-chat.
+Repository: Jimmy32767255/Simplex-Chat-Jim.
 Prerequisite: PR #7750 merged; master runs are not cancelled.
 Scope: releases in simplex-chat-libs, npm and PyPI.
 App releases (`v*` tags in simplex-chat): unchanged.

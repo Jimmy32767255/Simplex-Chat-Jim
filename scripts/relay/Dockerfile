@@ -36,7 +36,7 @@ RUN cabal update || { sleep 5; cabal update; } || { sleep 20; cabal update; }
 ARG CHAT_REF
 WORKDIR /project
 RUN git init -q . \
-    && git remote add origin https://github.com/simplex-chat/simplex-chat \
+    && git remote add origin https://github.com/Jimmy32767255/Simplex-Chat-Jim \
     && git fetch -q --depth 1 origin "${CHAT_REF}" \
     && git checkout -q FETCH_HEAD
 

@@ -118,4 +118,4 @@ let r' = (record :: Record) {field = value}
 import Control.Monad
 ```
 
-[Ten PR](https://github.com/simplex-chat/simplex-chat/pull/2975/files) opisuje wszystkie różnice.
+[Ten PR](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/2975/files) opisuje wszystkie różnice.

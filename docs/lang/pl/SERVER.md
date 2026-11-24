@@ -24,7 +24,7 @@ _Uwaga_: gdy zmienisz serwery w ustawieniach aplikacji, wpłynie to tylko na to,
    - Półautomatyczna instalacja:
      - [Oficjalny skrypt instalacyjny](https://github.com/simplex-chat/simplexmq#using-installation-script)
      - [Kontener Dockera](https://github.com/simplex-chat/simplexmq#using-docker)
-     - [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+     - [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
 
 Instalacja ręczna wymaga kilku kroków wstępnych:
 
@@ -460,7 +460,7 @@ Aby zaktualizować smp-server do najnowszej wersji, wybierz metodę instalacji i
           simplexchat/smp-server:latest
         ```
 
-   - [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+   - [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
      1. Pobierz najnowsze obrazy:
         ```sh
         docker-compose --project-directory /etc/docker/compose/simplex pull

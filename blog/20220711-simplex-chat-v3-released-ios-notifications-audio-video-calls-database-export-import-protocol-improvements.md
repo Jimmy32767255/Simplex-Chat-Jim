@@ -67,7 +67,7 @@ All these changes did not affect backward compatibility - if your contact has th
 
 ## SimpleX platform
 
-We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) is our first application, a messaging application built on the SimpleX platform.
+We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/Jimmy32767255/Simplex-Chat-Jim) is our first application, a messaging application built on the SimpleX platform.
 
 ### The first (and we believe the only) messaging platform without user identifiers of any kind - 100% private by design!
 

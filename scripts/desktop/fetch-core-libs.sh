@@ -41,7 +41,7 @@ esac
 libs_dir="$repo_root/apps/multiplatform/common/src/commonMain/cpp/desktop/libs/linux-$deb_arch"
 work_dir="$repo_root/apps/multiplatform/build/dl/core-$version-$deb_arch"
 deb="$work_dir/simplex-desktop.deb"
-url="https://github.com/simplex-chat/simplex-chat/releases/download/v$version/simplex-desktop-ubuntu-24_04-$deb_arch.deb"
+url="https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v$version/simplex-desktop-ubuntu-24_04-$deb_arch.deb"
 
 mkdir -p "$work_dir"
 if [ ! -f "$deb" ]; then

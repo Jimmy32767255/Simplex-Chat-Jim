@@ -1,6 +1,6 @@
 # Fix overlapping warning texts after finalizing migration
 
-Branch: `nd/fix-migrate-text` · regression from PR [#6777](https://github.com/simplex-chat/simplex-chat/pull/6777) (`df5ea3d46`, new settings section design).
+Branch: `nd/fix-migrate-text` · regression from PR [#6777](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6777) (`df5ea3d46`, new settings section design).
 
 ## 1. Problem statement
 

@@ -69,7 +69,7 @@
     "see-here": "見此",
     "privacy-matters-overlay-card-3-p-4": "僅使用端對端加密的通訊工具是不夠的，我們都應使用能保護個人網路隱私的通訊工具。",
     "hero-overlay-card-1-p-1": "很多用戶問： <em>如果 SimpleX 沒有用戶標識符，它何以知道向何處傳送訊息？</em>",
-    "simplex-unique-overlay-card-4-p-2": "SimpleX網路使用<a href='https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md' target='_blank' rel='noopener'>開源協議</a>並提供<a href='https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-client/typescript' target='_blank' rel='noopener'>開發包以編寫聊天機器人</a>，允許使用者透過SimpleX Chat應用程式與服務互動&mdash;我們非常期待看到您的SimpleX服務之作！",
+    "simplex-unique-overlay-card-4-p-2": "SimpleX網路使用<a href='https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md' target='_blank' rel='noopener'>開源協議</a>並提供<a href='https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-client/typescript' target='_blank' rel='noopener'>開發包以編寫聊天機器人</a>，允許使用者透過SimpleX Chat應用程式與服務互動&mdash;我們非常期待看到您的SimpleX服務之作！",
     "hero-overlay-card-1-p-2": "為傳送訊息，SimpleX 使用消息佇列中的臨時匿名標識符對，每連線各異，而不像其他網路一樣使用用戶ID&mdash; SimpleX 沒有長期標識符。",
     "privacy-matters-overlay-card-3-p-2": "最令人震驚的故事之一是 <a href='https://en.wikipedia.org/wiki/Mohamedou_Ould_Slahi' target='_blank' rel='noopener'>Mohamedou Ould Salahi</a> 的經歷，描述於他的回憶錄中，並在《The Mauritanian movie》中呈現。他在未經審訊的情況下被送進關塔納摩集中營，並在那裏遭受了長達 15 年的酷刑，原因是他被懷疑參與了 9/11 襲擊事件，而此前 10 年他一直住在德國。",
     "simplex-private-2-title": "伺服器附加加密層",

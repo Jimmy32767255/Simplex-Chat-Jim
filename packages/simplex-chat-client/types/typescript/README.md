@@ -6,7 +6,7 @@ It is used in [simplex-chat](https://www.npmjs.com/package/simplex-chat) Node.js
 
 SimpleX Chat core: 7.1.5.0
 
-[API reference](https://github.com/simplex-chat/simplex-chat/tree/stable/bots).
+[API reference](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/bots).
 
 ## License
 

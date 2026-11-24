@@ -189,7 +189,7 @@ This will download images from [Docker Hub](https://hub.docker.com/r/simplexchat
 
 ### Linode marketplace
 
-You can deploy xftp-server upon creating new Linode VM. Please refer to: [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+You can deploy xftp-server upon creating new Linode VM. Please refer to: [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
 
 ## Tor installation
 
@@ -635,7 +635,7 @@ To update your XFTP server to latest version, choose your installation method an
           simplexchat/xftp-server:latest
         ```
 
-   - [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+   - [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
      1. Pull latest images:
         ```sh
         docker-compose --project-directory /etc/docker/compose/simplex pull

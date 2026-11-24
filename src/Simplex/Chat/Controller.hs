@@ -118,7 +118,7 @@ versionString :: String -> String
 versionString ver = "SimpleX Chat v" <> ver
 
 updateStr :: String
-updateStr = "To update run: curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/master/install.sh | bash"
+updateStr = "To update run: curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/master/install.sh | bash"
 
 simplexmqCommitQ :: Q Exp
 simplexmqCommitQ = do

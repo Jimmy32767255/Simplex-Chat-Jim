@@ -28,7 +28,7 @@ By design. No system can provide encrypted messages, scalable broadcast and priv
 
 ## Is SimpleX audited?
 
-Yes. Trail of Bits assessed the implementation in October 2022 and reviewed the cryptographic design in July 2024. A third audit was completed in 2026 and will be published. Reports: [2022](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/SimpleX_Chat_Final_Report_11_03_2022.pdf), [2024](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/SimpleX_Design_Review_2024_Summary_Report_12_08_2024.pdf).
+Yes. Trail of Bits assessed the implementation in October 2022 and reviewed the cryptographic design in July 2024. A third audit was completed in 2026 and will be published. Reports: [2022](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/SimpleX_Chat_Final_Report_11_03_2022.pdf), [2024](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/SimpleX_Design_Review_2024_Summary_Report_12_08_2024.pdf).
 
 ## What are SimpleX's limitations?
 

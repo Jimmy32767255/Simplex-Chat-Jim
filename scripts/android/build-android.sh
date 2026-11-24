@@ -2,7 +2,7 @@
 # Safety measures
 set -eu
 
-repo="https://github.com/simplex-chat/simplex-chat"
+repo="https://github.com/Jimmy32767255/Simplex-Chat-Jim"
 
 u="$USER"
 tmp="$(mktemp -d -t)"

@@ -1,6 +1,6 @@
 # Share Channel Link — Filter Saved Messages, Gate Plain Groups (Multiplatform)
 
-PR: [#6958](https://github.com/simplex-chat/simplex-chat/pull/6958) · branch `nd/fix-group-link-share` · final commit `312072a5e`
+PR: [#6958](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6958) · branch `nd/fix-group-link-share` · final commit `312072a5e`
 
 ## 1. The bug
 

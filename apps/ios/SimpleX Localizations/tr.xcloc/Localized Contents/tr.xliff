@@ -1552,9 +1552,9 @@ swipe action</note>
         <target>Sen ve konuştuğun kişi sesli mesaj gönderebilir.</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" xml:space="preserve">
-        <source>Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!</source>
-        <target>Bulgarca, Fince, Tayca ve Ukraynaca - kullanıcılara ve [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)'e teşekkürler!</target>
+      <trans-unit id="Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!" xml:space="preserve">
+        <source>Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!</source>
+        <target>Bulgarca, Fince, Tayca ve Ukraynaca - kullanıcılara ve [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)'e teşekkürler!</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="Business address" xml:space="preserve">
@@ -8783,9 +8783,9 @@ server test failure</note>
         <target>SimpleX Chat'i indirdiğin için teşekkürler!</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" xml:space="preserve">
-        <source>Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!</source>
-        <target>Kullanıcılar için teşekkürler - [Weblate aracılığıyla katkıda bulun](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!</target>
+      <trans-unit id="Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!" xml:space="preserve">
+        <source>Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!</source>
+        <target>Kullanıcılar için teşekkürler - [Weblate aracılığıyla katkıda bulun](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="Thanks to the users – contribute via Weblate!" xml:space="preserve">

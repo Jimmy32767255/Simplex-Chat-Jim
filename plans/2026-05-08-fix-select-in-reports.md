@@ -1,6 +1,6 @@
 # Fix copying selected text in reports
 
-PR: [#6863](https://github.com/simplex-chat/simplex-chat/pull/6863) · branch `nd/fix-select-in-reports` · final commit `96d6f3222`
+PR: [#6863](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6863) · branch `nd/fix-select-in-reports` · final commit `96d6f3222`
 
 ## 1. Problem statement
 

@@ -34,7 +34,7 @@ v6.5 is the first beta version of channels:
 - publishers can run their own chat relays,
 - channels can be added to our [SimpleX Directory](https://simplex.chat/directory/).
 
-This release is a beginning of a very important new layer of SimpleX Network. Read more about channels in [whitepaper](https://github.com/simplex-chat/simplex-chat/blob/master/docs/protocol/channels-overview.md): their purpose, architecture, security model and planned future work.
+This release is a beginning of a very important new layer of SimpleX Network. Read more about channels in [whitepaper](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/protocol/channels-overview.md): their purpose, architecture, security model and planned future work.
 
 ## SimpleX Network Consortium &mdash; to preserve network independence
 

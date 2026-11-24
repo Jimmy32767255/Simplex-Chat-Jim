@@ -1,10 +1,10 @@
 # Desktop: text selection copies non-message event items
 
-Branch: `nd/fix-copy-non-msg-items` · code commit `a536452ca` · PR [#6993](https://github.com/simplex-chat/simplex-chat/pull/6993).
+Branch: `nd/fix-copy-non-msg-items` · code commit `a536452ca` · PR [#6993](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6993).
 
 ## 1. Problem statement
 
-The Desktop "select text in messages" feature (PR [#6725](https://github.com/simplex-chat/simplex-chat/pull/6725)) lets the user drag a selection across several message bubbles and copy it. When the selection spans a chat event/info item — a "connected" event, a member "joined"/"left" event, a call event, an e2ee-info line, a feature-change line — the copied text includes that item's text, even though the item is never shown highlighted as part of the selection.
+The Desktop "select text in messages" feature (PR [#6725](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6725)) lets the user drag a selection across several message bubbles and copy it. When the selection spans a chat event/info item — a "connected" event, a member "joined"/"left" event, a call event, an e2ee-info line, a feature-change line — the copied text includes that item's text, even though the item is never shown highlighted as part of the selection.
 
 Expected: only real message text is copied. Observed: event/info text such as "connected" is appended into the clipboard between the selected messages.
 

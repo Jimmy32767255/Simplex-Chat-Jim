@@ -57,16 +57,16 @@ See [Encryption Primitives Used](https://github.com/simplex-chat/simplexmq/blob/
 To **install** or **update** `simplex-chat`, you should run the install script. To do that, use the following cURL or Wget command:
 
 ```sh
-curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 Once the chat client downloads, you can run it with `simplex-chat` command in your terminal.
 
-Alternatively, you can manually download the chat binary for your system from the [latest stable release](https://github.com/simplex-chat/simplex-chat/releases) and make it executable as shown below.
+Alternatively, you can manually download the chat binary for your system from the [latest stable release](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases) and make it executable as shown below.
 
 ```sh
 chmod +x <binary>
@@ -85,14 +85,14 @@ move <binary> %APPDATA%/local/bin/simplex-chat.exe
 
 ### Build from source
 
-> **Please note:** to build the app use source code from [stable branch](https://github.com/simplex-chat/simplex-chat/tree/stable).
+> **Please note:** to build the app use source code from [stable branch](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable).
 
 #### Using Docker
 
 On Linux, you can build the chat executable using [docker build with custom output](https://docs.docker.com/engine/reference/commandline/build/#custom-build-outputs):
 
 ```shell
-git clone git@github.com:simplex-chat/simplex-chat.git
+git clone git@github.com:Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 DOCKER_BUILDKIT=1 docker build --output ~/.local/bin .
@@ -113,7 +113,7 @@ You can use `ghcup tui` to check or add GHC and cabal versions.
 2. Clone the source code:
 
 ```shell
-git clone git@github.com:simplex-chat/simplex-chat.git
+git clone git@github.com:Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 # or to build a specific version:
@@ -163,7 +163,7 @@ $ simplex-chat -d alice
 
 Running above, for example, would create `alice_v1_chat.db` and `alice_v1_agent.db` database files in current directory.
 
-Three default SMP servers are hosted on Linode - they are [pre-configured in the app](https://github.com/simplex-chat/simplex-chat/blob/stable/src/Simplex/Chat/Options.hs#L42).
+Three default SMP servers are hosted on Linode - they are [pre-configured in the app](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/src/Simplex/Chat/Options.hs#L42).
 
 If you deployed your own SMP server(s) you can configure client via `-s` option:
 

@@ -6,7 +6,7 @@ templateEngineOverride: njk
 noGlossary: true
 ---
 {% set lang = page.url | getlang %}
-{% set release = "https://github.com/simplex-chat/simplex-chat/releases/latest/download/" %}
+{% set release = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/latest/download/" %}
 <link rel="stylesheet" href="/css/downloads.css">
 
 <div class="dl-page" id="dl-page" data-os="mac">
@@ -51,8 +51,8 @@ noGlossary: true
 <section class="dl-wrap dl-section dl-advanced">
     <h2>{{ "downloads-advanced-h2" | i18n({}, lang) }}</h2>
     <p>
-        <a href="https://github.com/simplex-chat/simplex-chat/releases" target="_blank" rel="noopener">{{ "downloads-github" | i18n({}, lang) }}</a>
-        <a href="https://git.simplex.chat/simplex-chat/simplex-chat/releases" target="_blank" rel="noopener">{{ "downloads-mirror" | i18n({}, lang) }}</a>
+        <a href="https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases" target="_blank" rel="noopener">{{ "downloads-github" | i18n({}, lang) }}</a>
+        <a href="https://git.simplex.chat/Jimmy32767255/Simplex-Chat-Jim/releases" target="_blank" rel="noopener">{{ "downloads-mirror" | i18n({}, lang) }}</a>
         <a href="/reproduce/">{{ "docs-dropdown-15" | i18n({}, lang) }}</a>
         <a href="{{ '' if lang == 'en' else '/' ~ lang }}/fdroid">{{ "downloads-fdroid-repo" | i18n({}, lang) }}</a>
     </p>

@@ -14,7 +14,7 @@ Ce document est créé pour accélérer ce processus, et partager quelques astuc
 
 ## Avant de commencer la traduction
 
-1. Créez un compte sur Weblate, en utilisant le même e-mail que celui que vous utilisez sur GitHub - cela permettra d'associer vos contributions à votre compte GitHub, et pourra vous aider dans certains cas. Une fois la traduction publiée pour les utilisateurs, nous ajouterons le nom de votre compte à la [liste des traducteurs](https://github.com/simplex-chat/simplex-chat#translate-the-apps).
+1. Créez un compte sur Weblate, en utilisant le même e-mail que celui que vous utilisez sur GitHub - cela permettra d'associer vos contributions à votre compte GitHub, et pourra vous aider dans certains cas. Une fois la traduction publiée pour les utilisateurs, nous ajouterons le nom de votre compte à la [liste des traducteurs](https://github.com/Jimmy32767255/Simplex-Chat-Jim#translate-the-apps).
 
 2. Avant de commencer la traduction, il y a un simple accord de licence pour les contributeurs à signer via Weblate - ceci afin d'éviter tout conflit autour des droits de propriété intellectuelle. La copie de cet accord est également [disponible ici](https://github.com/simplex-chat/cla/blob/master/CLA.md).
 

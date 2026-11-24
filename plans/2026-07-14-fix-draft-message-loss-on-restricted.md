@@ -1,6 +1,6 @@
 # Fix draft loss when switching to a chat where user cannot send messages
 
-**Branch:** `nd/fix-draft-message-loss-on-restricted` · **PR:** [#7239](https://github.com/simplex-chat/simplex-chat/pull/7239) (draft) · **Commit:** `9d4bb2188`
+**Branch:** `nd/fix-draft-message-loss-on-restricted` · **PR:** [#7239](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/7239) (draft) · **Commit:** `9d4bb2188`
 
 ## Problem
 

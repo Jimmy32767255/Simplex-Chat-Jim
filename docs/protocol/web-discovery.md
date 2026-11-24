@@ -208,7 +208,7 @@ One registration in the "Link Relation Types" registry [RFC8288]:
 
 - Relation Name: `simplex`
 - Description: Refers to a SimpleX channel, group or contact address of the owner of the link context, or described by the link context.
-- Reference: https://github.com/simplex-chat/simplex-chat/blob/stable/docs/protocol/web-discovery.md#simplex
+- Reference: https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/protocol/web-discovery.md#simplex
 - Notes: The target is a SimpleX short link [AGENT] of a channel, a group or a contact address, with the `https` scheme or the provisionally registered `simplex` scheme.
 
 ### Well-known URI registration
@@ -217,7 +217,7 @@ One registration in the "Well-Known URIs" registry [RFC8615]:
 
 - URI Suffix: `simplex.json`
 - Change Controller: Evgeny Poberezkin <ep@simplex.chat>
-- Specification Document: https://github.com/simplex-chat/simplex-chat/blob/stable/docs/protocol/web-discovery.md#well-known-uri
+- Specification Document: https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/protocol/web-discovery.md#well-known-uri
 - Status: provisional
 - Related Information: SimpleX link syntax [AGENT].
 
@@ -230,7 +230,7 @@ The HTML standard requires extension link types to be registered on the microfor
 - Effect on `a`, `area`: Hyperlink
 - Effect on `form`: not allowed
 - Brief description: Refers to a SimpleX channel, group or contact address of the page's owner, or described by the page.
-- Specification: https://github.com/simplex-chat/simplex-chat/blob/stable/docs/protocol/web-discovery.md#simplex
+- Specification: https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/protocol/web-discovery.md#simplex
 - Status: proposed
 
 ## References

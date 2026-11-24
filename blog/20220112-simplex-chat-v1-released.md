@@ -12,7 +12,7 @@ permalink: "/blog/20220112-simplex-chat-v1-released.html"
 
 ## The most private and secure chat and application platform
 
-We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) is our first application, a messaging application built on the SimpleX platform.
+We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/Jimmy32767255/Simplex-Chat-Jim) is our first application, a messaging application built on the SimpleX platform.
 
 ## What is SimpleX?
 

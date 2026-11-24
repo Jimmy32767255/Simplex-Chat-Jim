@@ -42,7 +42,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/simplex-chat/simplex-chat.git",
+    "url": "git+https://github.com/Jimmy32767255/Simplex-Chat-Jim.git",
     "directory": "packages/simplex-chat-mcp"
   },
   "keywords": [
@@ -56,7 +56,7 @@
   "author": "SimpleX Chat",
   "license": "AGPL-3.0",
   "bugs": {
-    "url": "https://github.com/simplex-chat/simplex-chat/issues"
+    "url": "https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues"
   },
-  "homepage": "https://github.com/simplex-chat/simplex-chat/tree/master/packages/simplex-chat-mcp#readme"
+  "homepage": "https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/master/packages/simplex-chat-mcp#readme"
 }

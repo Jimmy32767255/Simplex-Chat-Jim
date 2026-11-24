@@ -977,7 +977,7 @@
       </description>
     </release>
     <release version="6.0.0" date="2024-08-12">
-      <url type="details">https://github.com/simplex-chat/simplex-chat/releases/tag/v6.0.0</url>
+      <url type="details">https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/tag/v6.0.0</url>
       <description>
         <p>New chat experience:</p>
         <ol>
@@ -1002,7 +1002,7 @@
       </description>
     </release>
     <release version="5.8.2" date="2024-07-02">
-      <url type="details">https://github.com/simplex-chat/simplex-chat/releases/tag/v5.8.2</url>
+      <url type="details">https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/tag/v5.8.2</url>
       <description>
         <p>General:</p>
         <ol>
@@ -1035,11 +1035,11 @@
   <content_rating type="oars-1.1" />
   
   <url type="homepage">https://simplex.chat/</url>
-  <url type="bugtracker">https://github.com/simplex-chat/simplex-chat/issues</url>
+  <url type="bugtracker">https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues</url>
   <url type="donation">https://opencollective.com/simplex-chat</url>
   <url type="translate">https://simplex.chat/docs/translations</url>
   <url type="faq">https://simplex.chat/faq</url>
-  <url type="vcs-browser">https://github.com/simplex-chat/simplex-chat</url>
+  <url type="vcs-browser">https://github.com/Jimmy32767255/Simplex-Chat-Jim</url>
   
   <launchable type="desktop-id">chat.simplex.simplex.desktop</launchable>
 

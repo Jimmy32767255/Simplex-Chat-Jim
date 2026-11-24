@@ -1796,9 +1796,9 @@
         <target state="translated">錯誤的安全碼！</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="Install [SimpleX Chat for terminal](https://github.com/simplex-chat/simplex-chat)" xml:space="preserve" approved="no">
-        <source>Install [SimpleX Chat for terminal](https://github.com/simplex-chat/simplex-chat)</source>
-        <target state="translated">下載[SimpleX Chat 的終端機版](https://github.com/simplex-chat/simplex-chat)</target>
+      <trans-unit id="Install [SimpleX Chat for terminal](https://github.com/Jimmy32767255/Simplex-Chat-Jim)" xml:space="preserve" approved="no">
+        <source>Install [SimpleX Chat for terminal](https://github.com/Jimmy32767255/Simplex-Chat-Jim)</source>
+        <target state="translated">下載[SimpleX Chat 的終端機版](https://github.com/Jimmy32767255/Simplex-Chat-Jim)</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="Instant push notifications will be hidden!&#10;" xml:space="preserve" approved="no">
@@ -2423,9 +2423,9 @@
         <target state="translated">於 GitHub 儲存庫內查看更多。</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="Read more in our [GitHub repository](https://github.com/simplex-chat/simplex-chat#readme)." xml:space="preserve" approved="no">
-        <source>Read more in our [GitHub repository](https://github.com/simplex-chat/simplex-chat#readme).</source>
-        <target state="translated">可在我們的 [GitHub 儲存庫](https://github.com/simplex-chat/simplex-chat#readme)內查看更多。</target>
+      <trans-unit id="Read more in our [GitHub repository](https://github.com/Jimmy32767255/Simplex-Chat-Jim#readme)." xml:space="preserve" approved="no">
+        <source>Read more in our [GitHub repository](https://github.com/Jimmy32767255/Simplex-Chat-Jim#readme).</source>
+        <target state="translated">可在我們的 [GitHub 儲存庫](https://github.com/Jimmy32767255/Simplex-Chat-Jim#readme)內查看更多。</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="Received file event" xml:space="preserve" approved="no">
@@ -3606,9 +3606,9 @@ SimpleX 伺服器並不會看到你的個人檔案。</target>
         <target state="translated">你的設定</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="[Contribute](https://github.com/simplex-chat/simplex-chat#contribute)" xml:space="preserve" approved="no">
-        <source>[Contribute](https://github.com/simplex-chat/simplex-chat#contribute)</source>
-        <target state="translated">[貢獻](https://github.com/simplex-chat/simplex-chat#contribute)</target>
+      <trans-unit id="[Contribute](https://github.com/Jimmy32767255/Simplex-Chat-Jim#contribute)" xml:space="preserve" approved="no">
+        <source>[Contribute](https://github.com/Jimmy32767255/Simplex-Chat-Jim#contribute)</source>
+        <target state="translated">[貢獻](https://github.com/Jimmy32767255/Simplex-Chat-Jim#contribute)</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="[Send us email](mailto:chat@simplex.chat)" xml:space="preserve" approved="no">
@@ -3616,9 +3616,9 @@ SimpleX 伺服器並不會看到你的個人檔案。</target>
         <target state="translated">[傳送電郵給開發者](mailto:chat@simplex.chat)</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="[Star on GitHub](https://github.com/simplex-chat/simplex-chat)" xml:space="preserve" approved="no">
-        <source>[Star on GitHub](https://github.com/simplex-chat/simplex-chat)</source>
-        <target state="translated">[於 Github 給個星星](https://github.com/simplex-chat/simplex-chat)</target>
+      <trans-unit id="[Star on GitHub](https://github.com/Jimmy32767255/Simplex-Chat-Jim)" xml:space="preserve" approved="no">
+        <source>[Star on GitHub](https://github.com/Jimmy32767255/Simplex-Chat-Jim)</source>
+        <target state="translated">[於 Github 給個星星](https://github.com/Jimmy32767255/Simplex-Chat-Jim)</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="_italic_" xml:space="preserve" approved="no">
@@ -5300,9 +5300,9 @@ SimpleX Lock must be enabled.</source>
         <target state="translated">停止分享聯絡地址？</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
-      <trans-unit id="Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" xml:space="preserve" approved="no">
-        <source>Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!</source>
-        <target state="translated">感謝用戶 – [透過 Weblate 貢獻](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)！</target>
+      <trans-unit id="Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!" xml:space="preserve" approved="no">
+        <source>Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!</source>
+        <target state="translated">感謝用戶 – [透過 Weblate 貢獻](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)！</target>
         <note>No comment provided by engineer.</note>
       </trans-unit>
       <trans-unit id="There should be at least one user profile." xml:space="preserve" approved="no">
@@ -5934,9 +5934,9 @@ It can happen because of some bug or when the connection is compromised.</source
         <source>Block member</source>
         <target state="translated">封鎖成員</target>
       </trans-unit>
-      <trans-unit id="Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!" xml:space="preserve" approved="no">
-        <source>Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!</source>
-        <target state="translated">保加利亞語、芬蘭語、泰語和烏克蘭語——感謝使用者們和[Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)！</target>
+      <trans-unit id="Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!" xml:space="preserve" approved="no">
+        <source>Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!</source>
+        <target state="translated">保加利亞語、芬蘭語、泰語和烏克蘭語——感謝使用者們和[Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)！</target>
       </trans-unit>
       <trans-unit id="Can't call member" xml:space="preserve" approved="no">
         <source>Can't call member</source>

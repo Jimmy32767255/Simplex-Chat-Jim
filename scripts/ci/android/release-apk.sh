@@ -14,7 +14,7 @@ apk=$dir/simplex-aarch64.apk
 echo "release $tag"
 
 mkdir -p "$dir"
-curl -fsSL -o "$apk" "https://github.com/simplex-chat/simplex-chat/releases/download/$tag/simplex-aarch64.apk"
+curl -fsSL -o "$apk" "https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/$tag/simplex-aarch64.apk"
 apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
 signer=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | fold -w2 | paste -sd: | tr '[:lower:]' '[:upper:]')
 if [ "$signer" != "$simplex_key" ]; then

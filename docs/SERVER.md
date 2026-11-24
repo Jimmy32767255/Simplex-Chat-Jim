@@ -516,7 +516,7 @@ This configuration allows you to retain the ability to manage 80 and 443 ports y
 
 ### Linode marketplace
 
-You can deploy smp-server upon creating new Linode VM. Please refer to: [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+You can deploy smp-server upon creating new Linode VM. Please refer to: [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
 
 ## Verifying server binaries
 
@@ -672,7 +672,7 @@ source_code: https://github.com/simplex-chat/simplexmq
 
 # Server usage conditions and amendments.
 # It is recommended to use standard conditions with any amendments in a separate document.
-# usage_conditions: https://github.com/simplex-chat/simplex-chat/blob/stable/PRIVACY.md
+# usage_conditions: https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/PRIVACY.md
 # condition_amendments: link
 
 # Server location and operator.
@@ -1076,7 +1076,7 @@ _Please note:_ this configuration is supported since `v6.1.0-beta.2`.
 
    # Server usage conditions and amendments.
    # It is recommended to use standard conditions with any amendments in a separate document.
-   # usage_conditions: https://github.com/simplex-chat/simplex-chat/blob/stable/PRIVACY.md
+   # usage_conditions: https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/PRIVACY.md
    # condition_amendments: link
 
    # Server location and operator.
@@ -1643,7 +1643,7 @@ To update your smp-server to latest version, choose your installation method and
           simplexchat/smp-server:latest
         ```
 
-   - [Linode Marketplace](https://www.linode.com/marketplace/apps/simplex-chat/simplex-chat/)
+   - [Linode Marketplace](https://www.linode.com/marketplace/apps/Jimmy32767255/Simplex-Chat-Jim/)
 
      1. Pull latest images:
 

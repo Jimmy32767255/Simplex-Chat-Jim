@@ -71,7 +71,7 @@ v4.0 of SMP server and the new version of the apps adds support for server passw
 
 The new server configuration section now allows to test your servers before you start using them, and you can also share your server address via QR code, so that your friends or your team can use them too, without the need to copy paste the addresses.
 
-You can read how to install and configure SMP servers in [this guide](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/SERVER.md).
+You can read how to install and configure SMP servers in [this guide](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/SERVER.md).
 
 ### Privacy and security improvements
 
@@ -109,7 +109,7 @@ Some links to answer the most common questions:
 
 [Technical details and limitations](./20220723-simplex-chat-v3.1-tor-groups-efficiency.md#privacy-technical-details-and-limitations).
 
-[How SimpleX is different from Session, Matrix, Signal, etc.](https://github.com/simplex-chat/simplex-chat/blob/stable/README.md#frequently-asked-questions).
+[How SimpleX is different from Session, Matrix, Signal, etc.](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/README.md#frequently-asked-questions).
 
 Please also see the information on our [new website](https://simplex.chat) - it also answers all these questions.
 

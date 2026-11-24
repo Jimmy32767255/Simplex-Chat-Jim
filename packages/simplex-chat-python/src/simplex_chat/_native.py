@@ -23,7 +23,7 @@ from ._version import LIBS_RELEASE, LIBS_SHA256
 
 Backend = Literal["sqlite", "postgres"]
 
-_GITHUB_REPO = "simplex-chat/simplex-chat-libs"
+_GITHUB_REPO = "Jimmy32767255/Simplex-Chat-Jim-libs"
 
 _PLATFORM_MAP = {
     "linux": ("linux", {"x86_64": "x86_64", "aarch64": "aarch64"}),

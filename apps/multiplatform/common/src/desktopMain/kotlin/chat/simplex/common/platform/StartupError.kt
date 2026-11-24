@@ -25,7 +25,7 @@ fun showStartupError(e: Throwable) {
   exitProcess(0)
 }
 
-private const val ISSUES_URL = "https://github.com/simplex-chat/simplex-chat/issues"
+private const val ISSUES_URL = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues"
 private const val SUPPORT_EMAIL = "chat@simplex.chat"
 
 // Win32 constants not defined in jna-platform

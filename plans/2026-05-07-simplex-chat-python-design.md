@@ -44,7 +44,7 @@ if __name__ == "__main__":
 
 SimpleX has a Node.js library (`simplex-chat`) and Haskell-built native lib (`libsimplex.{so,dylib,dll}`) but no Python equivalent. Python is the dominant language for bot scripting, automation, and data integration. Without a Python client, those users either can't use SimpleX or have to bridge through Node.
 
-The native `libsimplex` already exists as prebuilt artifacts (`simplex-chat/simplex-chat-libs` GitHub releases, one zip per platform/backend). The Haskell type metadata that drives the Node lib's TypeScript types is already in `bots/src/API/Docs/`. Both can be reused — adding Python bindings is mostly wiring, not a new system.
+The native `libsimplex` already exists as prebuilt artifacts (`Jimmy32767255/Simplex-Chat-Jim-libs` GitHub releases, one zip per platform/backend). The Haskell type metadata that drives the Node lib's TypeScript types is already in `bots/src/API/Docs/`. Both can be reused — adding Python bindings is mostly wiring, not a new system.
 
 ## How
 
@@ -158,7 +158,7 @@ Add `API.Docs.Generate.Python` to `simplex-chat.cabal:572-580`.
 
 ### Approach: lazy download on first use
 
-Single pure-Python wheel on PyPI (`simplex-chat`, ~100 KB). On first `Bot(...)` / `ChatApi.init(...)`, the library downloads the matching `libsimplex` zip from `simplex-chat/simplex-chat-libs` releases into a user cache, then `ctypes.CDLL`s it. Subsequent runs read from cache.
+Single pure-Python wheel on PyPI (`simplex-chat`, ~100 KB). On first `Bot(...)` / `ChatApi.init(...)`, the library downloads the matching `libsimplex` zip from `Jimmy32767255/Simplex-Chat-Jim-libs` releases into a user cache, then `ctypes.CDLL`s it. Subsequent runs read from cache.
 
 **Why not platform wheels?** Two reasons. First, simpler CI: one `python -m build` job vs a 5-platform matrix that has to download libs zips and rebuild wheels per platform. Second, the libs are already published as the source of truth (existing `release-nodejs-libs` job) — wheels would be a wrapper around those, adding nothing but build complexity. Tradeoff: first run requires internet; air-gap users set `SIMPLEX_LIBS_DIR=/path/to/libs`.
 
@@ -192,7 +192,7 @@ LIBS_VERSION = "6.5.1"       # simplex-chat-libs release tag (no 'v' prefix)
 4. **Download URL** (`LIBS_VERSION` is stored without 'v' prefix; URL re-adds it):
 
    ```
-   https://github.com/simplex-chat/simplex-chat-libs/releases/download/v{LIBS_VERSION}/simplex-chat-libs-{platform}-{arch}{-postgres?}.zip
+   https://github.com/Jimmy32767255/Simplex-Chat-Jim-libs/releases/download/v{LIBS_VERSION}/simplex-chat-libs-{platform}-{arch}{-postgres?}.zip
    ```
 
 5. **Atomic install.** Download to sibling tempdir → `zipfile.extractall` → `os.replace` the `libs/` subdir into cache. The libs zip contains only regular files (no symlinks — `build.yml:751-781` builds it via `cp *.so` which resolves them), so plain `extractall` is sufficient. Two processes racing safely both extract; whichever rename lands first wins, contents identical.
@@ -553,7 +553,7 @@ Triggered by the same `vX.Y.Z` tag that already drives the desktop and libs rele
 ### One-time setup
 
 1. Verify PyPI package name `simplex-chat` is available; register it.
-2. On PyPI project page, configure trusted publisher → repo `simplex-chat/simplex-chat`, workflow `build.yml`, job `publish-python`.
+2. On PyPI project page, configure trusted publisher → repo `Jimmy32767255/Simplex-Chat-Jim`, workflow `build.yml`, job `publish-python`.
 
 ## Testing
 

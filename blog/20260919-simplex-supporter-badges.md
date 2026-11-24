@@ -24,7 +24,7 @@ A badge is an anonymous credential stored in your profile on your device. The cr
 
 This is only possible because the network has no user identifiers &mdash; in other messengers a paid feature is attached to the account, so the operator knows who paid and what they do with the feature.
 
-Read more about badges in the [whitepaper](https://github.com/simplex-chat/simplex-chat/blob/master/docs/protocol/badges-overview.md): what they grant, how they are issued and presented, and their privacy and security model.
+Read more about badges in the [whitepaper](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/protocol/badges-overview.md): what they grant, how they are issued and presented, and their privacy and security model.
 
 ## How to get a badge
 
@@ -61,4 +61,4 @@ Learn more and invest on Wefunder: [https://wefunder.com/simplex.chat](https://w
 
 [^name]: Investors of $500 or more by September 22 receive a name for 7 years, and after early bird terms for 3 years &mdash; ahead of the public launch of names on December 12.
 
-[^beta]: v7.1 beta is available via [Play Store](https://play.google.com/store/apps/details?id=chat.simplex.app) (Android beta), [TestFlight](https://testflight.apple.com/join/DWuT2LQu) (iOS), our [F-Droid repo](https://simplex.chat/fdroid/) and [GitHub](https://github.com/simplex-chat/simplex-chat/releases) (Android and desktop).
+[^beta]: v7.1 beta is available via [Play Store](https://play.google.com/store/apps/details?id=chat.simplex.app) (Android beta), [TestFlight](https://testflight.apple.com/join/DWuT2LQu) (iOS), our [F-Droid repo](https://simplex.chat/fdroid/) and [GitHub](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases) (Android and desktop).

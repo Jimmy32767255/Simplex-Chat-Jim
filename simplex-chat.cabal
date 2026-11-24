@@ -7,7 +7,7 @@ cabal-version: 1.12
 name:           simplex-chat
 version:        7.1.7.0
 category:       Web, System, Services, Cryptography
-homepage:       https://github.com/simplex-chat/simplex-chat#readme
+homepage:       https://github.com/Jimmy32767255/Simplex-Chat-Jim#readme
 author:         simplex.chat
 maintainer:     chat@simplex.chat
 copyright:      2020-22 simplex.chat

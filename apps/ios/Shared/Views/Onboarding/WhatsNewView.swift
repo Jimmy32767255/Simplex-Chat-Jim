@@ -166,7 +166,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Italian interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -202,7 +202,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Chinese and Spanish interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -223,7 +223,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Polish interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -252,7 +252,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Japanese interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -314,7 +314,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "\(4) new interface languages",
-                description: "Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Bulgarian, Finnish, Thai and Ukrainian - thanks to the users and [Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -376,7 +376,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Turkish interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),
@@ -407,7 +407,7 @@ private let versionDescriptions: [VersionDescription] = [
             .feature(Description(
                 icon: "character",
                 title: "Hungarian interface",
-                description: "Thanks to the users – [contribute via Weblate](https://github.com/simplex-chat/simplex-chat/tree/stable#help-translating-simplex-chat)!"
+                description: "Thanks to the users – [contribute via Weblate](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable#help-translating-simplex-chat)!"
             )),
         ]
     ),

@@ -22,8 +22,8 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-python"
-Issues = "https://github.com/simplex-chat/simplex-chat/issues"
+Homepage = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-python"
+Issues = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-asyncio>=0.23"]

@@ -10,7 +10,7 @@
 import SwiftUI
 import SimpleXChat
 
-let conditionsURL = URL(string: "https://github.com/simplex-chat/simplex-chat/blob/stable/PRIVACY.md")!
+let conditionsURL = URL(string: "https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/PRIVACY.md")!
 
 struct OnboardingButtonStyle: ButtonStyle {
     @EnvironmentObject var theme: AppTheme

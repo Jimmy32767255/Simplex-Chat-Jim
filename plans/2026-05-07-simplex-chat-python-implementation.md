@@ -4,7 +4,7 @@
 
 **Goal:** Ship `simplex-chat` on PyPI — a Python 3 client library for SimpleX bots with the same capability as the existing Node.js library.
 
-**Architecture:** Two repositories of work in this monorepo: extend the Haskell type generator (`bots/src/API/Docs/`) to emit Python types alongside TypeScript, and add a new Python package (`packages/simplex-chat-python/`) that wraps the existing prebuilt `libsimplex.{so,dylib,dll}` via ctypes. Lazy download of libs from `simplex-chat/simplex-chat-libs` GitHub releases. Async-only public API with decorator-registered handlers. Single PyPI wheel.
+**Architecture:** Two repositories of work in this monorepo: extend the Haskell type generator (`bots/src/API/Docs/`) to emit Python types alongside TypeScript, and add a new Python package (`packages/simplex-chat-python/`) that wraps the existing prebuilt `libsimplex.{so,dylib,dll}` via ctypes. Lazy download of libs from `Jimmy32767255/Simplex-Chat-Jim-libs` GitHub releases. Async-only public API with decorator-registered handlers. Single PyPI wheel.
 
 **Tech Stack:** Haskell (existing codegen), Python 3.11+ (ctypes, asyncio, hatchling), GitHub Actions (publish-python job in existing build.yml).
 
@@ -299,8 +299,8 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-python"
-Issues = "https://github.com/simplex-chat/simplex-chat/issues"
+Homepage = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-python"
+Issues = "https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-asyncio>=0.23"]
@@ -497,13 +497,13 @@ def test_libname_per_platform():
 @patch("simplex_chat._native._platform_tag", return_value="linux-x86_64")
 def test_url_sqlite(_):
     assert _libs_url("sqlite") == \
-        "https://github.com/simplex-chat/simplex-chat-libs/releases/download/" \
+        "https://github.com/Jimmy32767255/Simplex-Chat-Jim-libs/releases/download/" \
         "v6.5.1/simplex-chat-libs-linux-x86_64.zip"
 
 @patch("simplex_chat._native._platform_tag", return_value="linux-x86_64")
 def test_url_postgres(_):
     assert _libs_url("postgres") == \
-        "https://github.com/simplex-chat/simplex-chat-libs/releases/download/" \
+        "https://github.com/Jimmy32767255/Simplex-Chat-Jim-libs/releases/download/" \
         "v6.5.1/simplex-chat-libs-linux-x86_64-postgres.zip"
 ```
 
@@ -533,7 +533,7 @@ from ._version import LIBS_VERSION
 
 Backend = Literal["sqlite", "postgres"]
 
-_GITHUB_REPO = "simplex-chat/simplex-chat-libs"
+_GITHUB_REPO = "Jimmy32767255/Simplex-Chat-Jim-libs"
 
 _PLATFORM_MAP = {
     "linux":  ("linux",   {"x86_64": "x86_64", "aarch64": "aarch64"}),

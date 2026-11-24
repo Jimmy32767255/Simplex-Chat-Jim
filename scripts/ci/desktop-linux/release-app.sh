@@ -13,7 +13,7 @@ asset=simplex-desktop-ubuntu-${VERSION_ID/./_}-$(uname -m).deb
 echo "release $tag, asset $asset"
 
 mkdir -p "$dir"
-curl -fsSL -o "$dir/$asset" "https://github.com/simplex-chat/simplex-chat/releases/download/$tag/$asset"
+curl -fsSL -o "$dir/$asset" "https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/$tag/$asset"
 dpkg-deb -x "$dir/$asset" "$dir/app"
 rm "$dir/$asset"
 ls -la "$dir/app/opt/simplex/bin"

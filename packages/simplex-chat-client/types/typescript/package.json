@@ -19,7 +19,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/simplex-chat/simplex-chat.git",
+    "url": "git+https://github.com/Jimmy32767255/Simplex-Chat-Jim.git",
     "directory": "packages/simplex-chat-client/types/typescript"
   },
   "keywords": [
@@ -34,9 +34,9 @@
   "author": "SimpleX Chat",
   "license": "AGPL-3.0",
   "bugs": {
-    "url": "https://github.com/simplex-chat/simplex-chat/issues"
+    "url": "https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues"
   },
-  "homepage": "https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-client/types/typescript#readme",
+  "homepage": "https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-client/types/typescript#readme",
   "devDependencies": {
     "typescript": "^5.9.2"
   }

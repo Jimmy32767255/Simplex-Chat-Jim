@@ -14,7 +14,7 @@ Tento dokument vznikl proto, abychom tento proces urychlili, a podělili se s v�
 
 ## Než začnete překládat
 
-1. Vytvořte si účet na Weblate a použijte stejný e-mail, který používáte na GitHubu - díky tomu budou vaše příspěvky spojeny s vaším účtem na GitHubu a v některých případech vám to může pomoci. Jakmile bude překlad uvolněn pro uživatele, přidáme jméno vašeho účtu do [seznamu překladatelů](https://github.com/simplex-chat/simplex-chat#translate-the-apps).
+1. Vytvořte si účet na Weblate a použijte stejný e-mail, který používáte na GitHubu - díky tomu budou vaše příspěvky spojeny s vaším účtem na GitHubu a v některých případech vám to může pomoci. Jakmile bude překlad uvolněn pro uživatele, přidáme jméno vašeho účtu do [seznamu překladatelů](https://github.com/Jimmy32767255/Simplex-Chat-Jim#translate-the-apps).
 
 2. Před zahájením překladu je třeba podepsat jednoduchou smlouvu s přispěvatelem prostřednictvím Weblate - to proto, aby se předešlo případným konfliktům kolem práv duševního vlastnictví.
 

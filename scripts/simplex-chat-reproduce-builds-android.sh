@@ -13,7 +13,7 @@ DOCKER_PATH_VERIFY='/verify'
 
 export DOCKER_BUILDKIT=1
 
-SIMPLEX_REPO='simplex-chat/simplex-chat'
+SIMPLEX_REPO='Jimmy32767255/Simplex-Chat-Jim'
 CMDS="curl git docker"
 
 INIT_DIR="$PWD"

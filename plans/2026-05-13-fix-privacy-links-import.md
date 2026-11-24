@@ -1,6 +1,6 @@
 # "Remove link tracking" setting does not persist across database import
 
-PR: [#6977](https://github.com/simplex-chat/simplex-chat/pull/6977) · branch `nd/fix-privacy-links-import` → `master`
+PR: [#6977](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6977) · branch `nd/fix-privacy-links-import` → `master`
 
 ## 1. Problem statement
 

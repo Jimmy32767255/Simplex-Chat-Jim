@@ -9,7 +9,7 @@ libsup=$(cat "$1" | grep libsupport)
 commit="${2:-nix-android}"
 
 # Clone simplex
-git clone https://github.com/simplex-chat/simplex-chat "$tmp/simplex-chat"
+git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim "$tmp/simplex-chat"
 
 # Switch to nix-android branch
 git -C "$tmp/simplex-chat" checkout "$commit"

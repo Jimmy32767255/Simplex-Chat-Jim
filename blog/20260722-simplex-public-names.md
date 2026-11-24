@@ -49,7 +49,7 @@ Type the name into the search bar &mdash; `#example.testing` to join the channel
 
 Connecting via a name is private. Unlike most applications accessing the chain through a centralized RPC service, SimpleX Chat app resolves names via two independent servers of SimpleX Network, so that no server can see both the name and the user's IP address.
 
-Read more about names in the [whitepaper](https://github.com/simplex-chat/simplex-chat/blob/master/docs/protocol/names-overview.md): their purpose, architecture, security model and planned future work.
+Read more about names in the [whitepaper](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/protocol/names-overview.md): their purpose, architecture, security model and planned future work.
 
 ## Community Crowdfunding
 
@@ -63,4 +63,4 @@ Join the channel for updates [simplex.chat/crowdfunding-news](https://simplex.ch
 
 [^testing]: Test names are free to register; you only need to pay the blockchain fee. The `.testing` namespace is temporary &mdash; test names will stop working in the app one month after `.simplex` name sales launch.
 
-[^ens]: SimpleX Name Service (SNS) is a fork of Ethereum Name Service (ENS), but without its centralized dependencies. ENS depends on an off-chain indexer and a hosted metadata service. SNS is fully decentralized &mdash; names are indexed and hosted on the blockchain. See [Differences from ENS](https://github.com/simplex-chat/simplex-chat/blob/master/docs/protocol/names-overview.md#differences-from-ens).
+[^ens]: SimpleX Name Service (SNS) is a fork of Ethereum Name Service (ENS), but without its centralized dependencies. ENS depends on an off-chain indexer and a hosted metadata service. SNS is fully decentralized &mdash; names are indexed and hosted on the blockchain. See [Differences from ENS](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/protocol/names-overview.md#differences-from-ens).

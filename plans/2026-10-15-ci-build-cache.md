@@ -1,6 +1,6 @@
 # CI build cache
 
-Repository: simplex-chat/simplex-chat.
+Repository: Jimmy32767255/Simplex-Chat-Jim.
 Branch: `ep/ci-build-cache`.
 Model: simplexmq at `e91711c7`:
 - `.github/workflows/build.yml`
@@ -119,7 +119,7 @@ Job permissions
 - `packages: write`
 
 Build image
-- registry cache: `ghcr.io/simplex-chat/simplex-chat-build-cache:<os>-<arch>-ghc<ghc>-<ISO week>`
+- registry cache: `ghcr.io/Jimmy32767255/Simplex-Chat-Jim-build-cache:<os>-<arch>-ghc<ghc>-<ISO week>`
 - read: every build except release tags
 - written: pushes to master, `mode=max`, `ignore-error=true`
 - login: `docker login ghcr.io` with `GITHUB_TOKEN`, every build except release tags

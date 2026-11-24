@@ -7,7 +7,7 @@
 ## 一条命令得到本分支
 
 ```bash
-git clone https://github.com/simplex-chat/simplex-chat.git
+git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout v7.1.4
 git apply /path/to/diff/all-features.patch
@@ -20,7 +20,7 @@ git apply /path/to/diff/all-features.patch
 每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.4` 上单独重建」得到，可以直接打到干净的官方 `v7.1.4` 上：
 
 ```bash
-git clone https://github.com/simplex-chat/simplex-chat.git
+git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout v7.1.4
 git apply /path/to/diff/network-status-dot.patch

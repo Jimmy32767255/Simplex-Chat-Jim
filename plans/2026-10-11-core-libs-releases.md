@@ -5,7 +5,7 @@ Libraries for the Node.js package are released per core version, from the commit
 ## 1. Release identity
 
 ```
-repository     simplex-chat/simplex-chat-libs
+repository     Jimmy32767255/Simplex-Chat-Jim-libs
 tag            core-<version>
 version        version: field of simplex-chat.cabal, e.g. 7.1.0.10
 build          push to master or stable, head commit changes version: compared with its first parent

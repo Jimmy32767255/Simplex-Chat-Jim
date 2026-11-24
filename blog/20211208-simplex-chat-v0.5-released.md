@@ -12,7 +12,7 @@ permalink: "/blog/20211208-simplex-chat-v0.5-released.html"
 
 ## Simplex Chat is the first chat platform that is 100% private by design - SimpleX no access to your connections graph
 
-We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) is our first application, a chat application built on the SimpleX platform that serves as an example of the power of the platform and as a reference application.
+We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/Jimmy32767255/Simplex-Chat-Jim) is our first application, a chat application built on the SimpleX platform that serves as an example of the power of the platform and as a reference application.
 
 ## What is SimpleX?
 

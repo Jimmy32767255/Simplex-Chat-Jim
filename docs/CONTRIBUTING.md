@@ -128,7 +128,7 @@ let r' = (record :: Record) {field = value}
 import Control.Monad
 ```
 
-[This PR](https://github.com/simplex-chat/simplex-chat/pull/2975/files) has all the differences.
+[This PR](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/2975/files) has all the differences.
 
 
 ## Improving compatibility between versions for remote desktop connection

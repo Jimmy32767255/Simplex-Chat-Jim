@@ -20,7 +20,7 @@ Our objective is to consistently ensure that no user data and absolute minimum o
 
 **Helpful resources**:
 - [Privacy policy](/PRIVACY.md)
-- [Privacy and security: technical details and limitations](https://github.com/simplex-chat/simplex-chat/blob/stable/README.md#privacy-and-security-technical-details-and-limitations)
+- [Privacy and security: technical details and limitations](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/README.md#privacy-and-security-technical-details-and-limitations)
 - Whitepaper:
   - [Trust in servers](https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md#trust-in-servers)
   - [Encryption Primitives Used](https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md#encryption-primitives-used)

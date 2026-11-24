@@ -82,7 +82,7 @@ Group profile could also be included into XGroupLinkInfo if not for the limitati
 
 #### Clients compatibility
 
-We have a [proposed mechanism](https://github.com/simplex-chat/simplex-chat/pull/2886) for communicating "chat protocol version" between clients.
+We have a [proposed mechanism](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/2886) for communicating "chat protocol version" between clients.
 
 Sending and processing new protocol messages would only be supported by updated clients.
 

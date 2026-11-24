@@ -256,7 +256,7 @@
 
       ```sh
       export TAG='v6.4.3.1'
-      curl -L "https://github.com/simplex-chat/simplex-chat/releases/download/${TAG}/simplex-chat-ubuntu-22_04-x86_64" -o 'simplex-chat'
+      curl -L "https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/${TAG}/simplex-chat-ubuntu-22_04-x86_64" -o 'simplex-chat'
       ```
 
    2. Run the CLI:

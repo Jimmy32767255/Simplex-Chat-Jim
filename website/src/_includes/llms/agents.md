@@ -37,7 +37,7 @@ npm i simplex-chat
 })()
 ```
 
-On start, the bot creates its SimpleX address and prints it (`Bot address: ...`). Open this address in the SimpleX Chat app to talk to the bot. Library: [simplex-chat on npm](https://www.npmjs.com/package/simplex-chat), [source and examples](https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-nodejs).
+On start, the bot creates its SimpleX address and prints it (`Bot address: ...`). Open this address in the SimpleX Chat app to talk to the bot. Library: [simplex-chat on npm](https://www.npmjs.com/package/simplex-chat), [source and examples](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-nodejs).
 
 ### Python (3.11+)
 
@@ -68,14 +68,14 @@ if __name__ == "__main__":
     bot.run()
 ```
 
-The bot logs its address on start. Library: [simplex-chat on PyPI](https://pypi.org/project/simplex-chat/), [source and examples](https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-python).
+The bot logs its address on start. Library: [simplex-chat on PyPI](https://pypi.org/project/simplex-chat/), [source and examples](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-python).
 
 ## Use the terminal client as an API server, from any language
 
 Install the terminal client on Linux or macOS:
 
 ```sh
-curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 Run it as a local WebSocket server:
@@ -92,10 +92,10 @@ Your program connects to `ws://localhost:5225` and sends JSON commands, for exam
 
 Responses carry the same `corrId`; chat events, such as received messages, arrive as separate messages. The command strings are the same as in the app's chat console. The WebSocket API has no authentication and binds to localhost: run your program on the same machine, or put a TLS proxy with authentication in front of it.
 
-- [Bot API guide](https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/bots/README.md)
-- [Commands](https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/bots/api/COMMANDS.md)
-- [Events](https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/bots/api/EVENTS.md)
-- [Types](https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/bots/api/TYPES.md)
+- [Bot API guide](https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/bots/README.md)
+- [Commands](https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/bots/api/COMMANDS.md)
+- [Events](https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/bots/api/EVENTS.md)
+- [Types](https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/bots/api/TYPES.md)
 - [Terminal client guide](https://simplex.chat/docs/cli.md)
 
 ## Build the terminal client from source
@@ -103,7 +103,7 @@ Responses carry the same `corrId`; chat events, such as received messages, arriv
 With Docker, on Linux:
 
 ```sh
-git clone https://github.com/simplex-chat/simplex-chat.git
+git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 DOCKER_BUILDKIT=1 docker build --output ~/.local/bin .
@@ -112,7 +112,7 @@ DOCKER_BUILDKIT=1 docker build --output ~/.local/bin .
 With GHC 9.6.3 and cabal 3.10.1.0 installed via [GHCup](https://www.haskell.org/ghcup/), on Linux:
 
 ```sh
-git clone https://github.com/simplex-chat/simplex-chat.git
+git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 apt-get update && apt-get install -y build-essential libgmp3-dev zlib1g-dev

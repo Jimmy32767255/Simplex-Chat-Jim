@@ -149,7 +149,7 @@ apiSendMemberContactInvitation   APISendMemberContactInvitation; a string messag
 - Package versions: as on master. Before `simplex-chat` is released, `@simplex-chat/types` is published above 7.1.0-beta.6.2 with these commands, and the dependency at `node/package.json:27` is raised to that version.
 
 Delivery, decided by the user on 2026-10-24:
-- The pull request in simplex-chat/simplex-chat is opened after the fork pull request is approved by the user.
+- The pull request in Jimmy32767255/Simplex-Chat-Jim is opened after the fork pull request is approved by the user.
 - MCP server, in a following pull request, after the release of `@simplex-chat/types` and `simplex-chat`: the strings of the commands whose Node library methods are added or changed here are replaced by these methods.
 ```
 APIGetChat                       packages/simplex-chat-mcp/src/messages.ts:179

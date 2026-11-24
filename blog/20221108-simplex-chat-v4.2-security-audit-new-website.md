@@ -159,7 +159,7 @@ Some links to answer the most common questions:
 
 [Technical details and limitations](./20220723-simplex-chat-v3.1-tor-groups-efficiency.md#privacy-technical-details-and-limitations).
 
-[How SimpleX is different from Session, Matrix, Signal, etc.](https://github.com/simplex-chat/simplex-chat/blob/stable/README.md#frequently-asked-questions).
+[How SimpleX is different from Session, Matrix, Signal, etc.](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/README.md#frequently-asked-questions).
 
 Please also see the information on our [new website](https://simplex.chat) - it also answers all these questions.
 

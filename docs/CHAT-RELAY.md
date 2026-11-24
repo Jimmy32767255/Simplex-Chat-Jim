@@ -6,7 +6,7 @@ templateEngineOverride: md
 
 # Hosting your own Chat Relay
 
-Chat relays are used to deliver channel messages in SimpleX Network. Read more about channels in this [whitepaper](https://github.com/simplex-chat/simplex-chat/blob/master/docs/protocol/channels-overview.md) and this [blog post](https://simplex.chat/blog/20260430-simplex-channels-v6-5-consortium-crowdfunding-freedom-of-speech.html).
+Chat relays are used to deliver channel messages in SimpleX Network. Read more about channels in this [whitepaper](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/protocol/channels-overview.md) and this [blog post](https://simplex.chat/blog/20260430-simplex-channels-v6-5-consortium-crowdfunding-freedom-of-speech.html).
 
 A chat relay is the SimpleX Chat CLI (`simplex-chat`) running in relay mode (`--relay`). It has its own profile (a display name and a picture), its own address, and in addition to delivering messages, it can generate data for web previews of the channels it delivers.
 
@@ -33,7 +33,7 @@ This guide explains how to set up a chat relay on a Linux server, how to run it,
 The relay is the standard `simplex-chat` CLI binary. Install or update it with the install script:
 
 ```sh
-curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 Other options (manual binary download, building from source) are in the [CLI guide](./CLI.md#download-chat-client).
@@ -130,12 +130,12 @@ systemctl start simplex-relay
 
 ## Run with Docker
 
-The relay can also be built and run with Docker Compose, using PostgreSQL for storage. The files are in [`scripts/relay`](https://github.com/simplex-chat/simplex-chat/tree/master/scripts/relay).
+The relay can also be built and run with Docker Compose, using PostgreSQL for storage. The files are in [`scripts/relay`](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/master/scripts/relay).
 
 1. Clone the repository and switch to the relay directory:
 
    ```sh
-   git clone https://github.com/simplex-chat/simplex-chat
+   git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim
    cd simplex-chat/scripts/relay
    ```
 

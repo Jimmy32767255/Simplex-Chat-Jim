@@ -44,7 +44,7 @@ def test_libname_per_platform():
 def test_url_sqlite(_):
     assert (
         _libs_url("sqlite")
-        == "https://github.com/simplex-chat/simplex-chat-libs/releases/download/"
+        == "https://github.com/Jimmy32767255/Simplex-Chat-Jim-libs/releases/download/"
         f"{LIBS_RELEASE}/simplex-chat-libs-linux-x86_64.zip"
     )
 
@@ -53,6 +53,6 @@ def test_url_sqlite(_):
 def test_url_postgres(_):
     assert (
         _libs_url("postgres")
-        == "https://github.com/simplex-chat/simplex-chat-libs/releases/download/"
+        == "https://github.com/Jimmy32767255/Simplex-Chat-Jim-libs/releases/download/"
         f"{LIBS_RELEASE}/simplex-chat-libs-linux-x86_64-postgres.zip"
     )

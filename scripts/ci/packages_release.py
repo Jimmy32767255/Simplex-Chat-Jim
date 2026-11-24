@@ -611,7 +611,7 @@ def pypi_published(version: str) -> bool:
 
 
 def libs_repository() -> str:
-    return os.environ.get("LIBS_REPOSITORY") or "simplex-chat/simplex-chat-libs"
+    return os.environ.get("LIBS_REPOSITORY") or "Jimmy32767255/Simplex-Chat-Jim-libs"
 
 
 def libs_api(path: str, method: str = "GET", body: dict | None = None) -> Any:

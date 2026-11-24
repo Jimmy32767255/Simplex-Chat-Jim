@@ -1,6 +1,6 @@
 # Fix chat item long-press menu and ripple shape
 
-Branch: `nd/fix-hold-on-long-msg-android` · PR [#6997](https://github.com/simplex-chat/simplex-chat/pull/6997) · issue [#6991](https://github.com/simplex-chat/simplex-chat/issues/6991).
+Branch: `nd/fix-hold-on-long-msg-android` · PR [#6997](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6997) · issue [#6991](https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues/6991).
 
 ## 1. Problem statement
 

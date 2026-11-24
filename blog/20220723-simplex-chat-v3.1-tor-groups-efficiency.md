@@ -27,12 +27,12 @@ While SMP protocol is focussed on protecting application-level meta-data by usin
 
 This release of terminal app supports accessing the servers via Tor, but the servers themselves are still available on their usual addresses. We are planning to add .onion addresses (v3 hidden service) to all messaging servers we provide, and the users who self-host the servers will also be able to have dual servers addresses - so that one party in the conversation can access the servers via .onion address without necessarily requiring that the other party uses Tor as well.
 
-To access SimpleX servers via Tor you need to install Tor proxy and run simplex-chat with `-x` option. See [terminal app docs](https://github.com/simplex-chat/simplex-chat/blob/stable/docs/CLI.md#access-messaging-servers-via-tor-beta) for more information.
+To access SimpleX servers via Tor you need to install Tor proxy and run simplex-chat with `-x` option. See [terminal app docs](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/docs/CLI.md#access-messaging-servers-via-tor-beta) for more information.
 
 As this is a beta release, to install it you need to use this command:
 
 ```sh
-curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | sh -s -- v3.1.0-beta.0
+curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | sh -s -- v3.1.0-beta.0
 ```
 
 ### Mobile apps: join and leave chat groups
@@ -41,7 +41,7 @@ curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/inst
 
 Groups have been supported by SimpleX Chat core for a very long time, but there was no user interface in the mobile apps to use them - users had to use chat console to create groups, add members, and accept invitations.
 
-This release allows accepting the invitations to join groups via mobile apps UI, making it much easier to create groups - only one user (a group owner) needs to use chat console, while all other groups members just need to tap a button in the UI to join or leave the group. Full group UI is coming in v3.1 in 1-2 weeks, but you can already start using groups today by installing beta-versions of mobile apps via [TestFlight](https://testflight.apple.com/join/DWuT2LQu), [Google PlayStore Beta](https://play.google.com/apps/testing/chat.simplex.app) and [APK download](https://github.com/simplex-chat/simplex-chat/releases/latest/download/simplex.apk).
+This release allows accepting the invitations to join groups via mobile apps UI, making it much easier to create groups - only one user (a group owner) needs to use chat console, while all other groups members just need to tap a button in the UI to join or leave the group. Full group UI is coming in v3.1 in 1-2 weeks, but you can already start using groups today by installing beta-versions of mobile apps via [TestFlight](https://testflight.apple.com/join/DWuT2LQu), [Google PlayStore Beta](https://play.google.com/apps/testing/chat.simplex.app) and [APK download](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/latest/download/simplex.apk).
 
 To manage groups via terminal app or via chat console in the mobile apps you have to use these commands:
 
@@ -70,7 +70,7 @@ Let us know how it works for you!
 
 ## SimpleX platform
 
-We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) is our first application, a messaging application built on the SimpleX platform.
+We are building a new platform for distributed Internet applications where privacy of the messages _and_ the network matter. [SimpleX Chat](https://github.com/Jimmy32767255/Simplex-Chat-Jim) is our first application, a messaging application built on the SimpleX platform.
 
 ### The first (and the only?) messaging platform without user identifiers of any kind - 100% private by design!
 
@@ -99,7 +99,7 @@ What we plan to add soon to further improve privacy and security:
 - using Tor v3 hidden service addresses for messaging servers.
 - passphrase-based local database encryption.
 
-SimpleX Chat [README page](https://github.com/simplex-chat/simplex-chat/blob/stable/README.md#privacy-technical-details-and-limitations) has more details about it.
+SimpleX Chat [README page](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/README.md#privacy-technical-details-and-limitations) has more details about it.
 
 ## We ask you to help us pay for 3rd party security audit
 

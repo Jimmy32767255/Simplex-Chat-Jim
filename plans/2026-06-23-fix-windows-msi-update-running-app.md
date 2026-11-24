@@ -1,6 +1,6 @@
 # Fix: Windows desktop fails to launch after in-app MSI update
 
-Issue: https://github.com/simplex-chat/simplex-chat/issues/7105
+Issue: https://github.com/Jimmy32767255/Simplex-Chat-Jim/issues/7105
 
 ## Symptom
 

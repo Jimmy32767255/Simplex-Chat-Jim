@@ -39,11 +39,11 @@ Modules of simplexmq package used from simplex-chat:
 This package has its [own sqlite database file](https://github.com/simplex-chat/simplexmq/tree/master/migrations) - as v1 was not backwards compatible migrations are restarted - where it stores all encryption and signing keys, shared secrets, servers and queue addresses - effectively it completely abstracts the network away from chat application, providing an API to manage logical duplex connections.
 
 Simplex-chat library is what we will use from the app:
-  - command type [ChatCommand in Chat.hs](https://github.com/simplex-chat/simplex-chat/blob/master/src/Simplex/Chat.hs#L72) that UI can send to it
+  - command type [ChatCommand in Chat.hs](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/src/Simplex/Chat.hs#L72) that UI can send to it
   - UI sends these commands via TBQueue that `inputSubscriber` reads in forever loop and sends to `processChatCommand`. There is a hack that `inputSubscriber` not only reads commands but also shows them in the view, depending on the commands.
-  - collection of [view functions in Chat/View.hs](https://github.com/simplex-chat/simplex-chat/blob/master/src/Simplex/Chat/View.hs) to reflect all events in view.
+  - collection of [view functions in Chat/View.hs](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/src/Simplex/Chat/View.hs) to reflect all events in view.
 
-This package also creates its own [database file](https://github.com/simplex-chat/simplex-chat/tree/master/migrations) where it stores references to agent connections managed by the agent, and how they map to contacts, groups, and file transmissions.
+This package also creates its own [database file](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/master/migrations) where it stores references to agent connections managed by the agent, and how they map to contacts, groups, and file transmissions.
 
 ## App design options and questions
 
@@ -80,7 +80,7 @@ sendRequest verb path qs body = pure ""
 
 ### Sending messages and notifications from Haskell to UI
 
-Firstly, we have to refactor the existing code so that all functions in [View.hs](https://github.com/simplex-chat/simplex-chat/blob/master/src/Simplex/Chat/View.hs) are passed to `processChatCommand` (or the functions for each command, if we go with this approach) as a single record containing all view functions.
+Firstly, we have to refactor the existing code so that all functions in [View.hs](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/src/Simplex/Chat/View.hs) are passed to `processChatCommand` (or the functions for each command, if we go with this approach) as a single record containing all view functions.
 
 The current code from View.hs will not be used in the mobile app, it is terminal specific; we will create a separate connector to the UI that has the same functions in a record - these functions communicate to the UI.
 
@@ -146,7 +146,7 @@ UI needs to have its own storage to store information about user settings in the
 
 ### Chat database initialization
 
-Currently it is done in an ad hoc way, during the application start ([`getCreateActiveUser` function](https://github.com/simplex-chat/simplex-chat/blob/master/src/Simplex/Chat.hs#L1178)), we could either expose this function to accept database name or just check on the start and initialize database with the default name in case it is not present.
+Currently it is done in an ad hoc way, during the application start ([`getCreateActiveUser` function](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/src/Simplex/Chat.hs#L1178)), we could either expose this function to accept database name or just check on the start and initialize database with the default name in case it is not present.
 
 ### Multiple profiles in the app
 

@@ -202,7 +202,7 @@
     "see-here": "参见此处",
     "comparison-section-list-point-7": "P2P 网络要么拥有中央权威，要么整个网络可能被攻陷",
     "simplex-private-card-5-point-1": "SimpleX 为每个加密层进行内容填充来对抗长度扩展攻击。",
-    "simplex-unique-overlay-card-4-p-2": "SimpleX 网络使用<a href=\"https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md\" target=\"_blank\" rel=\"noopener\">开放协议</a>并提供<a href=\"https://github.com/simplex-chat/simplex-chat/tree/stable/packages/simplex-chat-client/typescript\" target=\"_blank\" rel=\"noopener\">用于创建聊天机器人的 SDK</a>， 允许用户实现通过 SimpleX Chat 应用程序与之交互的服务&mdash;我们真的很期待看到您会依托SimpleX构建哪些服务。",
+    "simplex-unique-overlay-card-4-p-2": "SimpleX 网络使用<a href=\"https://github.com/simplex-chat/simplexmq/blob/stable/protocol/overview-tjr.md\" target=\"_blank\" rel=\"noopener\">开放协议</a>并提供<a href=\"https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/packages/simplex-chat-client/typescript\" target=\"_blank\" rel=\"noopener\">用于创建聊天机器人的 SDK</a>， 允许用户实现通过 SimpleX Chat 应用程序与之交互的服务&mdash;我们真的很期待看到您会依托SimpleX构建哪些服务。",
     "simplex-unique-overlay-card-2-p-2": "即使使用可选的用户地址，当它被用于发送垃圾邮件联系请求，您可以更改或完全删除它而不会丢失任何连接。",
     "simplex-unique-overlay-card-3-p-1": "SimpleX Chat 使用<strong>便携式加密数据库格式</strong>仅将所有用户数据存储在客户端设备上，该格式可以导出并传输到任何支持的设备。",
     "donate-here-to-help-us": "在这里捐款来帮助我们",

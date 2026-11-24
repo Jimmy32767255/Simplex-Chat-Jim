@@ -118,7 +118,7 @@ Server operators will receive up to 70% of the infrastructure payments. A higher
 
 **What is the technology design?**
 
-[The conceptual design](https://github.com/simplex-chat/simplex-chat/blob/master/docs/rfcs/2025-12-10-vouchers-2.md) for Community Credits uses zero-knowledge proofs, making the purchase, assigning credits to groups and their redemptions unlinkable.
+[The conceptual design](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/docs/rfcs/2025-12-10-vouchers-2.md) for Community Credits uses zero-knowledge proofs, making the purchase, assigning credits to groups and their redemptions unlinkable.
 
 A whitepaper will be published in June 2026.
 

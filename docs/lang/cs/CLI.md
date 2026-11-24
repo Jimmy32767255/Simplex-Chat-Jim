@@ -56,16 +56,16 @@ Technické podrobnosti viz [Použité šifrovací primitivy](https://github.com/
 Chcete-li **nainstalovat** nebo **aktualizovat** `simplex-chat`, měli byste spustit instalační skript. K tomu použijte následující příkaz cURL nebo Wget:
 
 ```sh
-curl -o- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+curl -o- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/simplex-chat/simplex-chat/stable/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/Jimmy32767255/Simplex-Chat-Jim/stable/install.sh | bash
 ```
 
 Jakmile se chatovací klient stáhne, můžete jej spustit pomocí příkazu `simplex-chat` v terminálu.
 
-Případně můžete binární soubor chatu pro váš systém stáhnout ručně z [latest stable release](https://github.com/simplex-chat/simplex-chat/releases) a spustit jej podle následujícího návodu.
+Případně můžete binární soubor chatu pro váš systém stáhnout ručně z [latest stable release](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases) a spustit jej podle následujícího návodu.
 
 ```sh
 chmod +x <binary>
@@ -84,14 +84,14 @@ move <binary> %APPDATA%/local/bin/simplex-chat.exe
 
 ### Sestavení ze zdrojových kódů
 
-> **Upozornění:** pro sestavení aplikace použijte zdrojový kód ze [stabilní větve](https://github.com/simplex-chat/simplex-chat/tree/stable).
+> **Upozornění:** pro sestavení aplikace použijte zdrojový kód ze [stabilní větve](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable).
 
 #### Použití nástroje Docker
 
 V systému Linux můžete spustitelný soubor chatu sestavit pomocí [docker build with custom output](https://docs.docker.com/engine/reference/commandline/build/#custom-build-outputs):
 
 ```shell
-git clone git@github.com:simplex-chat/simplex-chat.git
+git clone git@github.com:Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 DOCKER_BUILDKIT=1 docker build --output ~/.local/bin .
@@ -110,7 +110,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://get-ghcup.haskell.org | sh
 2. Sestavte projekt:
 
 ```shell
-git clone git@github.com:simplex-chat/simplex-chat.git
+git clone git@github.com:Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
 git checkout stable
 # v Linuxu
@@ -140,7 +140,7 @@ $ simplex-chat -d alice
 
 Spuštění výše uvedeného příkladu vytvoří databázové soubory `alice_v1_chat.db` a `alice_v1_agent.db` v aktuálním adresáři.
 
-Na serveru Linode jsou umístěny tři výchozí servery SMP - jsou [předkonfigurovány v aplikaci](https://github.com/simplex-chat/simplex-chat/blob/stable/src/Simplex/Chat/Options.hs#L42).
+Na serveru Linode jsou umístěny tři výchozí servery SMP - jsou [předkonfigurovány v aplikaci](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/stable/src/Simplex/Chat/Options.hs#L42).
 
 Pokud jste nasadili vlastní SMP server(y), můžete klienta nakonfigurovat pomocí volby `-s`:
 

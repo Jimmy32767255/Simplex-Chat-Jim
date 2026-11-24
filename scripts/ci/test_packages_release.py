@@ -275,7 +275,7 @@ class RegistryUrlTest(unittest.TestCase):
             [
                 "https://registry.npmjs.org/simplex-chat/1.0.0",
                 "https://pypi.org/pypi/simplex-chat/1.0.0/json",
-                "https://api.github.com/repos/simplex-chat/simplex-chat-libs/releases/tags/core-1.0.0.1",
+                "https://api.github.com/repos/Jimmy32767255/Simplex-Chat-Jim-libs/releases/tags/core-1.0.0.1",
             ],
         )
 
@@ -662,7 +662,7 @@ class PackageStateTest(GitRepoTest):
         record.assert_called_once_with([("npm/@simplex-chat/mcp", "0.2.0")], "sx1")
 
     def test_test_names_rename_mcp_and_its_pinned_dependencies(self):
-        repository = {"type": "git", "url": "git+https://github.com/simplex-chat/simplex-chat.git"}
+        repository = {"type": "git", "url": "git+https://github.com/Jimmy32767255/Simplex-Chat-Jim.git"}
         types = {"name": "@simplex-chat/types", "repository": repository}
         nodejs = {"name": "simplex-chat", "repository": repository, "dependencies": {"@simplex-chat/types": "^0.1.0"}}
         dependencies = {"simplex-chat": "^1.0.0-beta.1.1", "@simplex-chat/types": "^0.1.0", "qrcode": "^1.5"}

@@ -1,6 +1,6 @@
 # Fix tall image preview overlapping caption text
 
-Branch: `nd/fix-image-text-overlap` · commit `0a3dcd249` · analogous to iOS PR [#6732](https://github.com/simplex-chat/simplex-chat/pull/6732).
+Branch: `nd/fix-image-text-overlap` · commit `0a3dcd249` · analogous to iOS PR [#6732](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6732).
 
 ## 1. Problem statement
 

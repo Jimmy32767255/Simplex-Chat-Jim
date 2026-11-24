@@ -1,6 +1,6 @@
 # Share Channel Link — Filter Saved Messages (iOS)
 
-Companion to [#6958](https://github.com/simplex-chat/simplex-chat/pull/6958) (`nd/fix-group-link-share`, Android/Desktop).
+Companion to [#6958](https://github.com/Jimmy32767255/Simplex-Chat-Jim/pull/6958) (`nd/fix-group-link-share`, Android/Desktop).
 Branch `nd/fix-group-link-share-ios`, base `master`.
 
 ## 1. The bug
