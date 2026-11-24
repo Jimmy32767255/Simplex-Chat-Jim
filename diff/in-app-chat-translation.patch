@@ -2077,18 +2077,3 @@ index 000000000..124dfc5c8
 +    HttpResult.fail(e.message ?: e.toString())
 +  }
 +}
-diff --git a/apps/multiplatform/external/nanohttpd/upstream b/apps/multiplatform/external/nanohttpd/upstream
-deleted file mode 160000
-index efb2ebf85..000000000
---- a/apps/multiplatform/external/nanohttpd/upstream
-+++ /dev/null
-@@ -1 +0,0 @@
--Subproject commit efb2ebf85a2b06f7c508aba9eaad5377e3a01e81
-diff --git a/apps/multiplatform/external/nanohttpd/upstream b/apps/multiplatform/external/nanohttpd/upstream
-new file mode 120000
-index 000000000..12d999d97
---- /dev/null
-+++ b/apps/multiplatform/external/nanohttpd/upstream
-@@ -0,0 +1 @@
-+/home/HuHu/Dev/Repo/Storage/SimpleX-Chat/apps/multiplatform/external/nanohttpd/upstream
-\ No newline at end of file

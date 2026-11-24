@@ -1,3 +1,15 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
+index e16f99bf5..c7144f76d 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
+@@ -47,3 +47,7 @@ actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserL
+ actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) {
+   clipboard.setText(AnnotatedString(cItem.content.text))
+ }
++
++actual fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String) {
++  clipboard.setText(AnnotatedString(text))
++}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 index 18d0a566a..ba45ca06e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
@@ -269,7 +281,7 @@ index 3f3278ee5..853049d90 100644
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
-index 5c12a3f77..b1fa80ee6 100644
+index 5c12a3f77..aa107daae 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 @@ -380,9 +380,39 @@ fun ChatItemView(
@@ -282,7 +294,7 @@ index 5c12a3f77..b1fa80ee6 100644
 +            fun SpecialItemCopyAction(clipboard: ClipboardManager) {
 +              if (canCopyChatItem(cItem, cInfo.isChannel)) {
 +                ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
-+                  copyItemToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
++                  copyTextToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
 +                  showMenu.value = false
 +                })
 +              }
@@ -291,7 +303,7 @@ index 5c12a3f77..b1fa80ee6 100644
              @Composable
              fun DeleteItemMenu() {
 +              val clipboard = LocalClipboardManager.current
-               DefaultDropdownMenu(showMenu) {
++              DefaultDropdownMenu(showMenu) {
 +                SpecialItemCopyAction(clipboard)
 +                DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
 +                if (cItem.canBeDeletedForSelf) {
@@ -306,7 +318,7 @@ index 5c12a3f77..b1fa80ee6 100644
 +            @Composable
 +            fun SpecialItemDropdownMenu() {
 +              val clipboard = LocalClipboardManager.current
-+              DefaultDropdownMenu(showMenu) {
+               DefaultDropdownMenu(showMenu) {
 +                SpecialItemCopyAction(clipboard)
 +                ItemInfoAction(cInfo, cItem, showItemDetails, showMenu)
                  DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
@@ -422,6 +434,17 @@ index 5c12a3f77..b1fa80ee6 100644
                  }
                  is CIContent.SndModerated -> DeletedItem()
                  is CIContent.RcvModerated -> DeletedItem()
+@@ -1498,6 +1528,10 @@ fun moderateMessagesAlertDialog(itemIds: List<Long>, questionText: String, delet
+ 
+ expect fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager)
+ 
++// Copies `text` verbatim instead of the chat item's own body (used when the copied text includes
++// more than the message, e.g. a quote header).
++expect fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String)
++
+ val previewDate = Instant.fromEpochSeconds(1_736_936_100)
+ 
+ fun previewDated(chatItem: ChatItem): ChatItem =
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 index 860516cd0..06cf10115 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
@@ -747,3 +770,16 @@ index 000000000..d3e2b6d31
 +    assertNull(ciSenderName(ChatItem.getSampleData(dir = CIDirection.ChannelRcv(), text = "post"), chatInfo, "Me"))
 +  }
 +}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
+index 997100246..b1d87815f 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
+@@ -69,3 +69,8 @@ actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) = w
+   }
+   showToast(MR.strings.copied.localized())
+ }.run {}
++
++actual fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String) = withLongRunningApi(slow = 600_000) {
++  clipboard.setText(AnnotatedString(text))
++  showToast(MR.strings.copied.localized())
++}.run {}

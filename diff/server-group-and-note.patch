@@ -115,10 +115,18 @@ index 6e8d919af..d55c0bbc4 100644
        matchingOperator?.let { op ->
          AlertManager.shared.showAlertMsg(
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
-index c1c423e98..ff79fed38 100644
+index c1c423e98..ee3318a42 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/ProtocolServerView.kt
-@@ -47,6 +47,9 @@ fun ProtocolServerView(
+@@ -4,6 +4,7 @@ import SectionBottomSpacer
+ import SectionDividerSpaced
+ import SectionItemView
+ import SectionItemViewSpaceBetween
++import SectionTextFooter
+ import SectionView
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.*
+@@ -47,6 +48,9 @@ fun ProtocolServerView(
    val testing = remember { mutableStateOf(false) }
    val scope = rememberCoroutineScope()
    val draftServer = remember { mutableStateOf(server) }
@@ -128,7 +136,7 @@ index c1c423e98..ff79fed38 100644
  
    ModalView(
      close = {
-@@ -72,6 +75,7 @@ fun ProtocolServerView(
+@@ -72,6 +76,7 @@ fun ProtocolServerView(
              )
            } else {
              onUpdate(draftServer.value)
@@ -136,7 +144,7 @@ index c1c423e98..ff79fed38 100644
              close()
            }
          } else {
-@@ -90,6 +94,7 @@ fun ProtocolServerView(
+@@ -90,6 +95,7 @@ fun ProtocolServerView(
          draftServer,
          serverProtocol,
          userServers,
@@ -144,7 +152,7 @@ index c1c423e98..ff79fed38 100644
          testing.value,
          testServer = {
            testing.value = true
-@@ -123,6 +128,7 @@ private fun ProtocolServerLayout(
+@@ -123,6 +129,7 @@ private fun ProtocolServerLayout(
    server: MutableState<UserServer>,
    serverProtocol: ServerProtocol,
    userServers: MutableState<List<UserOperatorServers>>,
@@ -152,7 +160,7 @@ index c1c423e98..ff79fed38 100644
    testing: Boolean,
    testServer: () -> Unit,
    onDelete: () -> Unit,
-@@ -135,10 +141,41 @@ private fun ProtocolServerLayout(
+@@ -135,10 +142,41 @@ private fun ProtocolServerLayout(
      } else {
        CustomServer(server, testing, testServer, onDelete, serverProtocol, userServers)
      }

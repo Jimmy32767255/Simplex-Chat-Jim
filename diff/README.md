@@ -58,6 +58,18 @@ git apply /path/to/diff/network-status-dot.patch
 
 `project-bookkeeping.patch` 不属于功能：它包含本分支的跟踪文档（`TODO.md`、`apps/multiplatform/product/`、`apps/multiplatform/spec/`、`plans/`、`apps/multiplatform/plans/`、`apps/multiplatform/README.md`、`.gitignore`）。这些文档在官方仓库里也存在且上游会持续改动，因此从功能补丁中剥离，单独维护。
 
+## 自检脚本
+
+```bash
+bash diff/regen.sh --features        # 重新生成全部补丁（读 feat/* 分支）
+bash diff/compile-check.sh <临时 worktree>              # 每个补丁单独 apply 到 v7.1.4 并编译
+bash diff/compile-check.sh <临时 worktree> --test       # 同上，跑 :common:desktopTest
+```
+
+`compile-check.sh` 存在的理由：**补丁能干净 apply 不代表能独立编译**。功能之间会共享符号（同一文件里的 import、helper 函数、偏好项），拆分时容易漏。脚本会为每个补丁准备环境（复制 nanohttpd 子模块、必要核心库）、强制 `-Pkotlin.compiler.execution.strategy=in-process`（沙箱里 `~/.local/share/kotlin/daemon` 只读），再跑 `:common:compileKotlinDesktop`。
+
+注意：`feat/*` 分支上编译时**不要用符号链接**借用子模块——`git add -A` 会把符号链接记成 `120000` 条目，让补丁指向本机绝对路径、在别的机器上不可用。要用 `cp -r` 复制真实目录，并删掉复制过来的 `.git` 文件（否则 worktree 里后续 git 命令会报 "gitfile 没有指向一个有效的仓库"）。
+
 ## 与历史版本的关系
 
 - 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 起基线为 7.1.4。
