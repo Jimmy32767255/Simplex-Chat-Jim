@@ -855,8 +855,8 @@ Enforcement:
   `resolveDataDir`, `FileChooserLauncher.attachmentSave`, dialog `initialDir`)
 - `common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt` and
   `DataDirActions.kt` (the settings rows, validation, copy confirmation and restart notice)
-- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`desktopLaunchArgs` set before any read
-  of `dataDir`)
+- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`initDesktopLaunchArgs(args)` called
+  before any read of `dataDir`; it is the only public entry point to the `internal` arguments)
 - Test: `common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`
 
 ## 21. Destroy All Data

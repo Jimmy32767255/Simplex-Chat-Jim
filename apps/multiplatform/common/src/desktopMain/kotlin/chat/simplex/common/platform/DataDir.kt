@@ -18,6 +18,12 @@ internal val dataDirPointerFile: File get() = File(desktopPlatform.configPath, D
 // Set from main before anything reads `dataDir`; the data folder is fixed for the whole process.
 internal var desktopLaunchArgs: Array<String> = emptyArray()
 
+// The desktop app module is a separate Gradle module, so it cannot see the `internal` variable above.
+// This is the only supported way to set it, and it must stay the first thing `main` does.
+fun initDesktopLaunchArgs(args: Array<String>) {
+  desktopLaunchArgs = args
+}
+
 internal enum class DataDirSource { ARGUMENT, POINTER, DEFAULT }
 
 internal data class ResolvedDataDir(val dir: File, val source: DataDirSource)

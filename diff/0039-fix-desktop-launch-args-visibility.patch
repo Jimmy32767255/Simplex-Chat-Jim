@@ -1,0 +1,93 @@
+diff --git a/TODO.md b/TODO.md
+index b029ff556..aad456cd4 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -250,6 +250,14 @@ none
+ 
+ ## bug fix:
+ 
++- [x] 桌面模块无法编译：`Cannot access 'var desktopLaunchArgs': it is internal in file`
++  - 原因：上一个条目「PC 端自定义数据目录和下载目录」把 `desktopLaunchArgs` 声明为 `internal`（`DataDir.kt`），并由桌面入口 `Main.kt` 直接赋值。`internal` 的可见性只在同一个 Gradle 模块内有效，而 `desktop` 是与 `common` 并列的独立模块，因此 `:desktop:compileKotlinJvm` 必然失败；`:common:desktopTest` 不编译 `desktop` 模块，所以这个错误此前没有被测试发现。
++  - 影响面：只影响从源码构建桌面版与打分发包；已发布的构建产物不受影响。与界面字体功能无关，在本次改动之前即已存在（把全部改动 stash 掉后单独编译复现过）。
++  - 修复：保留 `internal var desktopLaunchArgs`，新增公开函数 `initDesktopLaunchArgs(args)` 作为唯一的写入入口，`Main.kt` 改为调用它。变量本身仍不对外暴露，避免任何模块随意改写启动参数；函数注释写明必须在读取 `dataDir` 之前调用，与原有时序约束一致。
++  - 改动文件：`apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt`（新增 `initDesktopLaunchArgs`）、`apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`（改为调用该函数）。未改核心与 `AppSettings`，未新增偏好与字符串。
++  - 验证：`:desktop:compileKotlinJvm` 与 `:common:compileDebugKotlinAndroid` 均通过；`./gradlew :common:desktopTest --tests "chat.simplex.app.DataDirTest"` 通过（覆盖参数解析、指针优先级与迁移校验等 12 个用例）。
++  - 文档：`spec/services/files.md`（Data folder resolution 小节补充启动参数入口与模块可见性说明）、`product/rules.md`（RULE-32 的 Enforcement 指向新函数）、`product/concepts.md`（PC48 源文件备注）。差异补丁见 `diff/0039-fix-desktop-launch-args-visibility.patch`。
++
+ - [x] 聊天输入框的预览键没有正确调整输入框边界，输入长文本时文字被埋在按钮下面
+   - 原因：发送键、预览键、翻译键共处输入框右下角的一行按钮，画在文本之上，靠给文本加右侧内边距来避开。这个内边距在两端都是写死的 50dp（`PlatformTextField.desktop.kt` 的 `startEndPadding`、`PlatformTextField.android.kt` 的 `paddingEnd`），只够一个 36dp 按钮。本仓库在原版「发送键 + 50dp 预留」的基础上加了预览键（PC46）与翻译键（PC47），三个按钮同时出现时行宽约 108dp，长文本换行后的最后几行因此落在按钮下方。
+   - 修复：不再猜按钮宽度，而是由 `SendMsgView` 给右下角按钮容器加 `onSizeChanged` 实测其宽度，经纯函数 `textEndPadding()`（`maxOf(50dp, 实测 + 14dp)`）换算成文本右侧留白后传给 `PlatformTextField`；50dp 是原有单按钮时的最小留白，14dp 是文字与按钮的间距，所以单个按钮的观感不变、按钮越多留白越宽。
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt
+index cca556fc4..7f026aa09 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt
+@@ -18,6 +18,12 @@ internal val dataDirPointerFile: File get() = File(desktopPlatform.configPath, D
+ // Set from main before anything reads `dataDir`; the data folder is fixed for the whole process.
+ internal var desktopLaunchArgs: Array<String> = emptyArray()
+ 
++// The desktop app module is a separate Gradle module, so it cannot see the `internal` variable above.
++// This is the only supported way to set it, and it must stay the first thing `main` does.
++fun initDesktopLaunchArgs(args: Array<String>) {
++  desktopLaunchArgs = args
++}
++
+ internal enum class DataDirSource { ARGUMENT, POINTER, DEFAULT }
+ 
+ internal data class ResolvedDataDir(val dir: File, val source: DataDirSource)
+diff --git a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
+index 3dad6dcb0..113c622b2 100644
+--- a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
++++ b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
+@@ -26,7 +26,7 @@ import java.io.File
+ fun main(args: Array<String>) {
+   try {
+     // Must be set before any read of dataDir (single-instance lock, core, files).
+-    desktopLaunchArgs = args
++    initDesktopLaunchArgs(args)
+     val link = linkFromArgs(args)
+     if (!acquireSingleInstance(link)) return
+     link?.let { chatModel.appOpenUrl.value = null to it }
+diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
+index 4f958eca7..2c77393ad 100644
+--- a/apps/multiplatform/product/concepts.md
++++ b/apps/multiplatform/product/concepts.md
+@@ -66,7 +66,7 @@ This document provides a structured mapping between product-level concepts, thei
+ | PC45 | Rainbow Mode | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../ui/theme/Rainbow.kt` (`shiftHue`, `rainbowColors`, `rainbowAppColors`, `rainbowTextColor`, `rainbowCycleMillis`, `rainbowUpdateMillis`, `rainbowChatColorsActive`, `LocalRainbowPhase`, `rememberRainbowPhaseTimer`, `rememberRainbowPhase`, `rememberRainbowChatColors`, `rememberRainbowMessageTextColor`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme` publishes the phase, `SimpleXThemeOverride` applies it), `common/.../views/usersettings/Appearance.kt` (`CustomizeThemeColorsSection`), `common/.../views/chat/item/TextItemView.kt` (`MarkdownText` text color), `common/.../model/SimpleXAPI.kt` (`rainbowThemeColors`, `rainbowSpeed`, `rainbowChatColors`, `rainbowMessageText`, `rainbowLowPerformance`, `RainbowSpeed`) | N/A (client-only) |
+ | PC46 | Message Preview | [views/chat.md](views/chat.md) | [spec/client/compose.md](../spec/client/compose.md) | `common/.../views/chat/MessagePreviewView.kt` (`messagePreviewAvailable`, `MessagePreviewView`, `showMessagePreview`, `MessagePreviewButton`), `common/.../views/chat/SendMsgView.kt` (preview button next to the send button) | N/A (client-only) |
+ | PC47 | Chat Translation | [views/chat.md](views/chat.md), [views/settings.md](views/settings.md) | [spec/client/translation.md](../spec/client/translation.md), [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/client/compose.md](../spec/client/compose.md), [spec/state.md](../spec/state.md) | `common/.../translation/` (`TranslationService.kt`, `TranslationModels.kt`, `TranslationLang.kt`, `TranslationApi.kt`, `TranslationHttp.kt`), `common/.../model/SimpleXAPI.kt` (`AppPreferences.translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`), `common/.../views/chat/ComposeView.kt` (`ComposeState.translateOriginal`, `translateResult`), `common/.../views/chat/SendMsgView.kt` (translate button), `common/.../views/chat/item/ChatItemView.kt` and `FramedItemView.kt` (message-menu item and bilingual line below the message), `common/.../views/usersettings/SettingsView.kt` (`TranslationSettingsView` entry) | N/A (client-only) |
+-| PC48 | Desktop Storage Folders | [views/settings.md](views/settings.md) | [spec/services/files.md](../spec/services/files.md), [spec/state.md](../spec/state.md) | `common/.../platform/DataDir.kt` (`resolveDataDir`, `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`, `checkDataDirMove`, `copyDataDir`), `common/.../platform/DownloadDir.kt` (`configuredDownloadDir`, `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`), `common/.../platform/Files.desktop.kt` (`dataDir`, `FileChooserLauncher.attachmentSave`), `common/.../views/usersettings/DesktopStorageSection.kt`, `common/.../views/usersettings/DataDirActions.kt`, `common/.../model/SimpleXAPI.kt` (`downloadDir`, `saveWithoutAsking`), `desktop/.../desktop/Main.kt` (`desktopLaunchArgs`) | N/A (client-only) |
++| PC48 | Desktop Storage Folders | [views/settings.md](views/settings.md) | [spec/services/files.md](../spec/services/files.md), [spec/state.md](../spec/state.md) | `common/.../platform/DataDir.kt` (`resolveDataDir`, `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`, `checkDataDirMove`, `copyDataDir`), `common/.../platform/DownloadDir.kt` (`configuredDownloadDir`, `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`), `common/.../platform/Files.desktop.kt` (`dataDir`, `FileChooserLauncher.attachmentSave`), `common/.../views/usersettings/DesktopStorageSection.kt`, `common/.../views/usersettings/DataDirActions.kt`, `common/.../model/SimpleXAPI.kt` (`downloadDir`, `saveWithoutAsking`), `desktop/.../desktop/Main.kt` (`initDesktopLaunchArgs`) | N/A (client-only) |
+ | PC49 | Destroy All Data | [views/chat-list.md](views/chat-list.md) | [spec/client/chat-list.md](../spec/client/chat-list.md) | `common/.../views/helpers/DataDestruction.kt` (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`), `common/.../views/chatlist/ChatListView.kt` (toolbar button), `common/.../views/database/DatabaseView.kt` (`deleteChatAsync` reuse) | N/A (client-only) |
+ | PC50 | Interface Font | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppFont`, `AppPreferences.interfaceFont`), `common/.../ui/theme/Type.kt` (`AppFont.fontFamily`, `typographyFor`, `appTypography`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme`, `SimpleXThemeOverride`), `common/.../views/usersettings/Appearance.kt` (`InterfaceFontSection`), `common/.../views/chatlist/ChatPreviewView.kt`, `ContactRequestView.kt`, `ContactConnectionView.kt`, `common/.../platform/PlatformTextField.android.kt` (`interfaceTypeface`) | `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt` |
+ 
+diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
+index 164709b88..34c4ad119 100644
+--- a/apps/multiplatform/product/rules.md
++++ b/apps/multiplatform/product/rules.md
+@@ -855,8 +855,8 @@ Enforcement:
+   `resolveDataDir`, `FileChooserLauncher.attachmentSave`, dialog `initialDir`)
+ - `common/src/desktopMain/kotlin/chat/simplex/common/views/usersettings/DesktopStorageSection.kt` and
+   `DataDirActions.kt` (the settings rows, validation, copy confirmation and restart notice)
+-- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`desktopLaunchArgs` set before any read
+-  of `dataDir`)
++- `desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt` (`initDesktopLaunchArgs(args)` called
++  before any read of `dataDir`; it is the only public entry point to the `internal` arguments)
+ - Test: `common/src/desktopTest/kotlin/chat/simplex/app/DataDirTest.kt`
+ 
+ ## 21. Destroy All Data
+diff --git a/apps/multiplatform/spec/services/files.md b/apps/multiplatform/spec/services/files.md
+index 7c2baa5b9..ce7398d6d 100644
+--- a/apps/multiplatform/spec/services/files.md
++++ b/apps/multiplatform/spec/services/files.md
+@@ -164,6 +164,11 @@ the data would lose the pointer itself. A pointer equal to the default path is r
+ so "Reset to default location" and the extra row disappear once the user is back on the default.
+ `writeDataDirPointer` writes through a temporary file and a move; passing `null` deletes the pointer.
+ 
++The launch arguments are handed over by `initDesktopLaunchArgs(args)`, which `main` calls before
++anything reads `dataDir`. The backing variable stays `internal` to the common module on purpose: the
++desktop app module is a separate Gradle module, and a public setter would be the only way it could
++write it — going through a named `init` function keeps that one entry point obvious.
++
+ `checkDataDirMove` rejects a folder that is the same one, nested inside the current data folder or a
+ parent of it, and a folder that is not empty (`DataDirMoveCheck`). `copyDataDir` copies the tree
+ without `simplex.started` (`dataDirCopyExclusions`): that lock and the `simplex.show` signals describe

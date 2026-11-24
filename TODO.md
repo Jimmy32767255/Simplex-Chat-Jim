@@ -250,6 +250,14 @@ none
 
 ## bug fix:
 
+- [x] 桌面模块无法编译：`Cannot access 'var desktopLaunchArgs': it is internal in file`
+  - 原因：上一个条目「PC 端自定义数据目录和下载目录」把 `desktopLaunchArgs` 声明为 `internal`（`DataDir.kt`），并由桌面入口 `Main.kt` 直接赋值。`internal` 的可见性只在同一个 Gradle 模块内有效，而 `desktop` 是与 `common` 并列的独立模块，因此 `:desktop:compileKotlinJvm` 必然失败；`:common:desktopTest` 不编译 `desktop` 模块，所以这个错误此前没有被测试发现。
+  - 影响面：只影响从源码构建桌面版与打分发包；已发布的构建产物不受影响。与界面字体功能无关，在本次改动之前即已存在（把全部改动 stash 掉后单独编译复现过）。
+  - 修复：保留 `internal var desktopLaunchArgs`，新增公开函数 `initDesktopLaunchArgs(args)` 作为唯一的写入入口，`Main.kt` 改为调用它。变量本身仍不对外暴露，避免任何模块随意改写启动参数；函数注释写明必须在读取 `dataDir` 之前调用，与原有时序约束一致。
+  - 改动文件：`apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/DataDir.kt`（新增 `initDesktopLaunchArgs`）、`apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`（改为调用该函数）。未改核心与 `AppSettings`，未新增偏好与字符串。
+  - 验证：`:desktop:compileKotlinJvm` 与 `:common:compileDebugKotlinAndroid` 均通过；`./gradlew :common:desktopTest --tests "chat.simplex.app.DataDirTest"` 通过（覆盖参数解析、指针优先级与迁移校验等 12 个用例）。
+  - 文档：`spec/services/files.md`（Data folder resolution 小节补充启动参数入口与模块可见性说明）、`product/rules.md`（RULE-32 的 Enforcement 指向新函数）、`product/concepts.md`（PC48 源文件备注）。差异补丁见 `diff/0039-fix-desktop-launch-args-visibility.patch`。
+
 - [x] 聊天输入框的预览键没有正确调整输入框边界，输入长文本时文字被埋在按钮下面
   - 原因：发送键、预览键、翻译键共处输入框右下角的一行按钮，画在文本之上，靠给文本加右侧内边距来避开。这个内边距在两端都是写死的 50dp（`PlatformTextField.desktop.kt` 的 `startEndPadding`、`PlatformTextField.android.kt` 的 `paddingEnd`），只够一个 36dp 按钮。本仓库在原版「发送键 + 50dp 预留」的基础上加了预览键（PC46）与翻译键（PC47），三个按钮同时出现时行宽约 108dp，长文本换行后的最后几行因此落在按钮下方。
   - 修复：不再猜按钮宽度，而是由 `SendMsgView` 给右下角按钮容器加 `onSizeChanged` 实测其宽度，经纯函数 `textEndPadding()`（`maxOf(50dp, 实测 + 14dp)`）换算成文本右侧留白后传给 `PlatformTextField`；50dp 是原有单按钮时的最小留白，14dp 是文字与按钮的间距，所以单个按钮的观感不变、按钮越多留白越宽。

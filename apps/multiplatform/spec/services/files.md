@@ -164,6 +164,11 @@ the data would lose the pointer itself. A pointer equal to the default path is r
 so "Reset to default location" and the extra row disappear once the user is back on the default.
 `writeDataDirPointer` writes through a temporary file and a move; passing `null` deletes the pointer.
 
+The launch arguments are handed over by `initDesktopLaunchArgs(args)`, which `main` calls before
+anything reads `dataDir`. The backing variable stays `internal` to the common module on purpose: the
+desktop app module is a separate Gradle module, and a public setter would be the only way it could
+write it — going through a named `init` function keeps that one entry point obvious.
+
 `checkDataDirMove` rejects a folder that is the same one, nested inside the current data folder or a
 parent of it, and a folder that is not empty (`DataDirMoveCheck`). `copyDataDir` copies the tree
 without `simplex.started` (`dataDirCopyExclusions`): that lock and the `simplex.show` signals describe
