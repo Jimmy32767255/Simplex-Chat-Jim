@@ -1,10 +1,9 @@
 [![build](https://github.com/Jimmy32767255/Simplex-Chat-Jim/actions/workflows/build.yml/badge.svg?branch=stable)](https://github.com/Jimmy32767255/Simplex-Chat-Jim/actions/workflows/build.yml)
 [![GitHub downloads](https://img.shields.io/github/downloads/Jimmy32767255/Simplex-Chat-Jim/total)](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases)
 [![GitHub release](https://img.shields.io/github/v/release/Jimmy32767255/Simplex-Chat-Jim)](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases)
-[![Join on Reddit](https://img.shields.io/reddit/subreddit-subscribers/SimpleXChat?style=social)](https://www.reddit.com/r/SimpleXChat)
 <a rel="me" href="https://mastodon.social/@simplex">![Follow on Mastodon](https://img.shields.io/mastodon/follow/108619463746856738?domain=https%3A%2F%2Fmastodon.social&style=social)</a>
 
-| 30/03/2023 | EN, [FR](/docs/lang/fr/README.md), [CZ](/docs/lang/cs/README.md), [PL](/docs/lang/pl/README.md) |
+| 30/03/2023 | EN (default), [FR](/docs/lang/fr/README.md), [CZ](/docs/lang/cs/README.md), [PL](/docs/lang/pl/README.md), [ZH 中文](/docs/lang/zh/README.md) |
 
 <img src="images/github-banner.jpg" alt="SimpleX logo" width="100%">
 
@@ -14,7 +13,9 @@ Invest in SimpleX Chat. [Learn more on Wefunder](https://wefunder.com/simplex.ch
 
 [<img src="./images/trail-of-bits.jpg" height="80">](http://simplex.chat/blog/20221108-simplex-chat-v4.2-security-audit-new-website.html) &nbsp;&nbsp;&nbsp; [<img src="./images/privacy-guides.jpg" height="64">](https://www.privacyguides.org/en/real-time-communication/#simplex-chat) &nbsp;&nbsp;&nbsp; [<img src="./images/whonix-logo.jpg" height="64">](https://www.whonix.org/wiki/Chat#Recommendation) &nbsp;&nbsp;&nbsp; [<img src="./images/kuketz-blog.jpg" height="64">](https://www.kuketz-blog.de/simplex-eindruecke-vom-messenger-ohne-identifier/)
 
-**[Why we are building SimpleX Network](./docs/WHY.md)**
+**[为什么我们要构建 SimpleX 网络（英文）](./docs/WHY.md)** · [中文文档](/docs/lang/zh/README.md)
+
+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.4](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
 
 ## Welcome to SimpleX Chat!
 
@@ -77,7 +78,8 @@ You can join these and other groups by opening these links in the app or by open
 
 We publish our updates and releases via:
 
-- [Reddit](https://www.reddit.com/r/SimpleXChat/), [Twitter](https://twitter.com/SimpleXChat), [Lemmy](https://lemmy.ml/c/simplex), [Mastodon](https://mastodon.social/@simplex) and [Nostr](https://snort.social/p/npub1exv22uulqnmlluszc4yk92jhs2e5ajcs6mu3t00a6avzjcalj9csm7d828).
+- [Twitter](https://twitter.com/SimpleXChat), [Lemmy](https://lemmy.ml/c/simplex), [Mastodon](https://mastodon.social/@simplex) and [Nostr](https://snort.social/p/npub1exv22uulqnmlluszc4yk92jhs2e5ajcs6mu3t00a6avzjcalj9csm7d828).
+- 本分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。
 - SimpleX Chat [team profile](#connect-to-the-team).
 - [blog](https://simplex.chat/blog/) and [RSS feed](https://simplex.chat/feed.rss).
 - [mailing list](https://simplex.chat/#join-simplex), very rarely.
