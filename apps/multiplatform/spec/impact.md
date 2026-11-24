@@ -59,6 +59,7 @@
 | PC47 | Chat Translation |
 | PC48 | Desktop Storage Folders |
 | PC49 | Destroy All Data |
+| PC50 | Interface Font |
 
 ---
 
@@ -73,7 +74,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `App.kt` | PC1 through PC48 | High | Root composable — navigation scaffold for all features |
 | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
 | `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
-| `model/SimpleXAPI.kt` | PC1 through PC48 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
+| `model/SimpleXAPI.kt` | PC1 through PC50 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
 | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
 | `platform/Core.kt` | PC1 through PC48 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
 | `platform/AppCommon.kt` | PC1 through PC48 | Medium | Shared app initialization logic |
@@ -103,11 +104,11 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
 | `ui/theme/ThemeManager.kt` | PC24 | Medium | Theme resolution engine — all color and wallpaper logic |
-| `ui/theme/Theme.kt` | PC24, PC32, PC45 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette |
+| `ui/theme/Theme.kt` | PC24, PC32, PC45, PC50 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette |
 | `ui/theme/Rainbow.kt` | PC45 | Low | Rainbow mode: `shiftHue`, `rainbowColors`, `rainbowAppColors`, `rememberRainbowPhaseTimer`, `LocalRainbowPhase` (pure hue rotation, no saved state) |
 | `ui/theme/Color.kt` | PC24 | Low | Color palette definitions |
 | `ui/theme/Shape.kt` | PC24 | Low | Shape token definitions |
-| `ui/theme/Type.kt` | PC24 | Low | Typography definitions |
+| `ui/theme/Type.kt` | PC24, PC50 | Medium | Typography: `typographyFor(font)` rebuilds the Material styles for the chosen interface family and `appTypography()` reads `interfaceFont`, so a change applies without a restart |
 
 ### 1.3 Views — Chat List
 
@@ -116,14 +117,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/chatlist/ChatListView.kt` | PC1, PC28, PC38, PC40, PC41, PC49 | High | Main screen — chat list rendering, search, the favorites-first reordering when `favoritesAsPinned` is on, the background prefetch of group member lists for the connection-rate dot and of the still unknown connection statuses for the network status dots; also renders the destroy-data button when a profile exists |
 | `views/chatlist/GetStakeBanner.kt` | PC1 | Low | Crowdfunding banner and shared banner card chrome |
 | `views/chatlist/ChatListNavLinkView.kt` | PC1, PC2, PC3 | Medium | Navigation from chat list item to chat |
-| `views/chatlist/ChatPreviewView.kt` | PC1, PC2, PC3, PC11, PC38, PC40 | Medium | Chat row preview rendering, incl. the contact connection status dot and the group member connection-rate dot left of the name |
+| `views/chatlist/ChatPreviewView.kt` | PC1, PC2, PC3, PC11, PC38, PC40, PC50 | Medium | Chat row preview rendering, incl. the contact connection status dot and the group member connection-rate dot left of the name |
 | `views/chatlist/TagListView.kt` | PC28 | Medium | Chat tag filter UI |
 | `views/chatlist/UserPicker.kt` | PC19, PC21 | Medium | Multi-profile switcher overlay |
 | `views/chatlist/ShareListView.kt` | PC10 | Low | Share target list |
 | `views/chatlist/ShareListNavLinkView.kt` | PC10 | Low | Share target navigation |
 | `views/chatlist/ChatHelpView.kt` | PC1 | Low | Empty-state help content |
-| `views/chatlist/ContactRequestView.kt` | PC12 | Medium | Incoming contact request row |
-| `views/chatlist/ContactConnectionView.kt` | PC12 | Low | Pending connection row |
+| `views/chatlist/ContactRequestView.kt` | PC12, PC50 | Medium | Incoming contact request row |
+| `views/chatlist/ContactConnectionView.kt` | PC12, PC50 | Low | Pending connection row |
 | `views/chatlist/ServersSummaryView.kt` | PC25 | Low | Server status summary |
 
 ### 1.4 Views — Chat & Messaging
@@ -235,7 +236,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47, PC48 | Medium | Settings navigation hub, incl. the desktop message-sending and storage sections, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
 | `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 | `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
-| `views/usersettings/Appearance.kt` | PC24, PC32, PC45 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
+| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
 | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
 | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
 | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
@@ -393,7 +394,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
 | `platform/VideoPlayer.android.kt` | PC10 | Low | Android ExoPlayer actual implementation |
 | `platform/Notifications.android.kt` | PC18 | Medium | Android notification channel creation |
 | `platform/Images.android.kt` | PC10, PC19, PC36 | Low | Android bitmap processing, incl. the FileProvider-backed image clipboard |
-| `platform/PlatformTextField.android.kt` | PC4, PC46 | Low | Android native text field actual implementation, applying the caller-provided text inset |
+| `platform/PlatformTextField.android.kt` | PC4, PC46, PC50 | Low | Android native text field actual implementation, applying the caller-provided text inset |
 | `platform/Share.android.kt` | PC10 | Low | Android share intent actual implementation |
 | `translation/TranslationHttp.android.kt` | PC47 | Low | Android actual of the translation `httpGetText`/`httpPostJson` expect |
 | `platform/Back.android.kt` | PC1 | Low | Android back press handler |

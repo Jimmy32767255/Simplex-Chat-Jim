@@ -25,6 +25,9 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 17. [Rainbow Mode (RULE-29)](#17-rainbow-mode)
 18. [Message Preview (RULE-30)](#18-message-preview)
 19. [Chat Translation (RULE-31)](#19-chat-translation)
+20. [Desktop Storage Folders (RULE-32)](#20-desktop-storage-folders)
+21. [Destroy All Data (RULE-33)](#21-destroy-all-data)
+22. [Interface Font (RULE-34)](#22-interface-font)
 
 ---
 
@@ -890,3 +893,49 @@ Enforcement:
 - `common/src/commonMain/kotlin/chat/simplex/common/views/database/DatabaseView.kt`
   (`deleteChatAsync` and `deleteChatDatabaseFilesAndState` reused for the wipe)
 - Test: `common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt`
+
+## 22. Interface Font
+
+### RULE-34: The Interface Font Is One Family for the Whole UI, and the Default Is Unchanged
+
+1. **One family everywhere.** The chosen font MUST be applied through `MaterialTheme.typography` to
+   every screen, including chat message text and the chat list previews. A view MUST NOT hard-code the
+   bundled family: an inline `fontFamily` would keep that view on `Inter` while the rest of the app
+   changed. The only exceptions are semantic, not stylistic — emoji (`EmojiFont`) and code/monospace
+   spans keep their own family.
+
+2. **The default reproduces the previous appearance exactly.** `INTER` MUST map to the same bundled
+   family the styles used before the setting existed, and MUST keep every weight and size. Selecting
+   it MUST be indistinguishable from a build without the feature.
+
+3. **Only guaranteed families are offered.** The options MUST be the bundled `Inter` plus Compose's
+   generic system families (`SansSerif`, `Serif`, `Monospace`, `Cursive`). A font file MUST NOT be
+   offered, because a missing or unreadable file has no fallback the user can see. Every option MUST
+   resolve to a real face on both Android and Desktop.
+
+4. **A stored value can never break startup.** The preference MUST use the safe enum reader, so an
+   unknown or corrupted value (for example written by a newer version) falls back to `INTER` instead
+   of throwing during preference initialization.
+
+5. **The setting is device-local.** The font MUST NOT be added to the `AppSettings` export/import
+   structure, so the backup format stays compatible; the same applies to `fontScale` and
+   `densityScale`. Restoring a backup MUST NOT change the font of the restoring device.
+
+6. **The native Android field follows the setting.** The compose input is a platform `EditText`, which
+   does not inherit Compose typography; it MUST apply the same family, while a style that carries its
+   own family (the emoji styles) MUST keep it.
+
+Enforcement:
+- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt` (`AppFont`,
+  `AppPreferences.interfaceFont`, `SHARED_PREFS_INTERFACE_FONT`)
+- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt` (`AppFont.fontFamily`,
+  `typographyFor`, `appTypography`)
+- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt` (`SimpleXTheme`,
+  `SimpleXThemeOverride` pass `appTypography()`)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt`,
+  `ContactRequestView.kt`, `ContactConnectionView.kt` (family taken from the theme)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt`
+  (`InterfaceFontSection`)
+- `common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`
+  (`interfaceTypeface`)
+- Test: `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt`

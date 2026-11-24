@@ -6,6 +6,17 @@
 
 ## feat & add:
 
+- [x] 给外观设置里面加一个选择界面字体的功能
+  - **已实现（基于 7.1.4）**：外观页在「字体大小」上方新增「界面字体」分类，一个下拉框提供 5 个选项：`Inter（默认）`、`无衬线`、`衬线`、`等宽`、`手写体`。选择后立即生效，无需重启。
+  - 字体作用到整个界面，聊天消息正文也包括在内：`MaterialTheme` 的排版不再写死 `Inter`，而是由 `typographyFor(font)` 按所选字体重建同一套字号与字重；`SimpleXTheme` 与 `SimpleXThemeOverride` 都接入，后者负责聊天界面，漏掉它会让会话仍显示旧字体。
+  - 默认值 `Inter` 与改动前完全一致（同一份内置字体、同样的字号与字重），因此不动设置时外观没有任何变化；字符串、聊天列表里原先写死的 4 处 `fontFamily = Inter`（`ChatPreviewView` 两处、`ContactRequestView`、`ContactConnectionView`）已改为跟随主题。
+  - 只提供内置 Inter 与 Compose 的四个通用系统字体族，不支持导入字体文件：系统字体族在两端都必然能解析到真实字形，导入字体一旦缺失或损坏没有用户可见的回退。表情（`EmojiFont`）与代码/等宽片段仍用各自字体，因为那是语义而不是风格。
+  - 安卓输入框是原生 `EditText`，不继承 Compose 排版，新增 `interfaceTypeface` 同步字体；带自身字体家族的样式（短表情放大样式）保持原样。
+  - 偏好项 `interfaceFont`（`AppFont` 枚举，`mkSafeEnumPreference` 存储，未知值安全回退到 `Inter`）**没有**加入 `AppSettings` 跨设备导入/导出结构，备份格式不变；理由与 `fontScale`、`densityScale` 相同——字体依赖具体设备。
+  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`（`AppFont`、`interfaceFont`）、`.../ui/theme/Type.kt`（`typographyFor`、`appTypography`、`AppFont.fontFamily`）、`.../ui/theme/Theme.kt`、`.../views/usersettings/Appearance.kt`（`InterfaceFontSection`）、`.../views/usersettings/Appearance.android.kt` 与 `Appearance.desktop.kt`（区块接入）、`.../views/chatlist/ChatPreviewView.kt`、`ContactRequestView.kt`、`ContactConnectionView.kt`、`common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`（`interfaceTypeface`）、`moko-resources/{base,zh-rCN}/strings.xml`（8 个新字符串）。
+  - 已知限制：气泡的首行基线内边距仍使用为 Inter 标定的 `INTER_CAP_HEIGHT` 常量，换用更宽的字体族时该内边距会有零点几磅的偏差；布局本身按真实文本测量，不假设字形宽度，因此不会错位或重叠。
+  - 文档：`spec/services/theme.md`（新增 Typography and the interface font 小节与源文件表）、`spec/state.md`（`interfaceFont` 偏好行）、`product/views/settings.md`（Appearance 表新增行）、`product/rules.md`（RULE-34，并补齐 RULE-32/33 缺失的目录项）、`product/concepts.md`（PC50）、`product/README.md`、`spec/impact.md`、`spec/README.md`、`plans/2026-11-24-interface-font.md`。
+  - 测试：新增 `apps/multiplatform/common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt`（6 个用例：默认值为 Inter、四个系统字体族映射、五种字体下 8 种排版的字号与字重均不变、仅字体家族不同、选项集合去重）；`./gradlew :common:desktopTest --tests "chat.simplex.app.InterfaceFontTest"` 通过。全套 `:common:desktopTest` 为 472 个用例、46 个失败，失败全部是需要 X11/显示环境的渲染类测试（`BubbleLayoutTest`、`TerminalMetaLayoutTest` 等，报 `Can't connect to X11 window server`），与本次改动无关且在改动前同样失败；`:common:compileDebugKotlinAndroid` 通过。差异补丁见 `diff/`。
 - [x] 多选消息复制在选中特殊消息（重新协商加密、连接变化、删除群成员等）时没有反应
   - **已实现（基于 7.1.4）**：根因不在复制本身，而在按钮的启用逻辑：`SelectableChatItemToolbars.kt` 的 `recheckItems` 用 `canCopyChatItem` 对选中项逐条取「与」，只要有一条不是普通消息（`msgContent == null`）就把复制按钮整体置灰，点击自然没有任何反应。现在改为：只要有选中项按钮就可用，复制时逐条跳过产不出文本的条目（例如已删除消息），不会因为其中一条特殊消息而整体失效。
   - `canCopyChatItem` 的判据从「必须有 `msgContent`」改为「该条目有可复制文本」，只排除已删除、举报、语音占位（live dummy）这几类；`ChatModel.kt` 新增 `ciCopyBody` 统一决定每条复制出来的正文。

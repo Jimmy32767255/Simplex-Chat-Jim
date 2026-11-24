@@ -2342,6 +2342,14 @@
   <string name="color_wallpaper_tint">Wallpaper accent</string>
   <string name="theme_remove_image">Remove image</string>
   <string name="appearance_font_size">Font size</string>
+  <string name="interface_font_section">Interface font</string>
+  <string name="interface_font">Font</string>
+  <string name="interface_font_inter">Inter (default)</string>
+  <string name="interface_font_sans_serif">Sans serif</string>
+  <string name="interface_font_serif">Serif</string>
+  <string name="interface_font_monospace">Monospace</string>
+  <string name="interface_font_cursive">Cursive</string>
+  <string name="interface_font_footer">Changes the font of the whole interface, including chat messages. Emoji and code keep their own fonts.</string>
   <string name="appearance_zoom">Zoom</string>
   <string name="appearance_app_toolbars">App toolbars</string>
   <string name="appearance_in_app_bars_alpha">Transparency</string>

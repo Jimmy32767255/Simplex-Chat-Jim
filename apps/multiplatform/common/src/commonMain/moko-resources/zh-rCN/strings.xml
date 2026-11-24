@@ -1904,6 +1904,14 @@
     <string name="servers_info_uploaded">已上传</string>
     <string name="member_info_member_disabled">已停用</string>
     <string name="appearance_font_size">字体大小</string>
+    <string name="interface_font_section">界面字体</string>
+    <string name="interface_font">字体</string>
+    <string name="interface_font_inter">Inter（默认）</string>
+    <string name="interface_font_sans_serif">无衬线</string>
+    <string name="interface_font_serif">衬线</string>
+    <string name="interface_font_monospace">等宽</string>
+    <string name="interface_font_cursive">手写体</string>
+    <string name="interface_font_footer">更改整个界面的字体，聊天消息也包括在内。表情和代码仍使用各自的字体。</string>
     <string name="member_inactive_title">成员不活跃</string>
     <string name="member_inactive_desc">如果成员变得活跃，可能会在之后传输消息。</string>
     <string name="servers_info_messages_sent">发送的消息</string>

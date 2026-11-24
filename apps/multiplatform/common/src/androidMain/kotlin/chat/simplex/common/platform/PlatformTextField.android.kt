@@ -2,6 +2,7 @@ package chat.simplex.common.platform
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.text.InputType
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.children
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -35,9 +37,11 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doOnTextChanged
 import chat.simplex.common.R
 import chat.simplex.common.helpers.toURI
+import chat.simplex.common.model.AppFont
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.model.ChatModel
 import chat.simplex.common.ui.theme.CurrentColors
+import chat.simplex.common.ui.theme.fontFamily
 import chat.simplex.common.views.chat.*
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
@@ -98,6 +102,7 @@ actual fun PlatformTextField(
   }
 
   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val typeface = interfaceTypeface(textStyle.value)
   AndroidView(modifier = Modifier, factory = { context ->
     val editText = @SuppressLint("AppCompatCustomView") object: EditText(context) {
       override fun setOnReceiveContentListener(
@@ -134,6 +139,7 @@ actual fun PlatformTextField(
     editText.inputType = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or editText.inputType
     editText.setTextColor(textColor.toArgb())
     editText.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+    editText.typeface = typeface ?: editText.typeface
     editText.background = ColorDrawable(Color.Transparent.toArgb())
     editText.textDirection = if (isRtl) EditText.TEXT_DIRECTION_LOCALE else EditText.TEXT_DIRECTION_ANY_RTL
     editText.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
@@ -178,6 +184,7 @@ actual fun PlatformTextField(
     it.setHintTextColor(hintColor.toArgb())
     it.hint = placeholder
     it.textSize = textStyle.value.fontSize.value * appPrefs.fontScale.get()
+    it.typeface = typeface ?: Typeface.DEFAULT
     it.isFocusable = composeState.value.preview !is ComposePreview.VoicePreview
     it.isFocusableInTouchMode = it.isFocusable
     // the button area over the field changes with the composition, so its width must follow it
@@ -214,4 +221,23 @@ private fun ComposeOverlay(text: String, textStyle: MutableState<TextStyle>, pad
     color = MaterialTheme.colors.secondary,
     style = textStyle.value.copy(fontStyle = FontStyle.Italic)
   )
+}
+
+// The field is a native `EditText`, so it does not inherit the Compose typography. Comparing the
+// family keeps the emoji styles (`largeEmojiFont`) working: they carry their own family, and only the
+// styles that use the interface family are mirrored here.
+@Composable
+private fun interfaceTypeface(textStyle: TextStyle): Typeface? {
+  val font = remember { appPrefs.interfaceFont.state }.value
+  val interfaceFamily = font.fontFamily()
+  if (textStyle.fontFamily != null && textStyle.fontFamily != interfaceFamily) return null
+  return remember(font) {
+    when (font) {
+      AppFont.INTER -> ResourcesCompat.getFont(androidAppContext, R.font.inter_regular)
+      AppFont.SANS_SERIF -> Typeface.SANS_SERIF
+      AppFont.SERIF -> Typeface.SERIF
+      AppFont.MONOSPACE -> Typeface.MONOSPACE
+      AppFont.CURSIVE -> Typeface.create("cursive", Typeface.NORMAL)
+    }
+  }
 }

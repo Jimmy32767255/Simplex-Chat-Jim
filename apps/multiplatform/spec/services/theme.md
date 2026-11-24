@@ -354,7 +354,7 @@ Four built-in color palettes, each consisting of a Material `Colors` and an `App
 
 ## 6. SimpleXTheme Composable
 
-[`Theme.kt` line 802](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L802):
+[`Theme.kt` line 809](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L809):
 
 ```kotlin
 @Composable
@@ -363,18 +363,58 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit)
 
 The root theme composable that wraps all app content:
 
-1. **System dark mode tracking** ([line 811](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L811)): Uses `snapshotFlow` on `isSystemInDarkTheme()` to call `reactOnDarkThemeChanges()` when the system theme changes. This triggers `ThemeManager.applyTheme(SYSTEM)` if the app is in system theme mode.
+1. **System dark mode tracking** ([line 818](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L818)): Uses `snapshotFlow` on `isSystemInDarkTheme()` to call `reactOnDarkThemeChanges()` when the system theme changes. This triggers `ThemeManager.applyTheme(SYSTEM)` if the app is in system theme mode.
 
-2. **User theme tracking** ([line 819](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L819)): Monitors `chatModel.currentUser.value?.uiThemes` and re-applies the theme when the active user changes.
+2. **User theme tracking** ([line 826](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L826)): Monitors `chatModel.currentUser.value?.uiThemes` and re-applies the theme when the active user changes.
 
-3. **MaterialTheme wrapping** ([line 830](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L830)): Provides `displayedColors` (the theme colors, hue-rotated when [rainbow mode](#rainbow-mode) is on) to `MaterialTheme`, plus custom `CompositionLocal` providers:
+3. **MaterialTheme wrapping** ([line 848](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L848)): Provides `displayedColors` (the theme colors, hue-rotated when [rainbow mode](#rainbow-mode) is on) to `MaterialTheme`, plus custom `CompositionLocal` providers:
    - `LocalContentColor` -- set to `MaterialTheme.colors.onBackground`
    - `LocalAppColors` -- the `AppColors` instance (remembered and updated)
    - `LocalAppWallpaper` -- the `AppWallpaper` instance (remembered and updated)
    - `LocalRainbowPhase` -- the current [rainbow](#rainbow-mode) phase, `0` when the mode is off; this is where the single timer publishes its value
    - `LocalDensity` -- scaled by `desktopDensityScaleMultiplier` and `fontSizeMultiplier`
 
-4. **`SimpleXThemeOverride`** ([line 863](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L863)): A variant that accepts an explicit `ActiveTheme` for per-chat theme previews and overlays. It applies the rainbow phase to that palette the same way `SimpleXTheme` does.
+4. **`SimpleXThemeOverride`** ([line 870](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L870)): A variant that accepts an explicit `ActiveTheme` for per-chat theme previews and overlays. It applies the rainbow phase to that palette the same way `SimpleXTheme` does.
+
+### Typography and the interface font
+
+[`Type.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt) builds the Material
+styles. Since the font became a setting, the styles are no longer a constant:
+
+| Piece | Purpose |
+|---|---|
+| `AppFont` (`model/SimpleXAPI.kt`) | The five options: `INTER` (default) plus `SANS_SERIF`, `SERIF`, `MONOSPACE`, `CURSIVE`; `text` resolves the label |
+| `AppFont.fontFamily()` | Maps an option to a Compose `FontFamily`; `INTER` returns the bundled `Inter` expect/actual value, the rest are Compose's generic system aliases |
+| `typographyFor(font)` | The Material `Typography` for one option: the same eight styles, weights and sizes as before, only the family differs |
+| `appTypography()` | The typography of the active option, read from `appPrefs.interfaceFont.state`; a change recomposes every `MaterialTheme` that calls it |
+
+`SimpleXTheme` **and** `SimpleXThemeOverride` pass `appTypography()`. The override is the one that wraps
+a conversation, so skipping it there would leave an actual chat in the bundled face while the settings
+screen showed the chosen one — the same failure mode the [rainbow mode](#rainbow-mode) section describes
+for the phase.
+
+The default is deliberately identical to the previous build: `INTER` maps to the same `Inter` value the
+styles hard-coded, with the same sizes and weights, so `RULE-34` holds and an unchanged preference is
+invisible to the user.
+
+Two families are not the interface font, by design:
+- `EmojiFont` stays the emoji font, otherwise emoji would render as missing glyphs in a text family.
+- `FontFamily.Monospace` inside markdown code spans and the redeem-code fields stays monospace, because
+  there it marks code rather than a style.
+
+The chat list previews (`ChatPreviewView`, `ContactRequestView`, `ContactConnectionView`) used to pass
+`fontFamily = Inter` inside a hand-built `TextStyle`; they now take `MaterialTheme.typography.body2.fontFamily`,
+so they follow the setting like the rest of the UI.
+
+The Android compose input is a native `EditText`, which does not inherit Compose typography:
+`interfaceTypeface` (`platform/PlatformTextField.android.kt`) applies the same family and returns `null`
+for a style that carries its own family, which keeps the emoji styles working. Desktop uses
+`BasicTextField` and inherits the theme style.
+
+The bubble metrics (`INTER_CAP_HEIGHT`, `INTER_LINE_HEIGHT` in `views/chat/item/TerminalItemView.kt`) are
+tuned for the bundled face and are **not** re-derived per family: the layout measures real text, only the
+first-baseline padding uses the cap-height constant, so a wider family shifts that inset by a fraction of
+a point. This is a known cosmetic limitation, recorded here instead of being silently assumed away.
 
 ### CompositionLocal access
 
@@ -387,9 +427,9 @@ val MaterialTheme.wallpaper: AppWallpaper // via LocalAppWallpaper
 
 <a id="CurrentColors"></a>
 
-`CurrentColors` ([line 727](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L727)): A `MutableStateFlow<ActiveTheme>` that holds the current resolved theme. Updated by `ThemeManager.applyTheme()` and collected by `SimpleXTheme`.
+`CurrentColors` ([line 763](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L763)): A `MutableStateFlow<ActiveTheme>` that holds the current resolved theme. Updated by `ThemeManager.applyTheme()` and collected by `SimpleXTheme`.
 
-`systemInDarkThemeCurrently` ([line 724](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L724)): Tracks the current system dark mode state.
+`systemInDarkThemeCurrently` ([line 760](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L760)): Tracks the current system dark mode state.
 
 ---
 
@@ -485,7 +525,7 @@ Uses the [jSystemThemeDetector](https://github.com/Dansoftowner/jSystemThemeDete
 
 ### reactOnDarkThemeChanges
 
-[`Theme.kt` line 763](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L763):
+[`Theme.kt` line 799](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt#L799):
 
 ```kotlin
 fun reactOnDarkThemeChanges(isDark: Boolean) {
@@ -559,6 +599,7 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
 |---|---|---|---|
 | `ThemeManager.kt` | [`common/src/commonMain/.../ui/theme/ThemeManager.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt) | 241 | Theme resolution, persistence, color/wallpaper management |
 | `Theme.kt` | [`common/src/commonMain/.../ui/theme/Theme.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt) | 881 | Type definitions, color palettes, `SimpleXTheme` composable |
+| `Type.kt` | [`common/src/commonMain/.../ui/theme/Type.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt) | 76 | Material typography: `typographyFor(font)`, `appTypography()`, `AppFont.fontFamily()` |
 | `Rainbow.kt` | [`common/src/commonMain/.../ui/theme/Rainbow.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt) | 202 | Rainbow mode: hue rotation of `Colors` and `AppColors`, `LocalRainbowPhase`, `rememberRainbowPhase()` |
 | `Theme.android.kt` | [`common/src/androidMain/.../ui/theme/Theme.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/Theme.android.kt) | 6 | Android `isSystemInDarkTheme` |
 | `Theme.desktop.kt` | [`common/src/desktopMain/.../ui/theme/Theme.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/Theme.desktop.kt) | 25 | Desktop `isSystemInDarkTheme` via OsThemeDetector |

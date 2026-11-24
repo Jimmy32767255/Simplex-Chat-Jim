@@ -152,6 +152,9 @@ fun AppearanceScope.AppearanceLayout(
     }
 
     SectionDividerSpaced()
+    InterfaceFontSection()
+
+    SectionDividerSpaced()
     FontScaleSection()
 
     SectionBottomSpacer()

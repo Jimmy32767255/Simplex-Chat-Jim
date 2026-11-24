@@ -338,14 +338,15 @@ The `text` extension on the enum returns the localized status string (resource k
 <a id="ChatEnterKeyCombination"></a>
 <a id="TimeFormat"></a>
 <a id="RainbowSpeed"></a>
+<a id="AppFont"></a>
 
 ## 5. AppPreferences
 
-Defined at [`SimpleXAPI.kt line 145`](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L145) as `class AppPreferences`.
+Defined at [`SimpleXAPI.kt line 191`](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L191) as `class AppPreferences`.
 
 Uses the `multiplatform-settings` library (`com.russhwolf.settings.Settings`) for cross-platform key-value storage (Android `SharedPreferences` / Desktop `java.util.prefs.Preferences`).
 
-The `AppPreferences` instance is created lazily in `ChatController` at [`SimpleXAPI.kt line 555`](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L555):
+The `AppPreferences` instance is created lazily in `ChatController` at [`SimpleXAPI.kt line 696`](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L696):
 ```kotlin
 val appPrefs: AppPreferences by lazy { AppPreferences() }
 ```
@@ -433,6 +434,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
 | `chatItemRoundness` | `Float` | `0.75f` | Message bubble roundness |
 | `chatItemTail` | `Boolean` | `true` | Show bubble tail |
 | `fontScale` | `Float` | `1f` | Font scale factor |
+| `interfaceFont` | `AppFont` | `INTER` | Interface font family; `INTER` is the bundled face, the rest are the system families. Read by `appTypography()`; device-local, not in `AppSettings` |
 | `densityScale` | `Float` | `1f` | UI density scale |
 | `inAppBarsAlpha` | `Float` | varies | Bar transparency |
 | `appearanceBarsBlurRadius` | `Int` | 50 or 0 | Bar blur radius (device-dependent) |
@@ -488,7 +490,7 @@ part from `timeOfDayPattern(use24Hour)`. The `text` extension returns the locali
 `SimpleXTheme` hands `rainbowColors` / `rainbowAppColors` to `MaterialTheme` and `LocalAppColors`, but
 `CurrentColors` and the stored `ThemeOverrides` keep the user's colors.
 
-`RainbowSpeed` (SimpleXAPI.kt line 145) models the cycle length (`SLOW`, `NORMAL`, `FAST`; `text`
+`RainbowSpeed` (SimpleXAPI.kt line 191) models the cycle length (`SLOW`, `NORMAL`, `FAST`; `text`
 returns the localized label and `default` is `NORMAL`). The other three keys only matter while rainbow
 mode is on: `rainbowChatColors` (`"RainbowChatColors"`, on by default — the bubbles are part of the
 interface palette), `rainbowMessageText` (`"RainbowMessageText"`) and `rainbowLowPerformance`

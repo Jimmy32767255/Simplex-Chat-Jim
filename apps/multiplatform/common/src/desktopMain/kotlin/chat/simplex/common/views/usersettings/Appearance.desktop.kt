@@ -84,6 +84,9 @@ fun AppearanceScope.AppearanceLayout(
     ProfileImageSection()
 
     SectionDividerSpaced()
+    InterfaceFontSection()
+
+    SectionDividerSpaced()
     FontScaleSection()
 
     SectionDividerSpaced()

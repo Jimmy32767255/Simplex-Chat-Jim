@@ -158,6 +158,7 @@ Platform-specific composable (`expect fun AppearanceView`):
 | Language | App language selection |
 | Chat wallpaper | Background image settings |
 | Chat bubbles | Message bubble appearance configuration |
+| Interface font | `interfaceFont` -- the family of the whole interface, chat messages included: `Inter` (default, the bundled face), Sans serif, Serif, Monospace or Cursive. Applies immediately; emoji and code keep their own fonts (RULE-34) |
 | Toolbar opacity | App bar transparency settings (`inAppBarsAlpha`) |
 | Color picker | `ClassicColorPicker` for custom theme colors |
 | Rainbow mode | `rainbowThemeColors` -- cycles the hue of every interface color while the app is open; display-only, the saved colors are not changed (RULE-29). The toggle sits in *Customize theme > Interface colors*, and the color swatches there animate with the interface |

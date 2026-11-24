@@ -148,6 +148,27 @@ enum class TimeFormat {
   }
 }
 
+// The family the whole interface is rendered in. `INTER` is the bundled face the app shipped with and
+// stays the default; the other values are Compose's generic system families, which always resolve to a
+// real face on every platform (unlike a font file, which can be missing or unreadable).
+// Spec: spec/state.md#AppFont
+enum class AppFont {
+  INTER, SANS_SERIF, SERIF, MONOSPACE, CURSIVE;
+
+  val text: String
+    get() = when (this) {
+      INTER -> generalGetString(MR.strings.interface_font_inter)
+      SANS_SERIF -> generalGetString(MR.strings.interface_font_sans_serif)
+      SERIF -> generalGetString(MR.strings.interface_font_serif)
+      MONOSPACE -> generalGetString(MR.strings.interface_font_monospace)
+      CURSIVE -> generalGetString(MR.strings.interface_font_cursive)
+    }
+
+  companion object {
+    val default = INTER
+  }
+}
+
 // How quickly the rainbow mode rotates the hue. Slower cycles are calmer and cheaper to recompose.
 // Spec: spec/state.md#RainbowSpeed
 enum class RainbowSpeed {
@@ -328,6 +349,9 @@ class AppPreferences {
   val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
   val fontScale = mkFloatPreference(SHARED_PREFS_FONT_SCALE, 1f)
   val densityScale = mkFloatPreference(SHARED_PREFS_DENSITY_SCALE, 1f)
+  // Kept out of `AppSettings`: the bundled `Inter` is always present, while a system family depends on
+  // the device, so exporting it would impose a look the other machine may not be able to match.
+  val interfaceFont: SharedPreference<AppFont> = mkSafeEnumPreference(SHARED_PREFS_INTERFACE_FONT, AppFont.default)
   val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
   val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
 
@@ -637,6 +661,7 @@ class AppPreferences {
     private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
     private const val SHARED_PREFS_FONT_SCALE = "FontScale"
     private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
+    private const val SHARED_PREFS_INTERFACE_FONT = "InterfaceFont"
     private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
     private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
     private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"

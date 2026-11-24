@@ -840,7 +840,7 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
   }
   MaterialTheme(
     colors = displayedColors,
-    typography = Typography,
+    typography = appTypography(),
     shapes = Shapes,
     content = {
       val density = Density(LocalDensity.current.density * desktopDensityScaleMultiplier, LocalDensity.current.fontScale * fontSizeMultiplier)
@@ -878,7 +878,7 @@ fun SimpleXThemeOverride(theme: ThemeManager.ActiveTheme, content: @Composable (
   }
   MaterialTheme(
     colors = displayedColors,
-    typography = Typography,
+    typography = appTypography(),
     shapes = Shapes,
     content = {
       val rememberedAppColors = remember {

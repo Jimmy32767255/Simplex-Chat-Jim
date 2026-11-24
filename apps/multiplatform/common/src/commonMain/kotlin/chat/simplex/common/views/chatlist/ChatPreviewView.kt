@@ -256,7 +256,7 @@ fun ChatPreviewView(
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(
-          fontFamily = Inter,
+          fontFamily = MaterialTheme.typography.body2.fontFamily,
           fontSize = 15.sp,
           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
           lineHeight = 21.sp
@@ -311,7 +311,7 @@ fun ChatPreviewView(
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(
-          fontFamily = Inter,
+          fontFamily = MaterialTheme.typography.body2.fontFamily,
           fontSize = 15.sp,
           color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
           lineHeight = 21.sp

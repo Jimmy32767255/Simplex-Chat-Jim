@@ -275,6 +275,21 @@ object AppearanceScope {
   }
 
   @Composable
+  fun InterfaceFontSection() {
+    val interfaceFont = remember { appPrefs.interfaceFont.state }
+    SectionView(stringResource(MR.strings.interface_font_section)) {
+      ExposedDropDownSettingRow(
+        stringResource(MR.strings.interface_font),
+        AppFont.entries.map { it to it.text },
+        interfaceFont,
+        icon = null,
+        onSelected = { appPrefs.interfaceFont.set(it) }
+      )
+      SectionTextFooter(stringResource(MR.strings.interface_font_footer))
+    }
+  }
+
+  @Composable
   fun ChatThemePreview(
     theme: DefaultTheme,
     wallpaperImage: ImageBitmap?,
