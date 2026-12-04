@@ -12,10 +12,10 @@ index 000000000..abbc24702
 +actual fun systemUses24HourFormat(): Boolean =
 +  DateFormat.is24HourFormat(androidAppContext)
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..d6bea4c1a 100644
+index 424448972..f26455699 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-@@ -4123,6 +4123,22 @@ fun getTimestampDateText(t: Instant): String {
+@@ -4130,6 +4130,22 @@ fun getTimestampDateText(t: Instant): String {
    return "$weekday, $dayMonthYear"
  }
  
@@ -38,7 +38,7 @@ index 18d0a566a..d6bea4c1a 100644
  fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
    val tz = TimeZone.currentSystemDefault()
    val now: LocalDateTime = Clock.System.now().toLocalDateTime(tz)
-@@ -4132,7 +4148,7 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+@@ -4139,7 +4155,7 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
        (period.years == 0 && period.months == 0 && period.days == 1 && now.hour < 12 && time.hour >= 18 )
    val dateFormatter =
      if (recent || shortFormat) {
@@ -47,7 +47,7 @@ index 18d0a566a..d6bea4c1a 100644
      } else {
        val dayMonthFormat = when (Locale.getDefault().country) {
          "US" -> "M/dd"
-@@ -4157,8 +4173,9 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+@@ -4164,8 +4180,9 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
  fun localTimestamp(t: Instant): String {
    val tz = TimeZone.currentSystemDefault()
    val ts: LocalDateTime = t.toLocalDateTime(tz)
@@ -60,10 +60,10 @@ index 18d0a566a..d6bea4c1a 100644
  
  fun localDate(t: Instant): String {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..fc36083cc 100644
+index 46378e0e6..ed7181c9d 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -101,6 +101,23 @@ enum class CloseBehavior {
+@@ -102,6 +102,23 @@ enum class CloseBehavior {
    companion object { val default = Ask }
  }
  
@@ -87,7 +87,7 @@ index 2ae326b79..fc36083cc 100644
  class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
  
  // Spec: spec/state.md#AppPreferences
-@@ -284,6 +301,8 @@ class AppPreferences {
+@@ -285,6 +302,8 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -96,7 +96,7 @@ index 2ae326b79..fc36083cc 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -506,6 +525,7 @@ class AppPreferences {
+@@ -507,6 +526,7 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -121,7 +121,7 @@ index 000000000..6d2c24c2b
 + */
 +expect fun systemUses24HourFormat(): Boolean
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..690f95d66 100644
+index ac93c714e..fa9b71a6d 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -128,6 +128,16 @@ fun SettingsLayout(
@@ -142,13 +142,13 @@ index 8f2dda671..690f95d66 100644
        SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
        if (appPlatform == AppPlatform.ANDROID) {
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..022017d28 100644
+index 93eb19f26..90ad6d391 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3373,4 +3373,9 @@
-   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+@@ -3377,4 +3377,9 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
 +  <string name="settings_time_format">Time format</string>
 +  <string name="time_format_system">System default</string>
 +  <string name="time_format_12h">12-hour</string>

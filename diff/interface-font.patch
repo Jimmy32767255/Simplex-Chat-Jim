@@ -92,10 +92,10 @@ index e5ae2b8a9..a8e00b6fd 100644
      FontScaleSection()
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..b984aca5a 100644
+index 46378e0e6..9a25d677e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -101,6 +101,27 @@ enum class CloseBehavior {
+@@ -102,6 +102,27 @@ enum class CloseBehavior {
    companion object { val default = Ask }
  }
  
@@ -123,7 +123,7 @@ index 2ae326b79..b984aca5a 100644
  class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
  
  // Spec: spec/state.md#AppPreferences
-@@ -254,6 +275,9 @@ class AppPreferences {
+@@ -255,6 +276,9 @@ class AppPreferences {
    val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
    val fontScale = mkFloatPreference(SHARED_PREFS_FONT_SCALE, 1f)
    val densityScale = mkFloatPreference(SHARED_PREFS_DENSITY_SCALE, 1f)
@@ -133,7 +133,7 @@ index 2ae326b79..b984aca5a 100644
    val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
    val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
  
-@@ -518,6 +542,7 @@ class AppPreferences {
+@@ -519,6 +543,7 @@ class AppPreferences {
      private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
      private const val SHARED_PREFS_FONT_SCALE = "FontScale"
      private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
@@ -287,7 +287,7 @@ index 9b0f89c36..9f7a8cde1 100644
 +  return remember(font) { typographyFor(font) }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
-index 48e09cb67..fd21694ea 100644
+index 590ba70d7..3da896c45 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 @@ -238,7 +238,7 @@ fun ChatPreviewView(
@@ -322,7 +322,7 @@ index ddfc4b74a..d8d7fe022 100644
            color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
            lineHeight = 21.sp
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
-index fb575498c..ef1a93034 100644
+index f5cc18188..d159332f2 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
 @@ -41,7 +41,7 @@ fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
@@ -335,7 +335,7 @@ index fb575498c..ef1a93034 100644
            color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
            lineHeight = 21.sp
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
-index 940dfc0fc..268f5dd4f 100644
+index 94dc2998a..d5967b54b 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 @@ -9,6 +9,7 @@ import itemHPadding
@@ -369,10 +369,10 @@ index 940dfc0fc..268f5dd4f 100644
    fun ChatThemePreview(
      theme: DefaultTheme,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..a1a0e7853 100644
+index 93eb19f26..aca5fe1ba 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -2289,6 +2289,14 @@
+@@ -2292,6 +2292,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>

@@ -1,8 +1,8 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..d8818d540 100644
+index 46378e0e6..e38d6a6b7 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -101,6 +101,22 @@ enum class CloseBehavior {
+@@ -102,6 +102,22 @@ enum class CloseBehavior {
    companion object { val default = Ask }
  }
  
@@ -25,7 +25,7 @@ index 2ae326b79..d8818d540 100644
  class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
  
  // Spec: spec/state.md#AppPreferences
-@@ -284,6 +300,20 @@ class AppPreferences {
+@@ -285,6 +301,20 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -46,7 +46,7 @@ index 2ae326b79..d8818d540 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -506,6 +536,11 @@ class AppPreferences {
+@@ -507,6 +537,11 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -342,7 +342,7 @@ index aade56f30..81aea67b8 100644
          // Explicitly creating a new object here so we don't mutate the initial [wallpaper]
          // provided, and overwrite the values set in it.
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
-index 4550cd3b2..6ca3b5986 100644
+index 17f9a2608..2d43f6527 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
 @@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
@@ -363,7 +363,7 @@ index 4550cd3b2..6ca3b5986 100644
    overflow: TextOverflow = TextOverflow.Clip,
    uriHandler: UriHandler? = null,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
-index 940dfc0fc..dbee8cece 100644
+index 94dc2998a..26da64d5b 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 @@ -8,6 +8,7 @@ import SectionItemView
@@ -478,10 +478,10 @@ index 940dfc0fc..dbee8cece 100644
    }
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..404c54127 100644
+index 93eb19f26..f6a7bf955 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1148,6 +1148,17 @@
+@@ -1151,6 +1151,17 @@
    <string name="appearance_settings">Appearance</string>
    <string name="customize_theme_title">Customize theme</string>
    <string name="theme_colors_section_title">Interface colors</string>

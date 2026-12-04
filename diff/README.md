@@ -1,6 +1,6 @@
 # 本分支的补丁集合
 
-本目录是本 Fork（`Jim` 分支）相对官方 SimpleX 的全部自定义改动，基线是官方 tag **`v7.1.4`**（2026-11-16 变基）。
+本目录是本 Fork（`Jim` 分支）相对官方 SimpleX 的全部自定义改动，基线是官方 tag **`v7.1.6`**（2026-12-02 变基）。
 
 补丁按**功能**划分，不按提交划分：一个补丁文件 = 本分支的一个特色功能。文件名不带数字前缀。
 
@@ -9,24 +9,24 @@
 ```bash
 git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
-git checkout v7.1.4
+git checkout v7.1.6
 git apply /path/to/diff/all-features.patch
 ```
 
-`all-features.patch` 是 `v7.1.4` → 本分支全部改动的合并补丁（不含 `diff/` 目录本身），每次本分支更新都会重新生成。
+`all-features.patch` 是 `v7.1.6` → 本分支全部改动的合并补丁（不含 `diff/` 目录本身），每次本分支更新都会重新生成。
 
 ## 想只启用某个功能？
 
-每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.4` 上单独重建」得到，可以直接打到干净的官方 `v7.1.4` 上：
+每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.6` 上单独重建」得到，可以直接打到干净的官方 `v7.1.6` 上：
 
 ```bash
 git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
-git checkout v7.1.4
+git checkout v7.1.6
 git apply /path/to/diff/network-status-dot.patch
 ```
 
-注意：因为每个功能都独立基于 `v7.1.4`，**多个功能补丁之间不能叠加**（它们会修改同一批文件、同一个位置）。要一次获得全部功能，请用 `all-features.patch`。
+注意：因为每个功能都独立基于 `v7.1.6`，**多个功能补丁之间不能叠加**（它们会修改同一批文件、同一个位置）。要一次获得全部功能，请用 `all-features.patch`。
 
 ## 补丁清单
 
@@ -62,15 +62,17 @@ git apply /path/to/diff/network-status-dot.patch
 
 ```bash
 bash diff/regen.sh --features        # 重新生成全部补丁（读 feat/* 分支）
-bash diff/compile-check.sh <临时 worktree>              # 每个补丁单独 apply 到 v7.1.4 并编译
+bash diff/compile-check.sh <临时 worktree>              # 每个补丁单独 apply 到 v7.1.6 并编译
 bash diff/compile-check.sh <临时 worktree> --test       # 同上，跑 :common:desktopTest
 ```
 
 `compile-check.sh` 存在的理由：**补丁能干净 apply 不代表能独立编译**。功能之间会共享符号（同一文件里的 import、helper 函数、偏好项），拆分时容易漏。脚本会为每个补丁准备环境（复制 nanohttpd 子模块、必要核心库）、强制 `-Pkotlin.compiler.execution.strategy=in-process`（沙箱里 `~/.local/share/kotlin/daemon` 只读），再跑 `:common:compileKotlinDesktop`。
 
+注意（本机沙箱）：7.1.6 起 skiko 为 `0.9.24`，它会往 `~/.skiko` 解压 native 库，而本机该目录只读，`:common:desktopTest` 的渲染类测试会报 `IOException`/`UnsatisfiedLinkError`。跑测试时用可写目录里的 `libskiko-linux-x64.so`：`-Dskiko.library.path=<可写目录>`（通过 Gradle init 脚本对 `Test` 任务设 `systemProperty`）。`FallbackFontTest` 会 fork 独立 JVM，不继承该参数，属于环境限制。
+
 注意：`feat/*` 分支上编译时**不要用符号链接**借用子模块——`git add -A` 会把符号链接记成 `120000` 条目，让补丁指向本机绝对路径、在别的机器上不可用。要用 `cp -r` 复制真实目录，并删掉复制过来的 `.git` 文件（否则 worktree 里后续 git 命令会报 "gitfile 没有指向一个有效的仓库"）。
 
 ## 与历史版本的关系
 
-- 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 起基线为 7.1.4。
+- 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 升到 7.1.4；2026-12-02 起基线为 7.1.6。
 - 旧补丁 `0000-todo-list.patch` … `0039-*.patch` 按提交编号生成，已被本目录的按功能划分方案取代。

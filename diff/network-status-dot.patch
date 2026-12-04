@@ -1,5 +1,5 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..7b7ed99ea 100644
+index 424448972..d5b5b4157 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 @@ -152,7 +152,11 @@ object ChatModel {
@@ -87,10 +87,10 @@ index 18d0a566a..7b7ed99ea 100644
  data class Connection(
    val connId: Long,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..4df99d88a 100644
+index 46378e0e6..729caf1df 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -3057,8 +3057,11 @@ object ChatController {
+@@ -3074,8 +3074,11 @@ object ChatController {
        }
        is CR.SubscriptionStatusEvt -> {
          val chatAgentConnId = chatModel.chatAgentConnId.value
@@ -105,7 +105,7 @@ index 2ae326b79..4df99d88a 100644
            }
          }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
-index fe636f260..0ebe19104 100644
+index 2a37b4226..defe3a1ce 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 @@ -645,15 +645,15 @@ fun ChatInfoLayout(
@@ -152,13 +152,13 @@ index fe636f260..0ebe19104 100644
    }
  }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
-index b8a014cac..415ae9236 100644
+index 2a83513f3..70a2c6149 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 @@ -1593,6 +1593,11 @@ fun ownersContributorsCountStr(count: Int, withContributors: Boolean): String =
  
  @Composable
- fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
+ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
 +  // Network status of the direct chat connection, shown next to the contact name
 +  val connectionStatus =
 +    if (cInfo is ChatInfo.Direct && cInfo.contact.ready && cInfo.contact.active) {
@@ -167,7 +167,7 @@ index b8a014cac..415ae9236 100644
    Row(
      horizontalArrangement = Arrangement.Center,
      verticalAlignment = Alignment.CenterVertically
-@@ -1606,6 +1611,10 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+@@ -1606,6 +1611,10 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp =
        horizontalAlignment = Alignment.CenterHorizontally
      ) {
        Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +178,7 @@ index b8a014cac..415ae9236 100644
          if ((cInfo as? ChatInfo.Direct)?.contact?.verified == true) {
            ContactVerifiedShield()
          }
-@@ -1632,51 +1641,9 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+@@ -1632,51 +1641,9 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp =
          )
        }
      }
@@ -231,7 +231,7 @@ index b8a014cac..415ae9236 100644
  private fun SupportChatsCountToolbar(
    chatInfo: ChatInfo,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
-index 6376928b9..7c12abfc5 100644
+index 7e25bab80..5cafd1a6e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 @@ -1139,6 +1139,12 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
@@ -248,7 +248,7 @@ index 6376928b9..7c12abfc5 100644
              MemberVerifiedShield()
            }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
-index 296241a5b..da76bcb50 100644
+index 5bab72ae0..98649a35e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
 @@ -635,7 +635,8 @@ fun GroupMemberInfoLayout(
@@ -262,7 +262,7 @@ index 296241a5b..da76bcb50 100644
            SectionItemView({
              AlertManager.shared.showAlertMsg(
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
-index 3c399ab1e..330dfee74 100644
+index 35310a183..347416b6b 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 @@ -251,6 +251,37 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
@@ -304,7 +304,7 @@ index 3c399ab1e..330dfee74 100644
      KeyChangeEffect(chatModel.chatId.value) {
        if (chatModel.chatId.value != null && !ModalManager.end.isLastModalOpen(ModalViewId.SECONDARY_CHAT)) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
-index 48e09cb67..e57302050 100644
+index 590ba70d7..891f0b212 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 @@ -140,6 +140,12 @@ fun ChatPreviewView(

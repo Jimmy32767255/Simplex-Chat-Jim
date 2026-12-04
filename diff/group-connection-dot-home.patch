@@ -1,5 +1,5 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..93315c60a 100644
+index 424448972..85dc15fe6 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 @@ -152,7 +152,11 @@ object ChatModel {
@@ -59,10 +59,10 @@ index 18d0a566a..93315c60a 100644
  data class Connection(
    val connId: Long,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..88fd8d833 100644
+index 46378e0e6..72b088600 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -3049,6 +3049,7 @@ object ChatController {
+@@ -3066,6 +3066,7 @@ object ChatController {
          if (active(r.user)) {
            withContext(Dispatchers.Main) {
              chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.toMember)
@@ -71,7 +71,7 @@ index 2ae326b79..88fd8d833 100644
            withContext(Dispatchers.Main) {
              chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.toMember)
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
-index 6376928b9..9fd056014 100644
+index 7e25bab80..6faa38b3f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 @@ -1099,6 +1099,41 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
@@ -117,7 +117,7 @@ index 6376928b9..9fd056014 100644
  fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = true, showlocalAliasAndFullName: Boolean = false, selected: Boolean = false, isChannel: Boolean = false) {
    @Composable
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
-index 3c399ab1e..f9ade5caf 100644
+index 35310a183..bcbecd9c5 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 @@ -251,6 +251,32 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
@@ -154,7 +154,7 @@ index 3c399ab1e..f9ade5caf 100644
      KeyChangeEffect(chatModel.chatId.value) {
        if (chatModel.chatId.value != null && !ModalManager.end.isLastModalOpen(ModalViewId.SECONDARY_CHAT)) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
-index 48e09cb67..a9a8a5180 100644
+index 590ba70d7..21b6da79b 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 @@ -31,6 +31,9 @@ import chat.simplex.common.model.ChatController.appPrefs

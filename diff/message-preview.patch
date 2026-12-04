@@ -267,10 +267,10 @@ index 820507122..0938e06c8 100644
            }
          }
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..6b755ed19 100644
+index 93eb19f26..62fa69abd 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -767,6 +767,8 @@
+@@ -770,6 +770,8 @@
  
    <!-- Message Actions - SendMsgView.kt -->
    <string name="icon_descr_send_message">Send Message</string>

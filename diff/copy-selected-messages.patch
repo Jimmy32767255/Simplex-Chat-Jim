@@ -11,10 +11,10 @@ index e16f99bf5..c7144f76d 100644
 +  clipboard.setText(AnnotatedString(text))
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..ba45ca06e 100644
+index 424448972..217c052f0 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-@@ -4168,6 +4168,168 @@ fun localDate(t: Instant): String {
+@@ -4175,6 +4175,168 @@ fun localDate(t: Instant): String {
    return ts.toJavaLocalDateTime().format(dateFormatter)
  }
  
@@ -184,7 +184,7 @@ index 18d0a566a..ba45ca06e 100644
  sealed class CIStatus {
    @Serializable @SerialName("sndNew") class SndNew: CIStatus()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
-index b8a014cac..a4e5bee5a 100644
+index 2a83513f3..021ff7fb9 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 @@ -362,6 +362,21 @@ fun ChatView(
@@ -281,10 +281,10 @@ index 3f3278ee5..853049d90 100644
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
-index 5c12a3f77..aa107daae 100644
+index 924af2c45..634f965c7 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
-@@ -380,9 +380,39 @@ fun ChatItemView(
+@@ -379,9 +379,39 @@ fun ChatItemView(
                }
              }
  
@@ -324,7 +324,7 @@ index 5c12a3f77..aa107daae 100644
                  DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
                  if (cItem.canBeDeletedForSelf) {
                    Divider()
-@@ -604,11 +634,11 @@ fun ChatItemView(
+@@ -603,11 +633,11 @@ fun ChatItemView(
                }
              }
  
@@ -338,7 +338,7 @@ index 5c12a3f77..aa107daae 100644
              }
  
              fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
-@@ -717,8 +747,8 @@ fun ChatItemView(
+@@ -716,8 +746,8 @@ fun ChatItemView(
                  is CIContent.RcvMsgContent -> ContentItem()
                  is CIContent.SndDeleted -> LegacyDeletedItem()
                  is CIContent.RcvDeleted -> LegacyDeletedItem()
@@ -346,10 +346,10 @@ index 5c12a3f77..aa107daae 100644
 -                is CIContent.RcvCall -> CallItem(c.status, c.duration)
 +                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
 +                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
-                 is CIContent.RcvIntegrityError -> if (developerTools) {
+                 is CIContent.RcvIntegrityError -> {
                    IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
                    DeleteItemMenu()
-@@ -734,15 +764,15 @@ fun ChatItemView(
+@@ -731,15 +761,15 @@ fun ChatItemView(
                  }
                  is CIContent.RcvGroupInvitation -> {
                    CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
@@ -368,7 +368,7 @@ index 5c12a3f77..aa107daae 100644
                  }
                  is CIContent.RcvGroupEventContent -> {
                    when (c.rcvGroupEvent) {
-@@ -750,30 +780,30 @@ fun ChatItemView(
+@@ -747,30 +777,30 @@ fun ChatItemView(
                      is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
                      else -> EventItemView()
                    }
@@ -405,7 +405,7 @@ index 5c12a3f77..aa107daae 100644
                  }
                  is CIContent.RcvChatPreference -> {
                    val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
-@@ -782,23 +812,23 @@ fun ChatItemView(
+@@ -779,23 +809,23 @@ fun ChatItemView(
                  }
                  is CIContent.SndChatPreference -> {
                    CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
@@ -446,10 +446,10 @@ index 5c12a3f77..aa107daae 100644
  
  fun previewDated(chatItem: ChatItem): ChatItem =
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..06cf10115 100644
+index 93eb19f26..d6567545f 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -391,6 +391,12 @@
+@@ -393,6 +393,12 @@
    <string name="reply_verb">Reply</string>
    <string name="share_verb">Share</string>
    <string name="copy_verb">Copy</string>
@@ -462,7 +462,7 @@ index 860516cd0..06cf10115 100644
    <string name="save_simplex_name_question">Save SimpleX name?</string>
    <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
    <string name="channel_simplex_name">Channel SimpleX name</string>
-@@ -811,6 +817,7 @@
+@@ -814,6 +820,7 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>

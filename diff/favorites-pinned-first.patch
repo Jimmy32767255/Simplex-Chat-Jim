@@ -1,5 +1,5 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..b22e5bcc0 100644
+index 424448972..3bec3804f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 @@ -2079,6 +2079,20 @@ class ContactRef(
@@ -24,10 +24,10 @@ index 18d0a566a..b22e5bcc0 100644
  data class Connection(
    val connId: Long,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..6e06ada30 100644
+index 46378e0e6..263d7188d 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -284,6 +284,10 @@ class AppPreferences {
+@@ -285,6 +285,10 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -38,7 +38,7 @@ index 2ae326b79..6e06ada30 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -506,6 +510,7 @@ class AppPreferences {
+@@ -507,6 +511,7 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -47,10 +47,10 @@ index 2ae326b79..6e06ada30 100644
      private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
      private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
-index 3c399ab1e..e7e5806c1 100644
+index 35310a183..f0fae4f4c 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
-@@ -1039,7 +1039,11 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
+@@ -1040,7 +1040,11 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
    val searchShowingSimplexLink = remember { mutableStateOf(false) }
    val searchChatFilteredBySimplexLink = remember { mutableStateOf<Set<String>>(emptySet()) }
    val connectNameCandidate = remember { mutableStateOf<String?>(null) }
@@ -64,7 +64,7 @@ index 3c399ab1e..e7e5806c1 100644
    val blankSpaceSize = if (oneHandUI.value) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + AppBarHeight * fontSizeSqrtMultiplier else topPaddingToContent
    LazyColumnWithScrollBar(
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..fec0c168f 100644
+index ac93c714e..20deb3504 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -1,6 +1,7 @@
@@ -93,13 +93,13 @@ index 8f2dda671..fec0c168f 100644
        SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
        if (appPlatform == AppPlatform.ANDROID) {
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..7644fa1d8 100644
+index 93eb19f26..03d1780ac 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3373,4 +3373,7 @@
-   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+@@ -3377,4 +3377,7 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
 +  <string name="settings_chat_list">Chat list</string>
 +  <string name="favorites_as_pinned">Treat favorites as pinned</string>
 +  <string name="favorites_as_pinned_footer">Favorite contacts and groups will always be shown at the top of the chat list, above the other chats.</string>

@@ -1,5 +1,5 @@
 diff --git a/apps/multiplatform/desktop/build.gradle.kts b/apps/multiplatform/desktop/build.gradle.kts
-index 5b762190b..e06f33a80 100644
+index 3b358d2c8..f378e7e70 100644
 --- a/apps/multiplatform/desktop/build.gradle.kts
 +++ b/apps/multiplatform/desktop/build.gradle.kts
 @@ -1,4 +1,5 @@
@@ -8,7 +8,7 @@ index 5b762190b..e06f33a80 100644
  import org.jetbrains.compose.desktop.application.dsl.TargetFormat
  import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
  
-@@ -258,3 +259,120 @@ afterEvaluate {
+@@ -261,3 +262,120 @@ afterEvaluate {
      }
    }
  }
@@ -178,7 +178,7 @@ index 000000000..85d7e9707
 +libs_dir="$repo_root/apps/multiplatform/common/src/commonMain/cpp/desktop/libs/linux-$deb_arch"
 +work_dir="$repo_root/apps/multiplatform/build/dl/core-$version-$deb_arch"
 +deb="$work_dir/simplex-desktop.deb"
-+url="https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/download/v$version/simplex-desktop-ubuntu-24_04-$deb_arch.deb"
++url="https://github.com/simplex-chat/simplex-chat/releases/download/v$version/simplex-desktop-ubuntu-24_04-$deb_arch.deb"
 +
 +mkdir -p "$work_dir"
 +if [ ! -f "$deb" ]; then

@@ -71,10 +71,10 @@ index 000000000..42254446d
 +  return out.toString("UTF-8")
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..11b3d6771 100644
+index 46378e0e6..e8f1b2ce0 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -40,6 +40,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
+@@ -41,6 +41,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
  import chat.simplex.common.views.usersettings.*
  import chat.simplex.common.views.usersettings.networkAndServers.defaultConditionsLink
  import chat.simplex.common.views.usersettings.networkAndServers.serverHostname
@@ -84,7 +84,7 @@ index 2ae326b79..11b3d6771 100644
  import com.charleskorn.kaml.Yaml
  import com.charleskorn.kaml.YamlConfiguration
  import chat.simplex.res.*
-@@ -284,6 +287,18 @@ class AppPreferences {
+@@ -285,6 +288,18 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -103,7 +103,7 @@ index 2ae326b79..11b3d6771 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -506,6 +521,10 @@ class AppPreferences {
+@@ -507,6 +522,10 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -1065,7 +1065,7 @@ index 000000000..4475ec216
 +  )
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
-index b8a014cac..979295039 100644
+index 2a83513f3..a1f9a9012 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 @@ -30,6 +30,7 @@ import androidx.compose.ui.text.*
@@ -1076,7 +1076,7 @@ index b8a014cac..979295039 100644
  import chat.simplex.common.model.CIDirection.GroupRcv
  import chat.simplex.common.model.ChatController.appPrefs
  import chat.simplex.common.model.ChatModel.activeCall
-@@ -2524,6 +2525,42 @@ fun BoxScope.ChatItemsList(
+@@ -2527,6 +2528,42 @@ fun BoxScope.ChatItemsList(
    )
    FloatingDate(Modifier.padding(top = 10.dp + topPaddingToContent).align(Alignment.TopCenter), topPaddingToContentPx, mergedItems, listState)
  
@@ -1120,7 +1120,7 @@ index b8a014cac..979295039 100644
      snapshotFlow { listState.value.isScrollInProgress }
        .onCompletion { chatViewScrollState.value = false }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
-index b98e1e683..bfa8f9a9f 100644
+index 11d64d465..1d527d5ca 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
 @@ -117,7 +117,12 @@ data class ComposeState(
@@ -1306,7 +1306,7 @@ index 820507122..dcb01a118 100644
  private fun RecordVoiceView(recState: MutableState<RecordingState>, stopRecOnNextClick: MutableState<Boolean>) {
    val rec: RecorderInterface = remember { RecorderNative() }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
-index 5c12a3f77..18956969f 100644
+index 924af2c45..decf2cd19 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 @@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
@@ -1317,7 +1317,7 @@ index 5c12a3f77..18956969f 100644
  import chat.simplex.common.model.ChatModel.controller
  import chat.simplex.common.model.ChatModel.currentUser
  import chat.simplex.common.platform.*
-@@ -454,6 +455,20 @@ fun ChatItemView(
+@@ -453,6 +454,20 @@ fun ChatItemView(
                          showMenu.value = false
                        })
                      }
@@ -1339,7 +1339,7 @@ index 5c12a3f77..18956969f 100644
                        SaveContentItemAction(cItem, saveFileLauncher, showMenu)
                      } else if (cItem.file != null && cItem.file.fileStatus is CIFileStatus.RcvInvitation && fileSizeValid(cItem.file)) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
-index 391c70c4c..ab065e911 100644
+index cbb156563..144ca2043 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
 @@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontStyle
@@ -1370,7 +1370,7 @@ index 391c70c4c..ab065e911 100644
 -        val tailRendered = chatItemTailRendered(ci, tailVisible, revealed = true)
          Column(
            Modifier
-             .width(IntrinsicSize.Max)
+             .then(if (terminal && captionlessMedia) Modifier else Modifier.width(IntrinsicSize.Max))
 @@ -482,6 +480,17 @@ fun FramedItemView(
          }
        }
@@ -1461,7 +1461,7 @@ index 391c70c4c..ab065e911 100644
    if (chat.chatInfo.sndReady) {
      withLongRunningApi(slow = 60_000) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..259887103 100644
+index ac93c714e..7950979e6 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow

@@ -1,8 +1,8 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..5da322f0b 100644
+index 46378e0e6..78356959e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -249,6 +249,13 @@ class AppPreferences {
+@@ -250,6 +250,13 @@ class AppPreferences {
      jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
    }, settingsThemes)
    val themeOverrides = mkThemeOverridesPreference()
@@ -16,7 +16,7 @@ index 2ae326b79..5da322f0b 100644
    val profileImageCornerRadius = mkFloatPreference(SHARED_PREFS_PROFILE_IMAGE_CORNER_RADIUS, 22.5f)
    val chatItemRoundness = mkFloatPreference(SHARED_PREFS_CHAT_ITEM_ROUNDNESS, 0.75f)
    val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
-@@ -528,6 +535,7 @@ class AppPreferences {
+@@ -529,6 +536,7 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -24,7 +24,7 @@ index 2ae326b79..5da322f0b 100644
      private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
      private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
-@@ -5119,6 +5127,24 @@ data class GroupShortLinkInfo(
+@@ -5136,6 +5144,24 @@ data class GroupShortLinkInfo(
    val publicGroupId: String? = null
  )
  
@@ -351,10 +351,10 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..e86c8c8e9 100644
+index 93eb19f26..a1ffe3fc9 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1061,6 +1061,19 @@
+@@ -1064,6 +1064,19 @@
    <string name="smp_servers_delete_server">Delete server</string>
    <string name="smp_servers_per_user">The servers for new connections of your current chat profile</string>
    <string name="smp_save_servers_question">Save servers?</string>

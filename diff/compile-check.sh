@@ -14,7 +14,7 @@
 # worktree checkout (both are git-ignored / submodule). They are borrowed from the main checkout.
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-BASE=${PATCH_BASE:-v7.1.4}
+BASE=${PATCH_BASE:-v7.1.6}
 WT=${1:?usage: compile-check.sh <throwaway-worktree> [--test] [patch ...]}
 shift || true
 

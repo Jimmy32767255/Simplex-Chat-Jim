@@ -1,8 +1,8 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..f0f523e34 100644
+index 46378e0e6..0f6d01de7 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -101,6 +101,32 @@ enum class CloseBehavior {
+@@ -102,6 +102,32 @@ enum class CloseBehavior {
    companion object { val default = Ask }
  }
  
@@ -35,7 +35,7 @@ index 2ae326b79..f0f523e34 100644
  class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
  
  // Spec: spec/state.md#AppPreferences
-@@ -112,6 +138,8 @@ class AppPreferences {
+@@ -113,6 +139,8 @@ class AppPreferences {
      if (!runServiceInBackground.get()) NotificationsMode.OFF else NotificationsMode.default
    )  { NotificationsMode.values().firstOrNull { it.name == this } }
    val closeBehavior: SharedPreference<CloseBehavior> = mkSafeEnumPreference(SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR, CloseBehavior.default)
@@ -44,7 +44,7 @@ index 2ae326b79..f0f523e34 100644
    val notificationPreviewMode = mkStrPreference(SHARED_PREFS_NOTIFICATION_PREVIEW_MODE, NotificationPreviewMode.default.name)
    val canAskToEnableNotifications = mkBoolPreference(SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS, true)
    val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
-@@ -529,6 +557,8 @@ class AppPreferences {
+@@ -530,6 +558,8 @@ class AppPreferences {
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
      private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
@@ -54,7 +54,7 @@ index 2ae326b79..f0f523e34 100644
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
      private const val SHARED_PREFS_SHOW_SENT_VIA_RPOXY = "showSentViaProxy"
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..be14ba040 100644
+index ac93c714e..f069d3f4f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -138,6 +138,21 @@ fun SettingsLayout(
@@ -97,13 +97,13 @@ index 8f2dda671..be14ba040 100644
  fun HelpAndSupportView(
    chatModel: ChatModel,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..1bc3f97d8 100644
+index 93eb19f26..3d66cc169 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3373,4 +3373,11 @@
-   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+@@ -3377,4 +3377,11 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
 +  <string name="settings_message_sending">Message sending</string>
 +  <string name="send_message_with">Send message with</string>
 +  <string name="insert_newline_with">Insert newline with</string>

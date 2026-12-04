@@ -65,95 +65,99 @@ index 321257f6c..17853efe3 100644
  fun Base64AsyncImage(
    base64ImageString: String,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
-index fe636f260..435671af9 100644
+index 2a37b4226..45afe0943 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
-@@ -715,7 +715,12 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
+@@ -715,7 +715,13 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
      Modifier.padding(horizontal = DEFAULT_PADDING),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    ChatInfoImage(cInfo, size = 192.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    ChatInfoImage(
 +      cInfo,
-+      size = 192.dp,
++      size = 160.dp,
 +      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(cInfo.image, contact.profile.displayName) }
 +    )
      val displayName = contact.profile.displayName.trim()
      val badge = cInfo.nameBadge
      val text = buildAnnotatedString {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
-index 6376928b9..0d390730d 100644
+index 7e25bab80..dec5b44a2 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
-@@ -969,7 +969,12 @@ private fun GroupChatInfoHeader(cInfo: ChatInfo, groupInfo: GroupInfo) {
+@@ -969,7 +969,13 @@ private fun GroupChatInfoHeader(cInfo: ChatInfo, groupInfo: GroupInfo) {
      Modifier.padding(horizontal = DEFAULT_PADDING),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    ChatInfoImage(cInfo, size = 192.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    ChatInfoImage(
 +      cInfo,
-+      size = 192.dp,
++      size = 160.dp,
 +      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(cInfo.image, groupInfo.groupProfile.displayName) }
 +    )
      val clipboard = LocalClipboardManager.current
      val copyNameToClipboard = fun(name: String) {
        clipboard.setText(AnnotatedString(name))
-@@ -1135,7 +1140,12 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
+@@ -1135,7 +1141,13 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
        verticalAlignment = Alignment.CenterVertically,
        horizontalArrangement = Arrangement.spacedBy(4.dp)
      ) {
--      MemberProfileImage(size = MEMBER_ROW_AVATAR_SIZE, member, async = true)
+-      MemberProfileImage(size = 35.dp, member, async = true, modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE))
 +      MemberProfileImage(
-+        size = MEMBER_ROW_AVATAR_SIZE,
++        size = 35.dp,
 +        member,
 +        async = true,
++        modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE),
 +        onClick = { showProfileImageModal(member.image, member.displayName) }
 +      )
        Spacer(Modifier.width(DEFAULT_PADDING_HALF))
        Column {
          Row(verticalAlignment = Alignment.CenterVertically) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
-index 296241a5b..8a8be478e 100644
+index 5bab72ae0..17e32b15a 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
-@@ -753,7 +753,12 @@ fun GroupMemberInfoHeader(member: GroupMember) {
+@@ -753,7 +753,13 @@ fun GroupMemberInfoHeader(member: GroupMember) {
      Modifier.padding(horizontal = 16.dp),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    MemberProfileImage(size = 192.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    MemberProfileImage(size = 160.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    MemberProfileImage(
-+      size = 192.dp,
++      size = 160.dp,
 +      member,
 +      color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(member.image, member.displayName) }
 +    )
      val displayName = member.displayName.trim() // alias if set
      val badge = member.nameBadge
      val text = buildAnnotatedString {
-@@ -934,7 +939,8 @@ fun MemberProfileImage(
-   mem: GroupMember,
+@@ -935,7 +941,8 @@ fun MemberProfileImage(
    color: Color = MaterialTheme.colors.secondaryVariant,
    backgroundColor: Color? = null,
--  async: Boolean = false
-+  async: Boolean = false,
+   async: Boolean = false,
+-  modifier: Modifier = Modifier
++  modifier: Modifier = Modifier,
 +  onClick: (() -> Unit)? = null
  ) {
    ProfileImage(
      size = size,
-@@ -943,7 +949,8 @@ fun MemberProfileImage(
-     color = color,
+@@ -945,7 +952,8 @@ fun MemberProfileImage(
      backgroundColor = backgroundColor,
      blurred = mem.blocked,
--    async = async
-+    async = async,
+     async = async,
+-    modifier = modifier
++    modifier = modifier,
 +    onClick = onClick
    )
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
-index 42d9df080..5476cab86 100644
+index 0e0f790dc..7232e345f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
 @@ -4,6 +4,7 @@ import androidx.compose.desktop.ui.tooling.preview.Preview
@@ -164,24 +168,24 @@ index 42d9df080..5476cab86 100644
  import androidx.compose.foundation.layout.*
  import androidx.compose.foundation.text.InlineTextContent
  import androidx.compose.foundation.shape.*
-@@ -43,9 +44,10 @@ import chat.simplex.res.*
+@@ -47,9 +48,10 @@ import chat.simplex.res.*
  import dev.icerock.moko.resources.ImageResource
  import kotlin.math.max
  import kotlin.math.roundToInt
 +import SectionBottomSpacer
  
  @Composable
--fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false) {
-+fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, onClick: (() -> Unit)? = null) {
+-fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, modifier: Modifier = Modifier) {
++fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
    val icon =
      when (chatInfo) {
        is ChatInfo.Group -> chatInfo.groupInfo.chatIconName
-@@ -54,7 +56,38 @@ fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme
+@@ -58,7 +60,38 @@ fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme
        is ChatInfo.ContactRequest -> peerTypeIcon(chatInfo.contactRequest.profile.peerType)
        else -> MR.images.ic_account_circle_filled
      }
--  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor)
-+  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, onClick = onClick)
+-  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, modifier = modifier)
++  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, modifier = modifier, onClick = onClick)
 +}
 +
 +/** Shows the profile image at full size with an option to copy it. */
@@ -216,27 +220,27 @@ index 42d9df080..5476cab86 100644
  }
  
  @Composable
-@@ -76,9 +109,13 @@ fun ProfileImage(
-   color: Color = MaterialTheme.colors.secondaryVariant,
+@@ -79,9 +112,13 @@ fun ProfileImage(
    backgroundColor: Color? = null,
    blurred: Boolean = false,
--  async: Boolean = false
-+  async: Boolean = false,
+   async: Boolean = false,
+-  modifier: Modifier = Modifier
++  modifier: Modifier = Modifier,
 +  onClick: (() -> Unit)? = null
  ) {
--  Box(Modifier.size(size)) {
+-  Box(modifier.size(size)) {
 +  val clickModifier = if (onClick != null) {
 +    Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 +  } else Modifier
-+  Box(Modifier.size(size).then(clickModifier)) {
++  Box(modifier.size(size).then(clickModifier)) {
      if (image == null) {
        val iconToReplace = when (icon) {
          MR.images.ic_account_circle_filled -> AccountCircleFilled
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..a45bcf1e0 100644
+index 93eb19f26..3df3ba8d4 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -811,6 +811,9 @@
+@@ -814,6 +814,9 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>

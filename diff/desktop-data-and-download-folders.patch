@@ -27,10 +27,10 @@ index 4da9bf03b..64679f6c2 100644
    ProcessPhoenix.triggerRebirth(androidAppContext)
    shutdownApp()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..4de1ff921 100644
+index 46378e0e6..452cf3e71 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -269,6 +269,10 @@ class AppPreferences {
+@@ -270,6 +270,10 @@ class AppPreferences {
  
    val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
  
@@ -41,7 +41,7 @@ index 2ae326b79..4de1ff921 100644
    val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
    val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
    val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
-@@ -528,6 +532,8 @@ class AppPreferences {
+@@ -529,6 +533,8 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -71,10 +71,10 @@ index 6dfbeceff..f9ae1dace 100644
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
-index 1aac4a960..fd2168215 100644
+index d2d99da7e..38acb218f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
-@@ -333,8 +333,8 @@ expect fun SaveOrOpenFileMenu(
+@@ -334,8 +334,8 @@ expect fun SaveOrOpenFileMenu(
  )
  
  @Composable
@@ -85,7 +85,7 @@ index 1aac4a960..fd2168215 100644
      val filePath = getLoadedFilePath(ciFile)
      if (filePath != null && to != null) {
        if (ciFile?.fileSource?.cryptoArgs != null) {
-@@ -355,6 +355,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
+@@ -356,6 +356,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
        }
      }
    }
@@ -97,7 +97,7 @@ index 1aac4a960..fd2168215 100644
  object CIFileViewScope {
    @Composable
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..696d7cb8a 100644
+index ac93c714e..bc461ec5a 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -138,6 +138,9 @@ fun SettingsLayout(
@@ -122,13 +122,13 @@ index 8f2dda671..696d7cb8a 100644
    SectionItemView(openDatabaseView) {
      Row(
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..d23ae2679 100644
+index 93eb19f26..ebbcc0fe1 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3373,4 +3373,28 @@
-   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+@@ -3377,4 +3377,28 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
 +  <string name="settings_desktop_storage">Storage</string>
 +  <string name="data_directory">Data folder</string>
 +  <string name="data_directory_default">Default location</string>
@@ -211,10 +211,10 @@ index 067d4edfd..4443c290f 100644
  // The link is stored before showWindow, so a failure to show the window cannot lose it.
  internal fun openDesktopLink(uri: String) {
 diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
-index 0a197f4da..fd47d8078 100644
+index 04d0929a3..9bc1e74a5 100644
 --- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
 +++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
-@@ -288,6 +288,8 @@ data class DialogParams(
+@@ -290,6 +290,8 @@ data class DialogParams(
    val allowMultiple: Boolean = false,
    val fileFilter: ((File?) -> Boolean)? = null,
    val fileFilterDescription: String = "",
@@ -915,7 +915,7 @@ index 000000000..40eacc0d7
 +  }
 +}
 diff --git a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
-index 46640b3db..113c622b2 100644
+index 81425618d..29ab61c4f 100644
 --- a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 +++ b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 @@ -25,6 +25,8 @@ import java.io.File

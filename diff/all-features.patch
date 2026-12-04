@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
-index 28d7aa774..5f02f0f59 100644
+index 2cd3d6d01..ec1b60441 100644
 --- a/.github/workflows/build.yml
 +++ b/.github/workflows/build.yml
-@@ -62,7 +62,7 @@ env:
+@@ -67,7 +67,7 @@ env:
    release: ${{ startsWith(github.ref, 'refs/tags/v') }}
    branch: ${{ github.base_ref || github.ref_name }}
    cache_o0: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/stable') }}
@@ -11,7 +11,7 @@ index 28d7aa774..5f02f0f59 100644
    ZSTD_CLEVEL: 9
  
  # This workflow uses custom actions (prepare-build and prepare-release) defined in:
-@@ -133,7 +133,7 @@ jobs:
+@@ -139,7 +139,7 @@ jobs:
        publish: ${{ steps.publish.outputs.nodejs_version || steps.publish.outputs.python_version }}
        packages: ${{ steps.changes.outputs.packages }}
        scopes: ${{ steps.changes.outputs.scopes }}
@@ -601,7 +601,7 @@ index dd01534df..76546a328 100644
                      }
                      .padding(.bottom)
 diff --git a/apps/ios/Shared/Views/Onboarding/WhatsNewView.swift b/apps/ios/Shared/Views/Onboarding/WhatsNewView.swift
-index c0d34eac1..a60006b98 100644
+index eb1273f7b..f739b6798 100644
 --- a/apps/ios/Shared/Views/Onboarding/WhatsNewView.swift
 +++ b/apps/ios/Shared/Views/Onboarding/WhatsNewView.swift
 @@ -159,7 +159,7 @@ private let versionDescriptions: [VersionDescription] = [
@@ -2079,7 +2079,7 @@ index 4da9bf03b..64679f6c2 100644
    ProcessPhoenix.triggerRebirth(androidAppContext)
    shutdownApp()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 18d0a566a..11f398bfb 100644
+index 424448972..db0ea15ef 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 @@ -152,7 +152,16 @@ object ChatModel {
@@ -2215,7 +2215,7 @@ index 18d0a566a..11f398bfb 100644
  @Serializable
  data class Connection(
    val connId: Long,
-@@ -4123,6 +4233,22 @@ fun getTimestampDateText(t: Instant): String {
+@@ -4130,6 +4240,22 @@ fun getTimestampDateText(t: Instant): String {
    return "$weekday, $dayMonthYear"
  }
  
@@ -2238,7 +2238,7 @@ index 18d0a566a..11f398bfb 100644
  fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
    val tz = TimeZone.currentSystemDefault()
    val now: LocalDateTime = Clock.System.now().toLocalDateTime(tz)
-@@ -4132,7 +4258,7 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+@@ -4139,7 +4265,7 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
        (period.years == 0 && period.months == 0 && period.days == 1 && now.hour < 12 && time.hour >= 18 )
    val dateFormatter =
      if (recent || shortFormat) {
@@ -2247,7 +2247,7 @@ index 18d0a566a..11f398bfb 100644
      } else {
        val dayMonthFormat = when (Locale.getDefault().country) {
          "US" -> "M/dd"
-@@ -4157,8 +4283,9 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+@@ -4164,8 +4290,9 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
  fun localTimestamp(t: Instant): String {
    val tz = TimeZone.currentSystemDefault()
    val ts: LocalDateTime = t.toLocalDateTime(tz)
@@ -2259,7 +2259,7 @@ index 18d0a566a..11f398bfb 100644
  }
  
  fun localDate(t: Instant): String {
-@@ -4168,6 +4295,168 @@ fun localDate(t: Instant): String {
+@@ -4175,6 +4302,168 @@ fun localDate(t: Instant): String {
    return ts.toJavaLocalDateTime().format(dateFormatter)
  }
  
@@ -2429,10 +2429,10 @@ index 18d0a566a..11f398bfb 100644
  sealed class CIStatus {
    @Serializable @SerialName("sndNew") class SndNew: CIStatus()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..5d0ec65ed 100644
+index 46378e0e6..7f4eafd71 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -40,6 +40,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
+@@ -41,6 +41,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
  import chat.simplex.common.views.usersettings.*
  import chat.simplex.common.views.usersettings.networkAndServers.defaultConditionsLink
  import chat.simplex.common.views.usersettings.networkAndServers.serverHostname
@@ -2442,7 +2442,7 @@ index 2ae326b79..5d0ec65ed 100644
  import com.charleskorn.kaml.Yaml
  import com.charleskorn.kaml.YamlConfiguration
  import chat.simplex.res.*
-@@ -101,6 +104,87 @@ enum class CloseBehavior {
+@@ -102,6 +105,87 @@ enum class CloseBehavior {
    companion object { val default = Ask }
  }
  
@@ -2530,7 +2530,7 @@ index 2ae326b79..5d0ec65ed 100644
  class HintPref(val reset: () -> Unit, val isUnchanged: () -> Boolean)
  
  // Spec: spec/state.md#AppPreferences
-@@ -112,6 +196,8 @@ class AppPreferences {
+@@ -113,6 +197,8 @@ class AppPreferences {
      if (!runServiceInBackground.get()) NotificationsMode.OFF else NotificationsMode.default
    )  { NotificationsMode.values().firstOrNull { it.name == this } }
    val closeBehavior: SharedPreference<CloseBehavior> = mkSafeEnumPreference(SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR, CloseBehavior.default)
@@ -2539,7 +2539,7 @@ index 2ae326b79..5d0ec65ed 100644
    val notificationPreviewMode = mkStrPreference(SHARED_PREFS_NOTIFICATION_PREVIEW_MODE, NotificationPreviewMode.default.name)
    val canAskToEnableNotifications = mkBoolPreference(SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS, true)
    val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
-@@ -249,11 +335,22 @@ class AppPreferences {
+@@ -250,11 +336,22 @@ class AppPreferences {
      jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
    }, settingsThemes)
    val themeOverrides = mkThemeOverridesPreference()
@@ -2562,7 +2562,7 @@ index 2ae326b79..5d0ec65ed 100644
    val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
    val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
  
-@@ -269,6 +366,10 @@ class AppPreferences {
+@@ -270,6 +367,10 @@ class AppPreferences {
  
    val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
  
@@ -2573,7 +2573,7 @@ index 2ae326b79..5d0ec65ed 100644
    val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
    val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
    val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
-@@ -284,6 +385,36 @@ class AppPreferences {
+@@ -285,6 +386,36 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -2610,7 +2610,7 @@ index 2ae326b79..5d0ec65ed 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -506,6 +637,17 @@ class AppPreferences {
+@@ -507,6 +638,17 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -2628,7 +2628,7 @@ index 2ae326b79..5d0ec65ed 100644
      private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
      private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
      private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
-@@ -518,6 +660,7 @@ class AppPreferences {
+@@ -519,6 +661,7 @@ class AppPreferences {
      private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
      private const val SHARED_PREFS_FONT_SCALE = "FontScale"
      private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
@@ -2636,7 +2636,7 @@ index 2ae326b79..5d0ec65ed 100644
      private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
      private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
      private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"
-@@ -528,7 +671,12 @@ class AppPreferences {
+@@ -529,7 +672,12 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -2649,7 +2649,7 @@ index 2ae326b79..5d0ec65ed 100644
      private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
      private const val SHARED_PREFS_SHOW_SENT_VIA_RPOXY = "showSentViaProxy"
-@@ -3049,6 +3197,7 @@ object ChatController {
+@@ -3066,6 +3214,7 @@ object ChatController {
          if (active(r.user)) {
            withContext(Dispatchers.Main) {
              chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.toMember)
@@ -2657,7 +2657,7 @@ index 2ae326b79..5d0ec65ed 100644
            }
            withContext(Dispatchers.Main) {
              chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.toMember)
-@@ -3057,8 +3206,11 @@ object ChatController {
+@@ -3074,8 +3223,11 @@ object ChatController {
        }
        is CR.SubscriptionStatusEvt -> {
          val chatAgentConnId = chatModel.chatAgentConnId.value
@@ -2671,7 +2671,7 @@ index 2ae326b79..5d0ec65ed 100644
              chatModel.chatSubStatus.value = r.subscriptionStatus
            }
          }
-@@ -5119,6 +5271,24 @@ data class GroupShortLinkInfo(
+@@ -5136,6 +5288,24 @@ data class GroupShortLinkInfo(
    val publicGroupId: String? = null
  )
  
@@ -4128,7 +4128,7 @@ index 9b0f89c36..9f7a8cde1 100644
 +  return remember(font) { typographyFor(font) }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
-index fe636f260..c28da6978 100644
+index 2a37b4226..afe32c733 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 @@ -645,15 +645,15 @@ fun ChatInfoLayout(
@@ -4151,21 +4151,22 @@ index fe636f260..c28da6978 100644
            }
          }
          if (cStats != null) {
-@@ -715,7 +715,12 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
+@@ -715,7 +715,13 @@ fun ChatInfoHeader(cInfo: ChatInfo, contact: Contact) {
      Modifier.padding(horizontal = DEFAULT_PADDING),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    ChatInfoImage(cInfo, size = 192.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    ChatInfoImage(
 +      cInfo,
-+      size = 192.dp,
++      size = 160.dp,
 +      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(cInfo.image, contact.profile.displayName) }
 +    )
      val displayName = contact.profile.displayName.trim()
      val badge = cInfo.nameBadge
      val text = buildAnnotatedString {
-@@ -1136,21 +1141,7 @@ fun SubStatusRow(subStatus: SubscriptionStatus) {
+@@ -1136,21 +1142,7 @@ fun SubStatusRow(subStatus: SubscriptionStatus) {
          subStatus.statusString,
          color = MaterialTheme.colors.secondary
        )
@@ -4188,7 +4189,7 @@ index fe636f260..c28da6978 100644
      }
    }
  }
-@@ -1175,6 +1166,16 @@ fun SwitchAddressButton(disabled: Boolean, switchAddress: () -> Unit) {
+@@ -1175,6 +1167,16 @@ fun SwitchAddressButton(disabled: Boolean, switchAddress: () -> Unit) {
    }
  }
  
@@ -4205,7 +4206,7 @@ index fe636f260..c28da6978 100644
  @Composable
  fun AbortSwitchAddressButton(disabled: Boolean, abortSwitchAddress: () -> Unit) {
    SectionItemView(abortSwitchAddress, disabled = disabled) {
-@@ -1410,6 +1411,15 @@ fun showSwitchAddressAlert(switchAddress: () -> Unit) {
+@@ -1410,6 +1412,15 @@ fun showSwitchAddressAlert(switchAddress: () -> Unit) {
    )
  }
  
@@ -4278,7 +4279,7 @@ index 000000000..5f9f16fc9
 +internal fun visibleEdgeRows(visibleRowIndexes: List<Int>): Pair<Int, Int>? =
 +  if (visibleRowIndexes.isEmpty()) null else visibleRowIndexes.max() to visibleRowIndexes.min()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
-index b8a014cac..5c2a267dc 100644
+index 2a83513f3..767f25149 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 @@ -30,6 +30,7 @@ import androidx.compose.ui.text.*
@@ -4321,10 +4322,12 @@ index b8a014cac..5c2a267dc 100644
                    )
                  }
                }
-@@ -1593,6 +1610,11 @@ fun ownersContributorsCountStr(count: Int, withContributors: Boolean): String =
+@@ -1592,7 +1609,12 @@ fun ownersContributorsCountStr(count: Int, withContributors: Boolean): String =
+   else String.format(generalGetString(MR.strings.channel_owner_count_plural), count)
  
  @Composable
- fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
+-fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
++fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, imageBox: Dp = 40.dp, iconColor: Color = MaterialTheme.colors.secondaryVariant.mixWith(MaterialTheme.colors.onBackground, 0.97f)) {
 +  // Network status of the direct chat connection, shown next to the contact name
 +  val connectionStatus =
 +    if (cInfo is ChatInfo.Direct && cInfo.contact.ready && cInfo.contact.active) {
@@ -4333,7 +4336,7 @@ index b8a014cac..5c2a267dc 100644
    Row(
      horizontalArrangement = Arrangement.Center,
      verticalAlignment = Alignment.CenterVertically
-@@ -1606,6 +1628,10 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+@@ -1606,6 +1628,10 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp =
        horizontalAlignment = Alignment.CenterHorizontally
      ) {
        Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4344,7 +4347,7 @@ index b8a014cac..5c2a267dc 100644
          if ((cInfo as? ChatInfo.Direct)?.contact?.verified == true) {
            ContactVerifiedShield()
          }
-@@ -1632,51 +1658,9 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 40.dp, iconColor: Colo
+@@ -1632,51 +1658,9 @@ fun ChatInfoToolbarTitle(cInfo: ChatInfo, imageSize: Dp = 33.dp, imageBox: Dp =
          )
        }
      }
@@ -4409,12 +4412,12 @@ index b8a014cac..5c2a267dc 100644
                  highlightedItems.value = setOf()
                }
            }
--          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems) }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
-+          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems); selectionAnchor.value = cItem.id }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, developerTools = developerTools, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
+-          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems) }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
++          ChatItemView(chatsCtx, remoteHostId, chat, cItem, composeState, provider, useLinkPreviews = useLinkPreviews, linkMode = linkMode, revealed = revealed, highlighted = highlighted, hoveredItemId = hoveredItemId, range = range, searchIsNotBlank = searchValueIsNotBlank, fillMaxWidth = fillMaxWidth, selectedChatItems = selectedChatItems, selectChatItem = { selectUnselectChatItem(true, cItem, revealed, selectedChatItems, reversedChatItems); selectionAnchor.value = cItem.id }, deleteMessage = deleteMessage, deleteMessages = deleteMessages, archiveReports = archiveReports, receiveFile = receiveFile, cancelFile = cancelFile, joinGroup = joinGroup, acceptCall = acceptCall, acceptFeature = acceptFeature, openDirectChat = openDirectChat, forwardItem = forwardItem, updateContactStats = updateContactStats, updateMemberStats = updateMemberStats, syncContactConnection = syncContactConnection, syncMemberConnection = syncMemberConnection, findModelChat = findModelChat, findModelMember = findModelMember, scrollToItem = scrollToItem, scrollToItemId = scrollToItemId, scrollToQuotedItemFromItem = scrollToQuotedItemFromItem, setReaction = setReaction, showItemDetails = showItemDetails, reveal = reveal, showMemberInfo = showMemberInfo, showChatInfo = showChatInfo, showViaProxy = showViaProxy, itemSeparation = itemSeparation, showTimestamp = itemSeparation.timestamp, swipeOffset = swipeOffset, bubbleInteractionSource = bubbleInteractionSource)
          }
        }
  
-@@ -2273,6 +2259,7 @@ fun BoxScope.ChatItemsList(
+@@ -2276,6 +2262,7 @@ fun BoxScope.ChatItemsList(
              Box(Modifier.matchParentSize().clickable {
                val checked = selectedChatItems.value?.contains(cItem.id) == true
                selectUnselectChatItem(select = !checked, cItem, revealed, selectedChatItems, reversedChatItems)
@@ -4422,7 +4425,7 @@ index b8a014cac..5c2a267dc 100644
              })
            }
          }
-@@ -2523,6 +2510,58 @@ fun BoxScope.ChatItemsList(
+@@ -2526,6 +2513,58 @@ fun BoxScope.ChatItemsList(
      loadMessages
    )
    FloatingDate(Modifier.padding(top = 10.dp + topPaddingToContent).align(Alignment.TopCenter), topPaddingToContentPx, mergedItems, listState)
@@ -4481,7 +4484,7 @@ index b8a014cac..5c2a267dc 100644
  
    LaunchedEffect(Unit) {
      snapshotFlow { listState.value.isScrollInProgress }
-@@ -3385,6 +3424,53 @@ private fun LoadingProgressIndicator() {
+@@ -3388,6 +3427,53 @@ private fun LoadingProgressIndicator() {
    }
  }
  
@@ -4536,7 +4539,7 @@ index b8a014cac..5c2a267dc 100644
    select: Boolean,
    ci: ChatItem,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
-index b98e1e683..bfa8f9a9f 100644
+index 11d64d465..1d527d5ca 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView.kt
 @@ -117,7 +117,12 @@ data class ComposeState(
@@ -4947,7 +4950,7 @@ index 820507122..ab3bf20c9 100644
  private fun RecordVoiceView(recState: MutableState<RecordingState>, stopRecOnNextClick: MutableState<Boolean>) {
    val rec: RecorderInterface = remember { RecorderNative() }
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
-index 6376928b9..b32e9669c 100644
+index 7e25bab80..42c7df76c 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupChatInfoView.kt
 @@ -3,12 +3,14 @@ package chat.simplex.common.views.chat.group
@@ -5106,21 +5109,22 @@ index 6376928b9..b32e9669c 100644
      item {
        if (!groupInfo.nextConnectPrepared && !groupInfo.useRelays) {
          SectionDividerSpaced()
-@@ -969,7 +1028,12 @@ private fun GroupChatInfoHeader(cInfo: ChatInfo, groupInfo: GroupInfo) {
+@@ -969,7 +1028,13 @@ private fun GroupChatInfoHeader(cInfo: ChatInfo, groupInfo: GroupInfo) {
      Modifier.padding(horizontal = DEFAULT_PADDING),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    ChatInfoImage(cInfo, size = 192.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    ChatInfoImage(cInfo, size = 160.dp, iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    ChatInfoImage(
 +      cInfo,
-+      size = 192.dp,
++      size = 160.dp,
 +      iconColor = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(cInfo.image, groupInfo.groupProfile.displayName) }
 +    )
      val clipboard = LocalClipboardManager.current
      val copyNameToClipboard = fun(name: String) {
        clipboard.setText(AnnotatedString(name))
-@@ -1099,6 +1163,76 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
+@@ -1099,6 +1164,76 @@ private fun AddMembersButton(titleId: StringResource, tint: Color = MaterialThem
    )
  }
  
@@ -5197,15 +5201,16 @@ index 6376928b9..b32e9669c 100644
  @Composable
  fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = true, showlocalAliasAndFullName: Boolean = false, selected: Boolean = false, isChannel: Boolean = false) {
    @Composable
-@@ -1135,10 +1269,21 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
+@@ -1135,10 +1270,22 @@ fun MemberRow(member: GroupMember, user: Boolean = false, infoPage: Boolean = tr
        verticalAlignment = Alignment.CenterVertically,
        horizontalArrangement = Arrangement.spacedBy(4.dp)
      ) {
--      MemberProfileImage(size = MEMBER_ROW_AVATAR_SIZE, member, async = true)
+-      MemberProfileImage(size = 35.dp, member, async = true, modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE))
 +      MemberProfileImage(
-+        size = MEMBER_ROW_AVATAR_SIZE,
++        size = 35.dp,
 +        member,
 +        async = true,
++        modifier = Modifier.centeredIn(MEMBER_ROW_AVATAR_SIZE),
 +        onClick = { showProfileImageModal(member.image, member.displayName) }
 +      )
        Spacer(Modifier.width(DEFAULT_PADDING_HALF))
@@ -5220,7 +5225,7 @@ index 6376928b9..b32e9669c 100644
            if (member.verified) {
              MemberVerifiedShield()
            }
-@@ -1469,6 +1614,7 @@ fun PreviewGroupChatInfoLayout() {
+@@ -1469,6 +1616,7 @@ fun PreviewGroupChatInfoLayout() {
        appBar = remember { mutableStateOf(null) },
        scrollToItemId = remember { mutableStateOf(null) },
        addMembers = {},
@@ -5229,7 +5234,7 @@ index 6376928b9..b32e9669c 100644
        editGroupProfile = {},
        addOrEditWelcomeMessage = {},
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
-index 296241a5b..575116ffb 100644
+index 5bab72ae0..45a2342d9 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt
 @@ -635,7 +635,8 @@ fun GroupMemberInfoLayout(
@@ -5242,45 +5247,46 @@ index 296241a5b..575116ffb 100644
          if (subStatus != null) {
            SectionItemView({
              AlertManager.shared.showAlertMsg(
-@@ -753,7 +754,12 @@ fun GroupMemberInfoHeader(member: GroupMember) {
+@@ -753,7 +754,13 @@ fun GroupMemberInfoHeader(member: GroupMember) {
      Modifier.padding(horizontal = 16.dp),
      horizontalAlignment = Alignment.CenterHorizontally
    ) {
--    MemberProfileImage(size = 192.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight)
+-    MemberProfileImage(size = 160.dp, member, color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight, modifier = Modifier.centeredIn(192.dp))
 +    MemberProfileImage(
-+      size = 192.dp,
++      size = 160.dp,
 +      member,
 +      color = if (isInDarkTheme()) GroupDark else SettingsSecondaryLight,
++      modifier = Modifier.centeredIn(192.dp),
 +      onClick = { showProfileImageModal(member.image, member.displayName) }
 +    )
      val displayName = member.displayName.trim() // alias if set
      val badge = member.nameBadge
      val text = buildAnnotatedString {
-@@ -934,7 +940,8 @@ fun MemberProfileImage(
-   mem: GroupMember,
+@@ -935,7 +942,8 @@ fun MemberProfileImage(
    color: Color = MaterialTheme.colors.secondaryVariant,
    backgroundColor: Color? = null,
--  async: Boolean = false
-+  async: Boolean = false,
+   async: Boolean = false,
+-  modifier: Modifier = Modifier
++  modifier: Modifier = Modifier,
 +  onClick: (() -> Unit)? = null
  ) {
    ProfileImage(
      size = size,
-@@ -943,7 +950,8 @@ fun MemberProfileImage(
-     color = color,
+@@ -945,7 +953,8 @@ fun MemberProfileImage(
      backgroundColor = backgroundColor,
      blurred = mem.blocked,
--    async = async
-+    async = async,
+     async = async,
+-    modifier = modifier
++    modifier = modifier,
 +    onClick = onClick
    )
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
-index 1aac4a960..fd2168215 100644
+index d2d99da7e..38acb218f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt
-@@ -333,8 +333,8 @@ expect fun SaveOrOpenFileMenu(
+@@ -334,8 +334,8 @@ expect fun SaveOrOpenFileMenu(
  )
  
  @Composable
@@ -5291,7 +5297,7 @@ index 1aac4a960..fd2168215 100644
      val filePath = getLoadedFilePath(ciFile)
      if (filePath != null && to != null) {
        if (ciFile?.fileSource?.cryptoArgs != null) {
-@@ -355,6 +355,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
+@@ -356,6 +356,10 @@ fun rememberSaveFileLauncher(ciFile: CIFile?): FileChooserLauncher =
        }
      }
    }
@@ -5316,7 +5322,7 @@ index 28abbbb53..93231703b 100644
  @Composable
  fun CIVoiceView(
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
-index 5c12a3f77..d1d4f0103 100644
+index 924af2c45..37fae4101 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
 @@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
@@ -5327,7 +5333,7 @@ index 5c12a3f77..d1d4f0103 100644
  import chat.simplex.common.model.ChatModel.controller
  import chat.simplex.common.model.ChatModel.currentUser
  import chat.simplex.common.platform.*
-@@ -380,9 +381,39 @@ fun ChatItemView(
+@@ -379,9 +380,39 @@ fun ChatItemView(
                }
              }
  
@@ -5367,7 +5373,7 @@ index 5c12a3f77..d1d4f0103 100644
                  DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
                  if (cItem.canBeDeletedForSelf) {
                    Divider()
-@@ -450,10 +481,24 @@ fun ChatItemView(
+@@ -449,10 +480,24 @@ fun ChatItemView(
                      }
                      if (copyAndShareAllowed) {
                        ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
@@ -5393,7 +5399,7 @@ index 5c12a3f77..d1d4f0103 100644
                      if (cItem.file != null && (getLoadedFilePath(cItem.file) != null || (chatModel.connectedToRemote() && cachedRemoteReqs[cItem.file.fileSource] != false && cItem.file.loaded))) {
                        SaveContentItemAction(cItem, saveFileLauncher, showMenu)
                      } else if (cItem.file != null && cItem.file.fileStatus is CIFileStatus.RcvInvitation && fileSizeValid(cItem.file)) {
-@@ -604,11 +649,11 @@ fun ChatItemView(
+@@ -603,11 +648,11 @@ fun ChatItemView(
                }
              }
  
@@ -5407,7 +5413,7 @@ index 5c12a3f77..d1d4f0103 100644
              }
  
              fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
-@@ -717,8 +762,8 @@ fun ChatItemView(
+@@ -716,8 +761,8 @@ fun ChatItemView(
                  is CIContent.RcvMsgContent -> ContentItem()
                  is CIContent.SndDeleted -> LegacyDeletedItem()
                  is CIContent.RcvDeleted -> LegacyDeletedItem()
@@ -5415,10 +5421,10 @@ index 5c12a3f77..d1d4f0103 100644
 -                is CIContent.RcvCall -> CallItem(c.status, c.duration)
 +                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
 +                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
-                 is CIContent.RcvIntegrityError -> if (developerTools) {
+                 is CIContent.RcvIntegrityError -> {
                    IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
                    DeleteItemMenu()
-@@ -734,15 +779,15 @@ fun ChatItemView(
+@@ -731,15 +776,15 @@ fun ChatItemView(
                  }
                  is CIContent.RcvGroupInvitation -> {
                    CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
@@ -5437,7 +5443,7 @@ index 5c12a3f77..d1d4f0103 100644
                  }
                  is CIContent.RcvGroupEventContent -> {
                    when (c.rcvGroupEvent) {
-@@ -750,30 +795,30 @@ fun ChatItemView(
+@@ -747,30 +792,30 @@ fun ChatItemView(
                      is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
                      else -> EventItemView()
                    }
@@ -5474,7 +5480,7 @@ index 5c12a3f77..d1d4f0103 100644
                  }
                  is CIContent.RcvChatPreference -> {
                    val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
-@@ -782,23 +827,23 @@ fun ChatItemView(
+@@ -779,23 +824,23 @@ fun ChatItemView(
                  }
                  is CIContent.SndChatPreference -> {
                    CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
@@ -5513,7 +5519,7 @@ index 5c12a3f77..d1d4f0103 100644
  val previewDate = Instant.fromEpochSeconds(1_736_936_100)
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
-index 391c70c4c..ab065e911 100644
+index cbb156563..144ca2043 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt
 @@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontStyle
@@ -5544,7 +5550,7 @@ index 391c70c4c..ab065e911 100644
 -        val tailRendered = chatItemTailRendered(ci, tailVisible, revealed = true)
          Column(
            Modifier
-             .width(IntrinsicSize.Max)
+             .then(if (terminal && captionlessMedia) Modifier else Modifier.width(IntrinsicSize.Max))
 @@ -482,6 +480,17 @@ fun FramedItemView(
          }
        }
@@ -5635,7 +5641,7 @@ index 391c70c4c..ab065e911 100644
    if (chat.chatInfo.sndReady) {
      withLongRunningApi(slow = 60_000) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
-index 4550cd3b2..6ca3b5986 100644
+index 17f9a2608..2d43f6527 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt
 @@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
@@ -5656,7 +5662,7 @@ index 4550cd3b2..6ca3b5986 100644
    overflow: TextOverflow = TextOverflow.Clip,
    uriHandler: UriHandler? = null,
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
-index 3c399ab1e..fe5e4cbc6 100644
+index 35310a183..192f493c9 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
 @@ -251,6 +251,63 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
@@ -5743,7 +5749,7 @@ index 3c399ab1e..fe5e4cbc6 100644
    }
  
    val clipboard = LocalClipboardManager.current
-@@ -1039,7 +1109,11 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
+@@ -1040,7 +1110,11 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
    val searchShowingSimplexLink = remember { mutableStateOf(false) }
    val searchChatFilteredBySimplexLink = remember { mutableStateOf<Set<String>>(emptySet()) }
    val connectNameCandidate = remember { mutableStateOf<String?>(null) }
@@ -5757,7 +5763,7 @@ index 3c399ab1e..fe5e4cbc6 100644
    val blankSpaceSize = if (oneHandUI.value) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + AppBarHeight * fontSizeSqrtMultiplier else topPaddingToContent
    LazyColumnWithScrollBar(
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
-index 48e09cb67..fb37bebf6 100644
+index 590ba70d7..12774f955 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt
 @@ -31,6 +31,9 @@ import chat.simplex.common.model.ChatController.appPrefs
@@ -5833,7 +5839,7 @@ index ddfc4b74a..d8d7fe022 100644
            color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
            lineHeight = 21.sp
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
-index fb575498c..ef1a93034 100644
+index f5cc18188..d159332f2 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ContactRequestView.kt
 @@ -41,7 +41,7 @@ fun ContactRequestView(contactRequest: ChatInfo.ContactRequest) {
@@ -5846,7 +5852,7 @@ index fb575498c..ef1a93034 100644
            color = if (isInDarkTheme()) MessagePreviewDark else MessagePreviewLight,
            lineHeight = 21.sp
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
-index 42d9df080..5476cab86 100644
+index 0e0f790dc..7232e345f 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt
 @@ -4,6 +4,7 @@ import androidx.compose.desktop.ui.tooling.preview.Preview
@@ -5857,24 +5863,24 @@ index 42d9df080..5476cab86 100644
  import androidx.compose.foundation.layout.*
  import androidx.compose.foundation.text.InlineTextContent
  import androidx.compose.foundation.shape.*
-@@ -43,9 +44,10 @@ import chat.simplex.res.*
+@@ -47,9 +48,10 @@ import chat.simplex.res.*
  import dev.icerock.moko.resources.ImageResource
  import kotlin.math.max
  import kotlin.math.roundToInt
 +import SectionBottomSpacer
  
  @Composable
--fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false) {
-+fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, onClick: (() -> Unit)? = null) {
+-fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, modifier: Modifier = Modifier) {
++fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme.colors.secondaryVariant, shadow: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
    val icon =
      when (chatInfo) {
        is ChatInfo.Group -> chatInfo.groupInfo.chatIconName
-@@ -54,7 +56,38 @@ fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme
+@@ -58,7 +60,38 @@ fun ChatInfoImage(chatInfo: ChatInfo, size: Dp, iconColor: Color = MaterialTheme
        is ChatInfo.ContactRequest -> peerTypeIcon(chatInfo.contactRequest.profile.peerType)
        else -> MR.images.ic_account_circle_filled
      }
--  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor)
-+  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, onClick = onClick)
+-  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, modifier = modifier)
++  ProfileImage(size, chatInfo.image, icon, if (chatInfo is ChatInfo.Local) NoteFolderIconColor else iconColor, modifier = modifier, onClick = onClick)
 +}
 +
 +/** Shows the profile image at full size with an option to copy it. */
@@ -5909,19 +5915,19 @@ index 42d9df080..5476cab86 100644
  }
  
  @Composable
-@@ -76,9 +109,13 @@ fun ProfileImage(
-   color: Color = MaterialTheme.colors.secondaryVariant,
+@@ -79,9 +112,13 @@ fun ProfileImage(
    backgroundColor: Color? = null,
    blurred: Boolean = false,
--  async: Boolean = false
-+  async: Boolean = false,
+   async: Boolean = false,
+-  modifier: Modifier = Modifier
++  modifier: Modifier = Modifier,
 +  onClick: (() -> Unit)? = null
  ) {
--  Box(Modifier.size(size)) {
+-  Box(modifier.size(size)) {
 +  val clickModifier = if (onClick != null) {
 +    Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 +  } else Modifier
-+  Box(Modifier.size(size).then(clickModifier)) {
++  Box(modifier.size(size).then(clickModifier)) {
      if (image == null) {
        val iconToReplace = when (icon) {
          MR.images.ic_account_circle_filled -> AccountCircleFilled
@@ -6070,7 +6076,7 @@ index 000000000..0953b55b6
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
-index 940dfc0fc..7c27ba1bc 100644
+index 94dc2998a..531a52600 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 @@ -8,6 +8,7 @@ import SectionItemView
@@ -6207,7 +6213,7 @@ index 940dfc0fc..7c27ba1bc 100644
    }
  
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index 8f2dda671..f23cb8e24 100644
+index ac93c714e..dbde2c10d 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -1,6 +1,7 @@
@@ -7393,10 +7399,10 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..486258351 100644
+index 93eb19f26..38e9239d9 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -391,6 +391,12 @@
+@@ -393,6 +393,12 @@
    <string name="reply_verb">Reply</string>
    <string name="share_verb">Share</string>
    <string name="copy_verb">Copy</string>
@@ -7409,7 +7415,7 @@ index 860516cd0..486258351 100644
    <string name="save_simplex_name_question">Save SimpleX name?</string>
    <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
    <string name="channel_simplex_name">Channel SimpleX name</string>
-@@ -439,7 +445,9 @@
+@@ -442,7 +448,9 @@
    <string name="moderate_verb">Moderate</string>
    <string name="report_verb">Report</string>
    <string name="select_verb">Select</string>
@@ -7419,7 +7425,7 @@ index 860516cd0..486258351 100644
    <string name="delete_message__question">Delete message?</string>
    <string name="delete_messages__question">Delete %d messages?</string>
    <string name="delete_message_cannot_be_undone_warning">Message will be deleted - this cannot be undone!</string>
-@@ -767,6 +775,8 @@
+@@ -770,6 +778,8 @@
  
    <!-- Message Actions - SendMsgView.kt -->
    <string name="icon_descr_send_message">Send Message</string>
@@ -7428,7 +7434,7 @@ index 860516cd0..486258351 100644
    <string name="icon_descr_record_voice_message">Record voice message</string>
    <string name="allow_voice_messages_question">Allow voice messages?</string>
    <string name="you_need_to_allow_to_send_voice">You need to allow your contact to send voice messages to be able to send them.</string>
-@@ -811,6 +821,10 @@
+@@ -814,6 +824,10 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>
@@ -7439,7 +7445,7 @@ index 860516cd0..486258351 100644
  
    <!-- NewChatSheet -->
    <string name="add_contact_or_create_group">Start new chat</string>
-@@ -1052,6 +1066,15 @@
+@@ -1055,6 +1069,15 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>
@@ -7455,7 +7461,7 @@ index 860516cd0..486258351 100644
    <string name="smp_servers_your_server_address">Your server address</string>
    <string name="smp_servers_use_server">Use server</string>
    <string name="smp_servers_use_server_for_new_conn">Use for new connections</string>
-@@ -1061,6 +1084,19 @@
+@@ -1064,6 +1087,19 @@
    <string name="smp_servers_delete_server">Delete server</string>
    <string name="smp_servers_per_user">The servers for new connections of your current chat profile</string>
    <string name="smp_save_servers_question">Save servers?</string>
@@ -7475,7 +7481,7 @@ index 860516cd0..486258351 100644
    <string name="media_and_file_servers">Media &amp; file servers</string>
    <string name="subscription_percentage">Show percentage</string>
    <string name="install_simplex_chat_for_terminal">Install SimpleX Chat for terminal</string>
-@@ -1148,6 +1184,17 @@
+@@ -1151,6 +1187,17 @@
    <string name="appearance_settings">Appearance</string>
    <string name="customize_theme_title">Customize theme</string>
    <string name="theme_colors_section_title">Interface colors</string>
@@ -7493,7 +7499,7 @@ index 860516cd0..486258351 100644
    <string name="app_version_title">App version</string>
    <string name="app_version_name">App version: v%s</string>
    <string name="app_version_code">App build: %s</string>
-@@ -1638,6 +1685,11 @@
+@@ -1641,6 +1688,11 @@
    <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
    <string name="chat_database_deleted">Chat database deleted</string>
    <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
@@ -7505,7 +7511,7 @@ index 860516cd0..486258351 100644
    <string name="you_must_use_the_most_recent_version_of_database">You must use the most recent version of your chat database on one device ONLY, otherwise you may stop receiving the messages from some contacts.</string>
    <string name="files_and_media_section">Files &amp; media</string>
    <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
-@@ -2118,6 +2170,10 @@
+@@ -2121,6 +2173,10 @@
    <string name="sending_via">Sending via</string>
    <string name="network_status">Network status</string>
    <string name="switch_receiving_address">Change receiving address</string>
@@ -7516,7 +7522,7 @@ index 860516cd0..486258351 100644
    <string name="abort_switch_receiving_address">Abort changing address</string>
    <string name="fix_connection">Fix connection</string>
    <string name="fix_connection_question">Fix connection?</string>
-@@ -2289,6 +2345,14 @@
+@@ -2292,6 +2348,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>
@@ -7531,10 +7537,10 @@ index 860516cd0..486258351 100644
    <string name="appearance_zoom">Zoom</string>
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
-@@ -3373,4 +3437,43 @@
-   <string name="v7_1_flat_layout_descr">Enable in Appearance settings.</string>
-   <string name="v7_1_4_security_audit">New security audit by Trail of Bits</string>
-   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.\nReport will be public soon.</string>
+@@ -3377,4 +3441,43 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
 +  <string name="settings_chat_list">Chat list</string>
 +  <string name="favorites_as_pinned">Treat favorites as pinned</string>
 +  <string name="favorites_as_pinned_footer">Favorite contacts and groups will always be shown at the top of the chat list, above the other chats.</string>
@@ -9985,10 +9991,10 @@ index 067d4edfd..4443c290f 100644
  // The link is stored before showWindow, so a failure to show the window cannot lose it.
  internal fun openDesktopLink(uri: String) {
 diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
-index 0a197f4da..fd47d8078 100644
+index 04d0929a3..9bc1e74a5 100644
 --- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
 +++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt
-@@ -288,6 +288,8 @@ data class DialogParams(
+@@ -290,6 +290,8 @@ data class DialogParams(
    val allowMultiple: Boolean = false,
    val fileFilter: ((File?) -> Boolean)? = null,
    val fileFilterDescription: String = "",
@@ -11124,7 +11130,7 @@ index 000000000..0c2347e1a
 +}
 \ No newline at end of file
 diff --git a/apps/multiplatform/desktop/build.gradle.kts b/apps/multiplatform/desktop/build.gradle.kts
-index 5b762190b..e06f33a80 100644
+index 3b358d2c8..f378e7e70 100644
 --- a/apps/multiplatform/desktop/build.gradle.kts
 +++ b/apps/multiplatform/desktop/build.gradle.kts
 @@ -1,4 +1,5 @@
@@ -11133,7 +11139,7 @@ index 5b762190b..e06f33a80 100644
  import org.jetbrains.compose.desktop.application.dsl.TargetFormat
  import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
  
-@@ -258,3 +259,120 @@ afterEvaluate {
+@@ -261,3 +262,120 @@ afterEvaluate {
      }
    }
  }
@@ -11255,7 +11261,7 @@ index 5b762190b..e06f33a80 100644
 +  }
 +}
 diff --git a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
-index 46640b3db..113c622b2 100644
+index 81425618d..29ab61c4f 100644
 --- a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 +++ b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 @@ -25,6 +25,8 @@ import java.io.File
@@ -13150,7 +13156,7 @@ index a09994d1e..683c961c8 100644
  
  Each chat type provides specific dropdown menu items:
 diff --git a/apps/multiplatform/product/views/chat.md b/apps/multiplatform/product/views/chat.md
-index 6f05879b9..864b84b7c 100644
+index b22a945ce..154f1ba71 100644
 --- a/apps/multiplatform/product/views/chat.md
 +++ b/apps/multiplatform/product/views/chat.md
 @@ -27,7 +27,7 @@ Custom toolbar with themed background:
@@ -13843,7 +13849,7 @@ index e1b847af4..64c6f5da0 100644
 +
 +This deliberately differs from the self-destruct passcode flow (`deleteStorageAndRestart` in `LocalAuthView.kt`), which reuses the self-destruct passcode as the new app passcode and creates a blank profile in place: the destroy button carries nothing over and always returns to onboarding. Errors are caught and shown as the `error_destroying_data` alert; the app keeps running with its data if the wipe fails midway.
 diff --git a/apps/multiplatform/spec/client/chat-view.md b/apps/multiplatform/spec/client/chat-view.md
-index eaa15e571..2d30cdee9 100644
+index e83ec25aa..1b78afd57 100644
 --- a/apps/multiplatform/spec/client/chat-view.md
 +++ b/apps/multiplatform/spec/client/chat-view.md
 @@ -14,8 +14,9 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
@@ -13858,7 +13864,7 @@ index eaa15e571..2d30cdee9 100644
  
  ---
  
-@@ -122,8 +123,13 @@ The message list is a `LazyColumnWithScrollBar` with `reverseLayout = true`, mea
+@@ -123,8 +124,13 @@ The message list is a `LazyColumnWithScrollBar` with `reverseLayout = true`, mea
  - **Scroll To Item:** `scrollToItem` lambda supports animated scrolling to a specific item ID, used by search result taps and quoted message navigation.
  - **Unread Marking:** `MarkItemsReadAfterDelay` composable marks newly visible received items as read after a brief delay.
  - **Date Separators:** `DateSeparator` composable renders between messages when the date changes (via `ItemSeparation.date`).
@@ -13873,36 +13879,23 @@ index eaa15e571..2d30cdee9 100644
  
  ### Item Layout (ChatViewListItem)
  
-@@ -185,7 +191,7 @@ When `LocalTerminalLayout.current` is true, `ChatItemView` and the item views it
- - `FramedItemView` has a transparent background. Headers (report, moderated, blocked, deleted, live, forwarded) and the quote have no background and start at the text edge. The quote has the bar of Markdown quotes ([`Modifier.quoteBar`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/MarkdownBlocks.kt#L166)), its text in `onSurface` at 70%, 15sp. The quote is a card (cards, below), [`terminalQuoteTop(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L150-L151) below the part above it: `TERMINAL_PARAGRAPH_GAP` below a report, deletion or live header, otherwise 0. The bar spans the whole quote row, including an image or video thumbnail; the thumbnail has the message corner clip of media (`thumbnailClip`, `clipChatItem`, rounded by the `chatItemRoundness` preference, square at 0) and stands 12dp after the quote text, or 12dp after the bar when the quote has no text and no sender (`QuotedMsgOrGap`, `QUOTE_BAR_GAP`); the file, voice and chat link icons of the quote have no top padding. Headers: `TERMINAL_HEADER_TOP_GAP` (2.5sp) above, `TERMINAL_HEADER_BOTTOM_GAP` (1.5sp) below; the header text uses `chatTextStyle` at its size in `secondary`, and the icon is centred on it and takes no height (`Modifier.inlineIcon()`).
- - Images, videos, link previews and chat link cards are cards (below), start at the text edge, [`terminalCardTop(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L147-L148) below the part above them (`TERMINAL_PARAGRAPH_GAP` below a header or the quote, otherwise 0), and keep the message corner clip ([`mediaModifier`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L57)). Link previews and chat links are cards in the quote colour ([`cardModifier`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L59)). The item itself is not clipped (`clipChatItem` of `FramedItemView` and `ChatItemView` is skipped), so headings and emoji are drawn whole. Captions are selected by the classic conditions.
- - Captions (user, D30): the text below an image, video, link preview, chat link card, voice message or file is laid out as the text of a close follow-up message, the time on it only. `PriorityLayout` measures it in the full width of the item (`limitToPriorityWidth = false`; classic: the width of the media) and places the elements at the start edge in both directions (`placeRelative`), the caption of a link preview has no width limit (classic: `DEFAULT_MAX_IMAGE_WIDTH`), and a chat link card keeps its own width (`width(IntrinsicSize.Max)`). Its gap below the media is the gap from the same media without text to a close follow-up message. An image or video without caption keeps the classic limit (`limitToPriorityWidth = true`): a quote or header above it takes the width of the media, so the white time over the media stays on its bottom end corner.
--- [`CIMarkdownText`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L488): top padding [`terminalTextTop(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L141-L145): `TERMINAL_PARAGRAPH_GAP` below a card (the quote, or content other than text: an image, video, voice message, file, link preview or chat link card) and below a header when the text starts with a code block, table or rule; 0 instead when the text starts with empty lines (block Markdown: `leadingEmptyLines`; other text: a line break at its start, except in reports, whose first line holds the reason), which are then the gap (the larger of the two; cards, below); below a header (forwarded, deleted, live, report) and no quote, `TERMINAL_LEVEL_STEP` when the text starts with a heading; otherwise 0. No bottom padding. Its text style: `body1` in `messageTextColor()`, merged with `chatTextStyle` at the `body1` size. The default style of `MarkdownText` is classic and is used outside the rows (the compose context preview).
-+- [`CIMarkdownText`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L498): top padding [`terminalTextTop(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L141-L145): `TERMINAL_PARAGRAPH_GAP` below a card (the quote, or content other than text: an image, video, voice message, file, link preview or chat link card) and below a header when the text starts with a code block, table or rule; 0 instead when the text starts with empty lines (block Markdown: `leadingEmptyLines`; other text: a line break at its start, except in reports, whose first line holds the reason), which are then the gap (the larger of the two; cards, below); below a header (forwarded, deleted, live, report) and no quote, `TERMINAL_LEVEL_STEP` when the text starts with a heading; otherwise 0. No bottom padding. Its text style: `body1` in `messageTextColor()`, merged with `chatTextStyle` at the `body1` size. The default style of `MarkdownText` is classic and is used outside the rows (the compose context preview).
- - Code block cards, table cards and rules of `MarkdownBlocks` are cards (below) without margins; the gap between a card and the block next to it is the larger of `TERMINAL_PARAGRAPH_GAP` and the empty lines typed between them (bubbles: `TERMINAL_BLOCK_TOP_GAP` (5.75sp) above, `TERMINAL_BLOCK_BOTTOM_GAP` (5sp) below). The last block of a message without a meta line (`marksLastBlock`; a live message has the meta line with the typing indicator) is also marked with `messageLastLine()`: the time moved under it is `TERMINAL_META_GAP` below its edge (section 10). The typing line under a last card is `TERMINAL_PARAGRAPH_GAP` below it, or below the empty lines typed after it. In a message of rules only, the rules are at least as wide as the copy of the time (`ruleMinWidth` of `MarkdownBlocks`, measured by `MarkdownText`; user, D31), as in classic, where the meta line sets the width; the time stays beside them unless a wider quote or header widens the item so that the rule leaves no room for the time.
- - Text blocks of [`MarkdownBlocks`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/MarkdownBlocks.kt#L59): a heading that does not start the text adds `TERMINAL_LEVEL_STEP` (4.75sp), also in bubbles (outside chats: no gap); above a heading that starts the text, the gap is the row gap (`terminalRowGap`) or `terminalTextTop`. A block after a heading, other than a heading, has `TERMINAL_HEADING_BOTTOM_GAP` (half of `TERMINAL_LEVEL_STEP`, 2.375sp) above it instead, so a heading is nearer to its own text than to the text above it. Each empty line typed before or between blocks and list entries (`emptyLines`; before the first block `leadingEmptyLines`) adds `emptyLineHeight`: in terminal rows `TERMINAL_PARAGRAPH_GAP`, the gap between messages (user); in bubbles and outside chats one line of the text style, its line height in proportion to the font size in px, as Android sets text line heights above font scale 1.05. The core sends `markdownBlocks` for text with block syntax or an empty line, up to 2000 markup tokens; text without them is one text in all layouts, each of its empty lines one line of the text style. After the last block, the empty lines are the line breaks of the tokens after it (the core removes one final line break of the text), less one when the text does not end with a line break (`trailingEmptyLines`), as in plain text, where the last line holds the time; when there are any, the meta line follows them, also in terminal rows. A gap has at most `MAX_EMPTY_LINES` (100) empty lines.
- - Text styles: [`chatTextStyle(fontSize, color)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L82-L89) sets the line height to font size × `CHAT_LINE_HEIGHT_RATIO` (22/16) × f(w) and `LineHeightStyle(Proportional, Trim.None)`, in terminal rows and in bubbles (`usesChatTypography()`: `LocalTerminalLayout` or `LocalBubbleLayout`); outside chats it returns `TextStyle.Default`. Every line takes the full line height, one-line texts included. The space added to a line is split in the ratio of the font's ascent to its descent. On desktop each run of a line is given its own line box; with this alignment, runs of different sizes (the 12sp time in the copy of the meta) are placed on one baseline in a line of the body line height. f(w) = 1 − `CHAT_LINE_HEIGHT_CONTRAST_SLOPE` (0.1515) × (1 − w); w: the L* contrast of the text colour against `MaterialTheme.colors.background`, divided by that of `messageTextColor()`, limited to 0…1, and 1 when the message text has no contrast. Used for message text and captions (the style of `CIMarkdownText`), Markdown quotes (text colour at 70%), code, headings (body line height × scale), quote text and the quote's sender (in `body1`, Inter), the sender name and role, event texts ([`chatEventTextStyle(base)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIEventView.kt#L20-L22): 12sp, `secondary`, merged into `base`, by default `LocalTextStyle.current`; in both layouts the text direction is left unspecified, which Compose resolves to the layout direction, so that an event starting with a name in the opposite direction keeps the copy of the time at the end of the row), header texts and the time. For names and the white time over media (`lineHeightColor` of `CIMetaView`), f is computed with the message text colour. Line heights in the light and dark themes: message text 22sp, quote text 19.6sp and 19.9sp, event text and time 15.1sp and 15.4sp.
-@@ -203,6 +209,7 @@ P       other messages, also of one sender; a sender change, above the name; abo
- - Cards: images and videos, link previews, chat link cards, code blocks, tables and rules, files, voice messages, the quote, large emoji, group invitations, and the rounded cards of deleted and error items (`ItemTextCard`, `DecryptionErrorCard`). Each is marked with [`Modifier.messageCard()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L232); the marks are read in terminal rows only. A card has `TERMINAL_PARAGRAPH_GAP` next to text or another card of its item, as the top padding of the lower part. At the top of an item it has none above it: `TerminalChatItemRow` adds `TERMINAL_PARAGRAPH_GAP` under the sender row when the item reports a card at its top. At the bottom of an item it has none below it: `ItemWithMeta` adds `gapBelowCard` when the content reports a card at its bottom, [`terminalReactionsGap(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L153-L154), `TERMINAL_PARAGRAPH_GAP` when reactions follow as a line of text, otherwise 0.
- - Event, feature and member-created items use [`chatEventPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIEventView.kt#L24-L27): in terminal rows the text edge at the sides and no padding above and below, so that the row gap, `TERMINAL_PARAGRAPH_GAP`, separates an event from the rows above and below it (classic: 6dp at the sides, above and below). The icons of feature and preference items are centred on the text and take no height (`Modifier.inlineIcon()`); the row of merged feature icons is one event text line high; both also in bubbles. `CIEventView` has no line limit in terminal rows, so the copy of the time stays at the end of the text (user, D23; classic: 4 lines). Voice and call items and reactions start at the text edge. The voice play button and file status circle are filled with the quote colour (`sentQuote`, `receivedQuote`; classic: `sentMessage`, `receivedMessage`).
- - Time and status: placed at the end of the row by [`ItemWithMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L251-L265), the baseline of the time on the last baseline of the content (section 10). Message text ends with [`metaReserveCopy`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIMetaView.kt#L226-L272), in both layouts: a transparent copy of the meta with no-break spaces, in `FontWeight.Normal`. In the terminal layout the copy starts with a word joiner (U+2060), which forbids a line break before the copy, also after the three spaces of an idle live message (`noTyping`), so the time is not moved alone to the next line. In bubbles the copy starts with a breaking space (`breakBefore`, user) when text precedes it in its paragraph, so the time alone moves to the next line when it does not fit; the copy of the meta line under a last card or rule (`range` empty) starts without a space. The direction mark of its paragraph follows (U+200E left-to-right, U+200F right-to-left), so that the bidirectional algorithm places the copy at the end of the line, also after words in the other direction on a wrapped last line. Its spaces and texts are appended by [`reserveSpaceForMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIMetaView.kt#L144-L224), which has the conditions of `CIMetaText`, except that the timer is reserved for every timed message, and returns the classic string unchanged, through span parameters: icon spaces and the spaces between them are no-break spaces at the `body1` size in dp (16dp converted to sp with the density, so that they keep their width at every font scale, as the icons do; also after a heading and in event text), 18dp for each icon, wider than a 12dp icon with its spacer (15dp or 16dp); after the 17dp icons one more space is added (22.5dp against 21dp): the sent and received status icons (`tallStatusIcon`, also used by `CIMetaText`) and the via-proxy icon; the time and the timer text of a disappearing message are at 12sp. The copy includes the file encryption and signature icons (`encrypted` and `signedFileVerified` of `MarkdownText`, passed by `CIMarkdownText` from the item). In the terminal layout, when the last word and the copy do not fit in the line, the last word moves to the next line with the time. Text whose paragraph direction (`textLayoutDirection`: right-to-left when the first 50 characters of the message text hold a right-to-left character; all blocks and lines of a message take it) differs from the outer direction (`parentDirection`, passed by the blocks and by the meta line of a live message; otherwise `LocalLayoutDirection`) ends with a line break instead of the copy, so the time is placed on an added empty line. Emoji, and the last code block, table or rule of a message, report their width (`Modifier.messageLastLine()`); the time moves under them when the row leaves no room for it beside them. The meta line with the time is drawn under such a block only for live messages, for the typing indicator, and after empty lines at the end of the text. File text keeps the space reserved for the time at the end of its size line. Images and videos without a caption (`captionlessMedia`) keep the meta in `secondary` beside the media when it fits in the row, otherwise the meta is drawn over the bottom end of the media in white, as in the classic layout (`overlayMeta`). Event items are wrapped in [`ChatEventWithMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIEventView.kt#L29-L42), which passes the separator and the end of the event text apart (`separator`, `ts`): in the classic layout two spaces and the time without a style, in the terminal layout three transparent no-break spaces in `chatEventStyle` and the transparent `metaReserveCopy` of the meta without status and edit icons, so the last word of the event text is moved to the next line with the time when they do not fit. Each view puts the separator where the classic layout has two spaces (user, D28): after the event text, or in the "Open" and "Accept" links, so the classic output is unchanged.
+@@ -208,6 +214,7 @@ In chats with avatars the item is in the message column, after the avatar column
+ - Cards: images and videos, link previews, chat link cards, code blocks, tables and rules, files, voice messages, the quote, large emoji, group invitations, and the rounded cards of deleted and error items (`ItemTextCard`, `DecryptionErrorCard`). Each is marked with [`Modifier.messageCard()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L239); the marks are read in terminal rows only. A card has `TERMINAL_PARAGRAPH_GAP` next to text or another card of its item, as the top padding of the lower part. At the top of an item it has none above it: `TerminalChatItemRow` adds `TERMINAL_PARAGRAPH_GAP` under the sender row when the item reports a card at its top. At the bottom of an item it has none below it: `ItemWithMeta` adds `gapBelowCard` when the content reports a card at its bottom, [`terminalReactionsGap(item)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L153-L154), `TERMINAL_PARAGRAPH_GAP` when reactions follow as a line of text, otherwise 0.
+ - Event, feature and member-created items use [`chatEventPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIEventView.kt#L24-L27): in terminal rows the text edge at the sides and no padding above and below, so that the row gap, `TERMINAL_PARAGRAPH_GAP`, separates an event from the rows above and below it (classic: 6dp at the sides, above and below). The icons of feature and preference items are centred on the text and take no height (`Modifier.inlineIcon()`); the row of merged feature icons is one event text line high; both also in bubbles. `CIEventView` has no line limit in terminal rows, so the copy of the time stays at the end of the text (user, D23; classic: 4 lines). Voice and call items, reactions and group invitations start at the text edge. The rounded cards of deleted and error items (`ItemTextCard`, `DecryptionErrorCard`) start [`terminalPillStart()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L456-L457) into the message column: `CHAT_ITEM_TEXT_PADDING` less the gutter of the row, at least 0, read from [`LocalTerminalGutter`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L454), which `TerminalChatItemRow` provides. In groups the card starts at the column and its text, 12dp inside, is on the text edge of the messages, as on master (user); in chats without avatars the card starts at the text edge, 12dp from the screen edge. The voice play button and file status circle are filled with the quote colour (`sentQuote`, `receivedQuote`; classic: `sentMessage`, `receivedMessage`).
+ - Time and status: placed at the end of the row by [`ItemWithMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L258-L272), the baseline of the time on the last baseline of the content (section 10). Message text ends with [`metaReserveCopy`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIMetaView.kt#L226-L272), in both layouts: a transparent copy of the meta with no-break spaces, in `FontWeight.Normal`. The copy starts with a breaking space (`breakBefore`, user) when text precedes it in its paragraph, so the time alone moves to the next line when it does not fit; the copy of the meta line under a last card or rule (`range` empty) and the copy measured for `ruleMinWidth` start with a word joiner (U+2060), which forbids a line break before the copy. The direction mark of its paragraph follows (U+200E left-to-right, U+200F right-to-left), so that the bidirectional algorithm places the copy at the end of the line, also after words in the other direction on a wrapped last line. Its spaces and texts are appended by [`reserveSpaceForMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIMetaView.kt#L144-L224), which has the conditions of `CIMetaText`, except that the timer is reserved for every timed message, and returns the classic string unchanged, through span parameters: icon spaces and the spaces between them are no-break spaces at the `body1` size in dp (16dp converted to sp with the density, so that they keep their width at every font scale, as the icons do; also after a heading and in event text), 18dp for each icon, wider than a 12dp icon with its spacer (15dp or 16dp); after the 17dp icons one more space is added (22.5dp against 21dp): the sent and received status icons (`tallStatusIcon`, also used by `CIMetaText`) and the via-proxy icon; the time and the timer text of a disappearing message are at 12sp. The copy includes the file encryption and signature icons (`encrypted` and `signedFileVerified` of `MarkdownText`, passed by `CIMarkdownText` from the item). Text whose paragraph direction (`textLayoutDirection`: right-to-left when the first 50 characters of the message text hold a right-to-left character; all blocks and lines of a message take it) differs from the outer direction (`parentDirection`, passed by the blocks and by the meta line of a live message; otherwise `LocalLayoutDirection`) ends with a line break instead of the copy, so the time is placed on an added empty line. Emoji, and the last code block, table or rule of a message, report their width (`Modifier.messageLastLine()`); the time moves under them when the row leaves no room for it beside them. The meta line with the time is drawn under such a block only for live messages, for the typing indicator. In terminal rows the status of an item being sent (`SndNew`), completely sent (`SndSent`, complete), delivered (`SndRcvd`, receipt ok, complete), unread (`RcvNew`) or read (`RcvRead`) is drawn only with the time ([`terminalShowsStatus(status, showTimestamp)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L156-L161)), as on iOS; the status of a partial delivery, an error or a warning is drawn without the time too. `CIMetaView`, `metaReserveCopy` and the size line of files (`CIFileView`) apply it through [`shownStatus(showStatus, meta, showTimestamp)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIMetaView.kt#L274-L276); in bubbles `showStatus` is unchanged. File text keeps the space reserved for the time at the end of its size line. Images and videos without a caption (`captionlessMedia`) keep the meta in `secondary` beside the media when it fits in the row, otherwise the meta is drawn over the bottom end of the media in white, as in the classic layout (`overlayMeta`). Event items are wrapped in [`ChatEventWithMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIEventView.kt#L29-L42), which passes the separator and the end of the event text apart (`separator`, `ts`): in the classic layout two spaces and the time without a style, in the terminal layout three transparent no-break spaces in `chatEventStyle` and the transparent `metaReserveCopy` of the meta without status and edit icons, so the last word of the event text is moved to the next line with the time when they do not fit. Each view puts the separator where the classic layout has two spaces (user, D28): after the event text, or in the "Open" and "Accept" links, so the classic output is unchanged.
 +- Translation: a translated item renders [`TranslationUnderBubble`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L548-L603) in an outer `Column` after [`ItemWithMeta`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L251-L265), so [`TerminalMetaLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L268-L307) measures only the message: the time and reactions stay on the message's last line and the bilingual line follows them at the text edge, in `chatTextStyle` at the `body1` size in `secondary`.
- - Group invitations, deleted items and error items (`IntegrityErrorItemView`, `CIRcvDecryptionError`) keep their rounded coloured card.
+ - Group invitations, deleted items and error items (`IntegrityErrorItemView`, `CIRcvDecryptionError`) keep their rounded coloured card. Its shape is [`terminalCardShape()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1262-L1263): 18dp × the `chatItemRoundness` preference, without a tail, as the clip of media (user); square at 0.
  
  ### Bubbles
-@@ -211,8 +218,9 @@ When `LocalBubbleLayout.current` is true (classic chats, provided by `ChatView`
- 
- - Texts use `chatTextStyle`, as terminal rows: message text, captions, Markdown blocks, quote text and sender (`body1`, Inter), headers, the time, event texts; the texts of `DeletedItemView` and error items through [`bubbleTextStyle(fontSize, color)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L91-L93), `chatTextStyle` in bubbles only, so the cards of terminal rows keep their style (the one-line text of `MarkedDeletedItemView` keeps its style, its line height rounded by `bubbleLineHeight`). Call items are drawn as in master: `ChatItemView` provides `LocalBubbleLayout` false for them. Markdown blocks in bubbles have the heading gaps, heading sizes and `headingBox` of terminal rows; cards and rules have `TERMINAL_BLOCK_TOP_GAP` (5.75sp) above and `TERMINAL_BLOCK_BOTTOM_GAP` (5sp) below, and each empty line typed is one line of the text style.
- - On desktop, [`bubbleLineHeight(lineHeight)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L95-L101) rounds a line height in bubbles to whole pixels, with the proportional alignment of `chatTextStyle`: `chatTextStyle` applies it in bubbles, and so do the last text of a group invitation (18sp, or "Tap to join" at the line height of Inter, `INTER_LINE_HEIGHT`), "Fix connection" of decryption errors and the size line of files (the line height of Inter) and the text of `MarkedDeletedItemView` (22sp); on Android the line heights are unchanged. Skia draws the baseline of a line at its top plus the rounded ascent and reports the rounded line height less the descent, which Compose rounds into `FirstBaseline` and `LastBaseline`; both are one pixel row only when ascent and descent add up to whole pixels, so the time, placed by reported baselines, is drawn on the baseline of the text (owner report).
--- `BUBBLE_TEXT_INSET` (11dp, user) is the distance from a bubble or band edge to the capitals of the text under it, and from the last baseline to the edge under it; in dp, so it keeps its size at larger fonts (user). Message text, captions and an emoji under a quote or header have [`bubbleTextBoxPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L574-L581): that inset less the space of 16sp text with the full line height above its capitals (`BUBBLE_LINE_ABOVE_CAPS`, 6sp) and under its last baseline (`BUBBLE_LINE_BELOW_BASELINE`, 4.375sp), at least 0; 5dp and 6.625dp at font scale 1. `BUBBLE_SIDE_INSET` (14dp, user) is the distance from the bubble sides to message text, captions, an emoji under a quote or header and the end of the time. Header bands, the quote band and deleted and error items use [`Modifier.bubbleTextPadding(firstLineFontSize, bottom)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L570-L572): `BUBBLE_SIDE_INSET` at the sides and the inset by the first and last baselines; a header followed by a quote or a forwarded header has no inset below. The header starts at `BUBBLE_SIDE_INSET` and its icon takes no height. Deleted and error items are drawn by [`ItemTextCard`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/DeletedItemView.kt#L34-L53) (`DeletedItemView`, `MarkedDeletedItemView`, `CIMsgError`) and the private `DecryptionErrorCard` (the decryption error items), each with one switch between the bubble and the rounded card of terminal rows: in bubbles they fill the shape of `clipChatItem` (`Surface` with its default `RectangleShape`, user). That shape has no tail for items without message content ([`shapeStyleWithTail`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1333-L1385): `msgContent` null; user): deleted, moderated, blocked, error, decryption error and invalid JSON items. [`chatItemTailRendered(chatItem, tailVisible, revealed)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1224-L1226) tells whether the tail is drawn, from the shape style of the item as `clipChatItem` computes it; `FramedItemView`, `chatItemOffset` and the sender rows of `ChatItemsList` use it. The file row ends `BUBBLE_TEXT_INSET` under the baseline of its size line; the ink bottom of the file icon is aligned to that baseline ([`fileIconOnBaseline`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt#L255-L261): the icon size × `FILE_ICON_INK_INSET`, the space under the ink of `ic_draft_filled`, rounded down).
--- The time: [`Modifier.bubbleMeta()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L583-L587) places the baseline of the time `BUBBLE_TEXT_INSET` above the bubble bottom, on the last baseline of the text; ticks without a time where they stand next to a time (`metaBaseline`, shared with `TerminalMetaLayout`). In deleted and error items the time follows the text on its last baseline (`bubbleMetaOnBaseline`, the text aligned by `LastBaseline`), so a wrapped text keeps the time on its last line; in group invitations [`MetaOnLastBaseline(meta, content)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L595-L607) places it at the end of the card on its last baseline (the card bottom without a baseline, in intrinsic measurement; user). Message text, an emoji under a quote or header, decryption errors and group invitations end with `metaReserveCopy`; after text it starts with a breaking space (`breakBefore`), so the time alone moves to the next line, except in group invitations, where the word joiner keeps the time with the last word (user); the size line of a file keeps the string of `reserveSpaceForMeta`.
-+- `BUBBLE_TEXT_INSET` (11dp, user) is the distance from a bubble or band edge to the capitals of the text under it, and from the last baseline to the edge under it; in dp, so it keeps its size at larger fonts (user). Message text, captions and an emoji under a quote or header have [`bubbleTextBoxPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L648-L653): that inset less the space of 16sp text with the full line height above its capitals (`BUBBLE_LINE_ABOVE_CAPS`, 6sp) and under its last baseline (`BUBBLE_LINE_BELOW_BASELINE`, 4.375sp), at least 0; 5dp and 6.625dp at font scale 1. `BUBBLE_SIDE_INSET` (14dp, user) is the distance from the bubble sides to message text, captions, an emoji under a quote or header and the end of the time. Header bands, the quote band and deleted and error items use [`Modifier.bubbleTextPadding(firstLineFontSize, bottom)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L644-L646): `BUBBLE_SIDE_INSET` at the sides and the inset by the first and last baselines; a header followed by a quote or a forwarded header has no inset below. The header starts at `BUBBLE_SIDE_INSET` and its icon takes no height. Deleted and error items are drawn by [`ItemTextCard`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/DeletedItemView.kt#L34-L53) (`DeletedItemView`, `MarkedDeletedItemView`, `CIMsgError`) and the private `DecryptionErrorCard` (the decryption error items), each with one switch between the bubble and the rounded card of terminal rows: in bubbles they fill the shape of `clipChatItem` (`Surface` with its default `RectangleShape`, user). That shape has no tail for items without message content ([`shapeStyleWithTail`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1333-L1385): `msgContent` null; user): deleted, moderated, blocked, error, decryption error and invalid JSON items. [`chatItemTailRendered(chatItem, tailVisible, revealed)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1224-L1226) tells whether the tail is drawn, from the shape style of the item as `clipChatItem` computes it; `FramedItemView`, `chatItemOffset` and the sender rows of `ChatItemsList` use it. The file row ends `BUBBLE_TEXT_INSET` under the baseline of its size line; the ink bottom of the file icon is aligned to that baseline ([`fileIconOnBaseline`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt#L255-L261): the icon size × `FILE_ICON_INK_INSET`, the space under the ink of `ic_draft_filled`, rounded down).
-+- The time: [`Modifier.bubbleMeta()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L656-L660) places the baseline of the time `BUBBLE_TEXT_INSET` above the bottom of the message row, on the last baseline of the text; a translation line drawn after the row extends the bubble below the time; ticks without a time where they stand next to a time (`metaBaseline`, shared with `TerminalMetaLayout`). In deleted and error items the time follows the text on its last baseline (`bubbleMetaOnBaseline`, the text aligned by `LastBaseline`), so a wrapped text keeps the time on its last line; in group invitations [`MetaOnLastBaseline(meta, content)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L669-L681) places it at the end of the card on its last baseline (the card bottom without a baseline, in intrinsic measurement; user). Message text, an emoji under a quote or header, decryption errors and group invitations end with `metaReserveCopy`; after text it starts with a breaking space (`breakBefore`), so the time alone moves to the next line, except in group invitations, where the word joiner keeps the time with the last word (user); the size line of a file keeps the string of `reserveSpaceForMeta`.
+@@ -218,6 +225,7 @@ When `LocalBubbleLayout.current` is true (classic chats, provided by `ChatView`
+ - On desktop, [`bubbleLineHeight(lineHeight)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt#L95-L101) rounds a line height in bubbles to whole pixels, with the proportional alignment of `chatTextStyle`: `chatTextStyle` applies it in bubbles, and so do the last text of a group invitation (18sp, or "Tap to join" at the line height of Inter, `INTER_LINE_HEIGHT`), "Fix connection" of decryption errors and the size line of files (the line height of Inter) and the text of `MarkedDeletedItemView` (22sp); on Android the line heights are unchanged. Skia draws the baseline of a line at its top plus the rounded ascent and reports the rounded line height less the descent, which Compose rounds into `FirstBaseline` and `LastBaseline`; both are one pixel row only when ascent and descent add up to whole pixels, so the time, placed by reported baselines, is drawn on the baseline of the text (owner report); with Skia m138 it is drawn 1 px from it at some font scales (`BubbleLayoutTest.timeOffsetFromTextBaseline`).
+ - `BUBBLE_TEXT_INSET` (11dp, user) is the distance from a bubble or band edge to the capitals of the text under it, and from the last baseline to the edge under it; in dp, so it keeps its size at larger fonts (user). Message text, captions and an emoji under a quote or header have [`bubbleTextBoxPadding()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L575-L582): that inset less the space of 16sp text with the full line height above its capitals (`BUBBLE_LINE_ABOVE_CAPS`, 6sp) and under its last baseline (`BUBBLE_LINE_BELOW_BASELINE`, 4.375sp), at least 0; 5dp and 6.625dp at font scale 1. `BUBBLE_SIDE_INSET` (14dp, user) is the distance from the bubble sides to message text, captions, an emoji under a quote or header and the end of the time. Header bands, the quote band and deleted and error items use [`Modifier.bubbleTextPadding(firstLineFontSize, bottom)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L571-L573): `BUBBLE_SIDE_INSET` at the sides and the inset by the first and last baselines; a header followed by a quote or a forwarded header has no inset below. The header starts at `BUBBLE_SIDE_INSET` and its icon takes no height. Deleted and error items are drawn by [`ItemTextCard`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/DeletedItemView.kt#L33-L52) (`DeletedItemView`, `MarkedDeletedItemView`, `CIMsgError`) and the private `DecryptionErrorCard` (the decryption error items), each with one switch between the bubble and the rounded card of terminal rows: in bubbles they fill the shape of `clipChatItem` (`Surface` with its default `RectangleShape`, user). That shape has no tail for items without message content ([`shapeStyleWithTail`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1334-L1386): `msgContent` null; user): deleted, moderated, blocked, error, decryption error and invalid JSON items. [`chatItemTailRendered(chatItem, tailVisible, revealed)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt#L1222-L1224) tells whether the tail is drawn, from the shape style of the item as `clipChatItem` computes it; `FramedItemView`, `chatItemOffset` and the sender rows of `ChatItemsList` use it. The file row ends `BUBBLE_TEXT_INSET` under the baseline of its size line; the ink bottom of the file icon is aligned to that baseline ([`fileIconOnBaseline`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/CIFileView.kt#L258-L262): the icon size × `FILE_ICON_INK_INSET`, the space under the ink of `ic_draft_filled`, rounded down).
+ - The time: [`Modifier.bubbleMeta()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L584-L588) places the baseline of the time `BUBBLE_TEXT_INSET` above the bubble bottom, on the last baseline of the text; ticks without a time where they stand next to a time (`metaBaseline`, shared with `TerminalMetaLayout`). In deleted and error items the time follows the text on its last baseline (`bubbleMetaOnBaseline`, the text aligned by `LastBaseline`), so a wrapped text keeps the time on its last line; in group invitations [`MetaOnLastBaseline(meta, content)`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L596-L608) places it at the end of the card on its last baseline (the card bottom without a baseline, in intrinsic measurement; user). Message text, an emoji under a quote or header, decryption errors and group invitations end with `metaReserveCopy`; after text it starts with a breaking space (`breakBefore`), so the time alone moves to the next line, except in group invitations, where the word joiner keeps the time with the last word (user); the size line of a file keeps the string of `reserveSpaceForMeta`.
 +- Translation: the bilingual line of a translated message ([`TranslationUnderBubble`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/FramedItemView.kt#L548-L603)) is rendered after `ItemWithMeta` inside the bubble's outer `Column`, so the bubble grows to contain it while the time stays on the message's last baseline; the line uses `chatTextStyle` at the `body1` size in `secondary`, `CHAT_ITEM_TEXT_PADDING` at the sides, 6dp below, and the tail width at the start or end when a tail is drawn.
  - Gaps between rows: `BUBBLE_CLOSE_GAP` (2sp) between close messages, `BUBBLE_FAR_GAP` (8sp) at a large gap, half above and half below each row. Event rows (`isEvent`: items without a sender, `hasTerminalSender` false, other than the chat banner: event, feature, preference and end-to-end encryption items, also collapsed) form runs (user): `eventRunLargeGap` makes the gap between two events close and the gap between an event and another row large; `ChatItemsList` applies it to the gap above a row (`eventGapAbove`) and to the separation below it (`eventGapBelow`, a large gap with the time), so a message above an event shows its tail and time. The avatar column of an event has no 8dp top padding.
  
  Both layouts: `MarkdownText` draws message text in [`messageTextColor()`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TextItemView.kt#L54), `onSurface` at 95% in dark themes. A report whose blocks have no text ranges (only rules) is drawn as one text: the reason, then the source text of the rules.
-@@ -277,8 +285,9 @@ Context menu actions are built dynamically in `ChatItemView` based on message ty
+@@ -282,8 +290,9 @@ Context menu actions are built dynamically in `ChatItemView` based on message ty
  | **Select** | Any selectable item | Enters multi-select mode (`selectedChatItems`) |
  | **React** | Message content, reactions enabled | Opens emoji picker; calls `apiChatItemReaction` |
  | **Report** | Received group message, reports enabled | Sets `ComposeContextItem.ReportedItem` with reason |
@@ -13913,7 +13906,7 @@ index eaa15e571..2d30cdee9 100644
  | **Save** | Image/video/file with completed download | Saves media to device |
  | **Open** | File with completed download | Opens file with system handler |
  | **Reveal / Hide** | Part of a merged group; expanded or collapsed | Toggles `revealedItems` state |
-@@ -295,6 +304,15 @@ Preloads `apiContactInfo` (connection stats, server profile) and `apiGetContactC
+@@ -300,6 +309,15 @@ Preloads `apiContactInfo` (connection stats, server profile) and `apiGetContactC
  
  Key sections: contact profile, local alias, connection stats, shared media, disappearing messages preference, voice/call/file feature toggles, encryption verification, and contact deletion.
  
@@ -13929,7 +13922,7 @@ index eaa15e571..2d30cdee9 100644
  ---
  
  ## 8. GroupChatInfoView
-@@ -307,16 +325,67 @@ Preloads group members (`setGroupMembers`) and group link (`apiGetGroupLink`).
+@@ -312,16 +330,67 @@ Preloads group members (`setGroupMembers`) and group link (`apiGetGroupLink`).
  
  Key sections: group profile, group link, member list with roles, group preferences (disappearing messages, direct messages, full deletion, voice, files, SimpleX links, history), member admission, welcome message, reports view, and group deletion/leave.
  
@@ -13998,8 +13991,8 @@ index eaa15e571..2d30cdee9 100644
 +| `ChatInfoView.kt` | Contact info modal; its Servers section renders the shared connection status dot (`SubStatusRow`) |
  | `ChatItemInfoView.kt` | Individual message delivery/read info; below a file's expiry, for a user without a badge, a button opening the badges view |
  | `ChatItemsLoader.kt` | Pagination and message loading logic |
- | `ChatItemsMerger.kt` | MergedItems grouping of consecutive events |
-@@ -332,15 +401,15 @@ Key sections: group profile, group link, member list with roles, group preferenc
+ | `ChatItemsMerger.kt` | MergedItems grouping of consecutive events; nearest shown neighbours of each item; hidden integrity errors |
+@@ -337,15 +406,15 @@ Key sections: group profile, group link, member list with roles, group preferenc
  | `ContactPreferences.kt` | Per-contact feature preferences |
  | `ContextItemView.kt` | Reply/edit/forward context indicator |
  | `ScanCodeView.kt` | QR code scanner |
@@ -14018,7 +14011,7 @@ index eaa15e571..2d30cdee9 100644
  | `CIBrokenComposableView.kt` | Fallback for rendering errors |
  | `CICallItemView.kt` | Call event display (incoming/outgoing/missed) |
  | `CIChatFeatureView.kt` | Chat feature change event |
-@@ -357,7 +426,7 @@ Key sections: group profile, group link, member list with roles, group preferenc
+@@ -362,7 +431,7 @@ Key sections: group profile, group link, member list with roles, group preferenc
  | `CIVoiceView.kt` | Voice message (waveform + player) |
  | `DeletedItemView.kt` | Deleted message placeholder; `ItemTextCard`, the card of deleted and error items |
  | `EmojiItemView.kt` | Large emoji-only message |
@@ -14027,7 +14020,7 @@ index eaa15e571..2d30cdee9 100644
  | `ImageFullScreenView.kt` | Fullscreen image gallery |
  | `MarkdownFileView.kt` | Markdown file viewer, formatted or as text |
  | `IntegrityErrorItemView.kt` | Message integrity error |
-@@ -385,6 +454,13 @@ Key sections: group profile, group link, member list with roles, group preferenc
+@@ -390,6 +459,13 @@ Key sections: group profile, group link, member list with roles, group preferenc
  | `ChannelRelaysView.kt` | Channel relay list. Owner-only Add relay entry opens `AddGroupRelayView` with `existingRelayIds = groupRelays.mapNotNull { it.userChatRelay.chatRelayId }.toSet()` — every relay currently in `groupRelays` is excluded regardless of `relayStatus`, mirroring the backend `APIAddGroupRelays` gate. Long-press menu offers Remove relay for relays that can be removed. |
  | `AddGroupRelayView.kt` | Sheet to pick relays to add to a channel |
  
@@ -14041,7 +14034,7 @@ index eaa15e571..2d30cdee9 100644
  ### Relay Rejection Surface
  
  When a relay operator runs `/leave #channel`, the relay sends `x.grp.relay.reject` over the owner-relay direct contact channel. Owner-side handling: the corresponding `GroupRelay.relayStatus` transitions `RSInvited → RSRejected`; the relay's `GroupMember.memberStatus` is set to `MemLeft` so the owner UI renders the rejected relay identically to one that explicitly ran `/leave` (`MemRejected` is reserved for the knocking-admission flow). In `GroupMemberInfoView`, an additional "Status: rejected by relay operator" `InfoRow` appears when `groupRelay?.relayStatus == RelayStatus.RsRejected`. The status is final on the owner side — clearable only by the relay operator running `/group allow #<channel>`, which has no owner-facing event.
-@@ -395,7 +471,7 @@ The `RelayStatusIndicator` composable in `AddChannelView.kt` renders `RsRejected
+@@ -400,7 +476,7 @@ The `RelayStatusIndicator` composable in `AddChannelView.kt` renders `RsRejected
  
  <a id="TerminalLayout"></a>
  
@@ -14051,7 +14044,7 @@ index eaa15e571..2d30cdee9 100644
  **Location:** [`item/TerminalItemView.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/TerminalItemView.kt)
  
 diff --git a/apps/multiplatform/spec/client/compose.md b/apps/multiplatform/spec/client/compose.md
-index 9ec51252f..cd586f8f9 100644
+index 135a98fb9..5f2f5584a 100644
 --- a/apps/multiplatform/spec/client/compose.md
 +++ b/apps/multiplatform/spec/client/compose.md
 @@ -13,8 +13,10 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ComposeView
@@ -16310,12 +16303,12 @@ index b423e1cf8..4e7af1d96 100644
  <p>Follow us on Mastodon (<a href="https://mastodon.social/@simplex" target="_blank">@simplex@mastodon.social</a>), Twitter (<a href="https://twitter.com/SimpleXChat" target="_blank">@SimpleXChat</a>) and Reddit (<a href="https://www.reddit.com/r/SimpleXChat/" target="_blank">r/SimpleXChat</a>) for the latest updates.</p>
  <p>Once you install SimpleX Chat, join the group of users via <a href="https://simplex.chat/contact#/?v=1-2&smp=smp%3A%2F%2Fu2dS9sG8nMNURyZwqASV4yROM28Er0luVTx5X1CsMrU%3D%40smp4.simplex.im%2FWHV0YU1sYlU7NqiEHkHDB6gxO1ofTync%23%2F%3Fv%3D1-2%26dh%3DMCowBQYDK2VuAyEAWbebOqVYuBXaiqHcXYjEHCpYi6VzDlu6CVaijDTmsQU%253D%26srv%3Do5vmywmrnaxalvz6wi3zicyftgio6psuvyniis6gco6bp6ekl4cqj4id.onion&data=%7B%22type%22%3A%22group%22%2C%22groupLinkId%22%3A%22mL-7Divb94GGmGmRBef5Dg%3D%3D%22%7D" target="_blank">this link</a> to share your ideas and feedback.</p>
 diff --git a/packages/simplex-chat-client/types/typescript/README.md b/packages/simplex-chat-client/types/typescript/README.md
-index bd38d9eec..184b35164 100644
+index 5a545abea..bff831792 100644
 --- a/packages/simplex-chat-client/types/typescript/README.md
 +++ b/packages/simplex-chat-client/types/typescript/README.md
 @@ -6,7 +6,7 @@ It is used in [simplex-chat](https://www.npmjs.com/package/simplex-chat) Node.js
  
- SimpleX Chat core: 7.1.3.0
+ SimpleX Chat core: 7.1.5.0
  
 -[API reference](https://github.com/simplex-chat/simplex-chat/tree/stable/bots).
 +[API reference](https://github.com/Jimmy32767255/Simplex-Chat-Jim/tree/stable/bots).
@@ -16323,7 +16316,7 @@ index bd38d9eec..184b35164 100644
  ## License
  
 diff --git a/packages/simplex-chat-client/types/typescript/package.json b/packages/simplex-chat-client/types/typescript/package.json
-index 15e1ec87d..6e9d39f56 100644
+index 2e2960a68..bcfb2149c 100644
 --- a/packages/simplex-chat-client/types/typescript/package.json
 +++ b/packages/simplex-chat-client/types/typescript/package.json
 @@ -19,7 +19,7 @@
@@ -16413,7 +16406,7 @@ index 848a901e1..c3b9a28bf 100644
    "keywords": ["simplex", "messaging", "privacy", "agents"],
    "userConfig": {
 diff --git a/packages/simplex-chat-mcp/README.md b/packages/simplex-chat-mcp/README.md
-index 333c19858..9edbeb088 100644
+index f3260e2b4..a318934b8 100644
 --- a/packages/simplex-chat-mcp/README.md
 +++ b/packages/simplex-chat-mcp/README.md
 @@ -7,7 +7,7 @@ SimpleX Network is the only messaging network without any user identifiers - no
@@ -16445,7 +16438,7 @@ index 333c19858..9edbeb088 100644
  
 @@ -37,7 +37,7 @@ You need Node.js 22 or later, Claude Code, and the [SimpleX Chat app](https://si
  
- 4. Send prompts in the session's group, and Claude answers there, live as it writes. The answer's last message ends with a line in small print with the turn's time and tokens, such as `Done in 2 min 51 s · 16K output tokens · 673K tokens in context`. A switch of the model or the effort level appears as one line. Reply to a message to show Claude which one you mean. Claude also gets your reactions, as emoji replies. Prompts you type in the terminal appear there too, and Claude Code's own prompts, such as a finished background task, appear as one line each. Each step of Claude's work, such as running the tests, appears as one line, completed with its outcome when the step ends. A line also shows when Claude Code summarises the session's context. Before Claude acts in other chats or uses a tool such as Bash, it asks in the group, and one tap approves. Another tap approves the tool for the rest of the session.
+ 4. Send prompts in the session's group, and Claude answers there, live as it writes. The answer's last message ends with a line in small print with the turn's time and tokens and the machine's free memory and disk, such as `Done in 2 min 51 s · 16K output tokens · 673K tokens in context · RAM 12 GB free · disk 3.4 GB free❗️`, with ❗️ when one runs low. A switch of the model or the effort level appears as one line. Reply to a message to show Claude which one you mean. Claude also gets your reactions, as emoji replies. Prompts you type in the terminal appear there too, and Claude Code's own prompts, such as a finished background task, appear as one line each. Each step of Claude's work, such as running the tests, appears as one line, completed with its outcome when the step ends. A line also shows when Claude Code summarises the session's context. Before Claude acts in other chats or uses a tool such as Bash, it asks in the group, and one tap approves. Another tap approves the tool for the rest of the session.
  
 -5. Optionally, add your plan's 5-hour and weekly usage to the last line of each answer, and get a status line in the terminal, with this setting in `~/.claude/settings.json`. It replaces a status line of your own. [Read more](https://github.com/simplex-chat/simplex-chat/blob/master/packages/simplex-chat-mcp/REFERENCE.md#status-line).
 +5. Optionally, add your plan's 5-hour and weekly usage to the last line of each answer, and get a status line in the terminal, with this setting in `~/.claude/settings.json`. It replaces a status line of your own. [Read more](https://github.com/Jimmy32767255/Simplex-Chat-Jim/blob/master/packages/simplex-chat-mcp/REFERENCE.md#status-line).
@@ -16470,7 +16463,7 @@ index 333c19858..9edbeb088 100644
  ## Own a part of SimpleX
  
 diff --git a/packages/simplex-chat-mcp/REFERENCE.md b/packages/simplex-chat-mcp/REFERENCE.md
-index 06e2e3b57..e0b5c8b18 100644
+index 759b52bf8..14e3108ac 100644
 --- a/packages/simplex-chat-mcp/REFERENCE.md
 +++ b/packages/simplex-chat-mcp/REFERENCE.md
 @@ -392,7 +392,7 @@ Usage:
@@ -19160,7 +19153,7 @@ index 000000000..9d25e9e07
 +install_arch armv7a armeabi-v7a
 +echo "Android core: expected version $version"
 diff --git a/scripts/ci/README.md b/scripts/ci/README.md
-index d4814235b..e813f6ad5 100644
+index e5012fcec..1cff0a722 100644
 --- a/scripts/ci/README.md
 +++ b/scripts/ci/README.md
 @@ -4,7 +4,7 @@ Three workflows build the apps from a branch's own code and test them, only when
@@ -19199,10 +19192,10 @@ index d08f51554..23cced00b 100755
  rm "$dir/$asset"
  ls -la "$dir/app/opt/simplex/bin"
 diff --git a/scripts/ci/packages_release.py b/scripts/ci/packages_release.py
-index dae1b14a4..9ad1b953a 100644
+index 4e3e4b2b3..90413beaa 100644
 --- a/scripts/ci/packages_release.py
 +++ b/scripts/ci/packages_release.py
-@@ -604,7 +604,7 @@ def pypi_published(version: str) -> bool:
+@@ -611,7 +611,7 @@ def pypi_published(version: str) -> bool:
  
  
  def libs_repository() -> str:
@@ -19212,7 +19205,7 @@ index dae1b14a4..9ad1b953a 100644
  
  def libs_api(path: str, method: str = "GET", body: dict | None = None) -> Any:
 diff --git a/scripts/ci/test_packages_release.py b/scripts/ci/test_packages_release.py
-index b1bea26fd..61f38fbea 100644
+index f9de3a72c..e64b6318d 100644
 --- a/scripts/ci/test_packages_release.py
 +++ b/scripts/ci/test_packages_release.py
 @@ -275,7 +275,7 @@ class RegistryUrlTest(unittest.TestCase):
@@ -19224,7 +19217,7 @@ index b1bea26fd..61f38fbea 100644
              ],
          )
  
-@@ -644,7 +644,7 @@ class PackageStateTest(GitRepoTest):
+@@ -662,7 +662,7 @@ class PackageStateTest(GitRepoTest):
          record.assert_called_once_with([("npm/@simplex-chat/mcp", "0.2.0")], "sx1")
  
      def test_test_names_rename_mcp_and_its_pinned_dependencies(self):
@@ -19333,10 +19326,10 @@ index 000000000..4644356f6
 +echo "Installed $(find "$libs_dir" -maxdepth 1 -name '*.so*' | wc -l) libraries into ${libs_dir#"$repo_root"/}"
 +echo "Core: ${core_version:-unknown} (expected version $version)"
 diff --git a/scripts/flatpak/chat.simplex.simplex.metainfo.xml b/scripts/flatpak/chat.simplex.simplex.metainfo.xml
-index bc497b9a4..2c8c10599 100644
+index 576cb42e5..8a7bfa05c 100644
 --- a/scripts/flatpak/chat.simplex.simplex.metainfo.xml
 +++ b/scripts/flatpak/chat.simplex.simplex.metainfo.xml
-@@ -899,7 +899,7 @@
+@@ -925,7 +925,7 @@
        </description>
      </release>
      <release version="6.0.0" date="2024-08-12">
@@ -19345,7 +19338,7 @@ index bc497b9a4..2c8c10599 100644
        <description>
          <p>New chat experience:</p>
          <ol>
-@@ -924,7 +924,7 @@
+@@ -950,7 +950,7 @@
        </description>
      </release>
      <release version="5.8.2" date="2024-07-02">
@@ -19354,7 +19347,7 @@ index bc497b9a4..2c8c10599 100644
        <description>
          <p>General:</p>
          <ol>
-@@ -957,11 +957,11 @@
+@@ -983,11 +983,11 @@
    <content_rating type="oars-1.1" />
    
    <url type="homepage">https://simplex.chat/</url>
@@ -19382,7 +19375,7 @@ index 1a731adf4..902e12cbe 100644
      && git checkout -q FETCH_HEAD
  
 diff --git a/scripts/simplex-chat-reproduce-builds-android.sh b/scripts/simplex-chat-reproduce-builds-android.sh
-index dec507d99..69ad2c7af 100755
+index e2c396996..e2993d2e2 100755
 --- a/scripts/simplex-chat-reproduce-builds-android.sh
 +++ b/scripts/simplex-chat-reproduce-builds-android.sh
 @@ -13,7 +13,7 @@ DOCKER_PATH_VERIFY='/verify'
@@ -19395,12 +19388,12 @@ index dec507d99..69ad2c7af 100755
  
  INIT_DIR="$PWD"
 diff --git a/simplex-chat.cabal b/simplex-chat.cabal
-index 9d0ae93fd..4ae302fd9 100644
+index 65a1cba24..18dd834e5 100644
 --- a/simplex-chat.cabal
 +++ b/simplex-chat.cabal
 @@ -7,7 +7,7 @@ cabal-version: 1.12
  name:           simplex-chat
- version:        7.1.4.0
+ version:        7.1.6.0
  category:       Web, System, Services, Cryptography
 -homepage:       https://github.com/simplex-chat/simplex-chat#readme
 +homepage:       https://github.com/Jimmy32767255/Simplex-Chat-Jim#readme

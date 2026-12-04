@@ -1,8 +1,8 @@
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 2ae326b79..d1f8c9714 100644
+index 46378e0e6..737d3ef14 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-@@ -249,6 +249,14 @@ class AppPreferences {
+@@ -250,6 +250,14 @@ class AppPreferences {
      jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
    }, settingsThemes)
    val themeOverrides = mkThemeOverridesPreference()
@@ -17,7 +17,7 @@ index 2ae326b79..d1f8c9714 100644
    val profileImageCornerRadius = mkFloatPreference(SHARED_PREFS_PROFILE_IMAGE_CORNER_RADIUS, 22.5f)
    val chatItemRoundness = mkFloatPreference(SHARED_PREFS_CHAT_ITEM_ROUNDNESS, 0.75f)
    val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
-@@ -528,6 +536,7 @@ class AppPreferences {
+@@ -529,6 +537,7 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -25,7 +25,7 @@ index 2ae326b79..d1f8c9714 100644
      private const val SHARED_PREFS_DESKTOP_CLOSE_BEHAVIOR = "DesktopCloseBehavior"
      private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
-@@ -5119,6 +5128,24 @@ data class GroupShortLinkInfo(
+@@ -5136,6 +5145,24 @@ data class GroupShortLinkInfo(
    val publicGroupId: String? = null
  )
  
@@ -348,10 +348,10 @@ index 6e1fad133..641848b7e 100644
  private fun HowToButton() {
    val uriHandler = LocalUriHandler.current
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 860516cd0..09d390adb 100644
+index 93eb19f26..eb53eaac3 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1052,6 +1052,12 @@
+@@ -1055,6 +1055,12 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>
