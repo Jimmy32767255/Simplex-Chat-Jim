@@ -478,10 +478,10 @@ index 94dc2998a..26da64d5b 100644
    }
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..f6a7bf955 100644
+index 5bd764b0e..0f21ea480 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1151,6 +1151,17 @@
+@@ -1152,6 +1152,17 @@
    <string name="appearance_settings">Appearance</string>
    <string name="customize_theme_title">Customize theme</string>
    <string name="theme_colors_section_title">Interface colors</string>

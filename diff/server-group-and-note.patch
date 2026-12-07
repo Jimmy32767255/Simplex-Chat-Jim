@@ -348,10 +348,10 @@ index 6e1fad133..641848b7e 100644
  private fun HowToButton() {
    val uriHandler = LocalUriHandler.current
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..eb53eaac3 100644
+index 5bd764b0e..39441bd1a 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1055,6 +1055,12 @@
+@@ -1056,6 +1056,12 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>

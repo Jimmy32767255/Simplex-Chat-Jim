@@ -2,7 +2,7 @@
 
 <img src="/images/github-banner.jpg" alt="SimpleX logo" width="100%">
 
-> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.4](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.7](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
 
 # SimpleX - 第一个没有任何用户标识符的通讯平台 - 100% 隐私优先设计！
 

@@ -131,7 +131,7 @@ index 924af2c45..c6436e05e 100644
  val previewDate = Instant.fromEpochSeconds(1_736_936_100)
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..389ad9f9a 100644
+index 5bd764b0e..b30c12e5e 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,8 @@

@@ -180,15 +180,15 @@ index 7d312cf5a..73281ccc2 100644
  
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..6f42aebad
+index 000000000..c64b87c8b
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,384 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
-+目前所有更改以 7.1.4 为基础版本（2026-11-16 由 7.1.2 变基到官方最新正式版 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
++目前所有更改以 7.1.6 为基础版本（2026-12-02 由 7.1.4 变基到官方最新正式版 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 +
-+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.4` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.4`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
++补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.6` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.6`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 +
 +对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 +
@@ -557,6 +557,13 @@ index 000000000..6f42aebad
 +  - 版本与原生核心：`gradle.properties` 的 android `7.1.4`/`397`、desktop `7.1.4`/`175` 随上游生效；`scripts/desktop/fetch-core-libs.sh` 与 `scripts/android/fetch-core-libs.sh` 按新版本重抓，桌面装入 168 个库（`libHSsimplexmq-7.1.0.18`），安卓 arm64-v8a 与 armeabi-v7a 均为 `simplex-chat-7.1.4.0`。
 +  - 验证：`./gradlew :common:compileKotlinDesktop`、`:common:compileDebugKotlinAndroid` 通过；`:common:desktopTest` 全套 47 个测试类、438 个用例、0 失败；`:android:assembleFossDebug` 通过（1m26s），产出 `android-foss-arm64-v8a-debug.apk` 与 `android-foss-armeabi-v7a-debug.apk`，两者内嵌的 `libsimplex.so` 均为 `simplex-chat-7.1.4.0`。
 +  - 差异补丁：`diff/0000`–`diff/0033` 已按 v7.1.4 基线重新生成（0000 仍负责创建 `TODO.md`，0001–0032 对应各功能提交，本条目为 `diff/0033-upgrade-to-7.1.4.patch`），生成与校验方式同 7.1.2 升级记录：从纯净 `v7.1.4` 顺序 `git apply` 全部补丁后，除 `diff/` 自身外文件树与本分支一致。
++
++- [x] 升级到官方 7.1.6（在保留全部特色功能的前提下变基）
++  - **已完成（2026-12-02，基于 7.1.6）**：把基于 7.1.4 的 52 个提交整体变基到官方最新正式版 `v7.1.6`（android 401 / desktop 177 / ios 374），逐提交重放，52 个提交全部保留。冲突 8 处：`moko-resources/base/strings.xml` 3 次（本分支新增的发送/换行键、收藏置顶、存储、时间制式文案与官方 `v7_1_4_security_audit*` 相邻，按「采用官方原文 + 追加本分支新键」解决）；`ChatInfoImage.kt`、`ChatInfoView.kt`、`GroupChatInfoView.kt`、`GroupMemberInfoView.kt` 4 个头像文件（上游 7.1.6 给头像加了 `size` + `centeredIn` 布局，本分支加了 `onClick`，两边参数并存）；`ChatView.kt` 2 次与 `ChatItemView.kt`（上游 `ed9e9fe95` 移除了 `developerTools` 参数并把完整性错误改为列表层 `hiddenInChat` 隐藏，本分支的 `selectionAnchor`、`SpecialItemDropdownMenu` 保留，`developerTools` 随上游丢弃）；`spec/client/chat-view.md` 3 处（以上游新版为底，重新附加译文行说明）。
++  - 上游 7.1.5/7.1.6 的主要变化与对应处理：① 核心升到 `7.1.5.0`/`7.1.6.0`，本仓库不改核心与协议，直接跟随。② skiko 由 `0.9.4.2` 升到 `0.9.24`（`build.gradle.kts` 的 `resolutionStrategy`），这是本机 `:common:desktopTest` 渲染类测试在沙箱内失败的原因（`~/.skiko` 只读，新版无法解压 native 库），不是变基回归。③ 官方新增的扁平布局、头像点击区域、隐藏完整性错误、VLC 媒体本地播放、全屏图片缩放平移、`.simplex` 名称等全部保留。
++  - 版本与原生核心：`gradle.properties` 的 android `7.1.6`/`401`、desktop `7.1.6`/`177` 随上游生效；`scripts/desktop/fetch-core-libs.sh` 与 `scripts/android/fetch-core-libs.sh` 需按新版本重抓（脚本按 `gradle.properties` 自动取版本，本次未重新下载原生库，仅代码变基）。
++  - 验证：`./gradlew :common:compileKotlinDesktop`（4m37s）与 `:common:compileDebugKotlinAndroid`（3m22s）通过；`:common:desktopTest` 506 个用例中 2 个失败，均非回归——`TerminalChatItemRowTest.textWithoutAvatarTakesNoGap` 在纯净 `v7.1.6` 上同样失败（上游自身问题，expected 22 but was 25），`FallbackFontTest.textIsLaidOutWhenTheOnlyFallbackFontIsBitmap` 是 fork 子 JVM 未继承 `skiko.library.path`（沙箱 `~/.skiko` 只读）导致的环境问题；其余 504 个通过。功能文件集 341 个与旧基线完全一致，无冲突标记残留。
++  - 差异补丁：`diff/` 已按 v7.1.6 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.6`，`all-features.patch` 应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.6`。
 +
 +## del:
 +
@@ -7399,7 +7406,7 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..38e9239d9 100644
+index 5bd764b0e..04d434f31 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,12 @@
@@ -7415,7 +7422,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="save_simplex_name_question">Save SimpleX name?</string>
    <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
    <string name="channel_simplex_name">Channel SimpleX name</string>
-@@ -442,7 +448,9 @@
+@@ -443,7 +449,9 @@
    <string name="moderate_verb">Moderate</string>
    <string name="report_verb">Report</string>
    <string name="select_verb">Select</string>
@@ -7425,7 +7432,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="delete_message__question">Delete message?</string>
    <string name="delete_messages__question">Delete %d messages?</string>
    <string name="delete_message_cannot_be_undone_warning">Message will be deleted - this cannot be undone!</string>
-@@ -770,6 +778,8 @@
+@@ -771,6 +779,8 @@
  
    <!-- Message Actions - SendMsgView.kt -->
    <string name="icon_descr_send_message">Send Message</string>
@@ -7434,7 +7441,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="icon_descr_record_voice_message">Record voice message</string>
    <string name="allow_voice_messages_question">Allow voice messages?</string>
    <string name="you_need_to_allow_to_send_voice">You need to allow your contact to send voice messages to be able to send them.</string>
-@@ -814,6 +824,10 @@
+@@ -815,6 +825,10 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>
@@ -7445,7 +7452,7 @@ index 93eb19f26..38e9239d9 100644
  
    <!-- NewChatSheet -->
    <string name="add_contact_or_create_group">Start new chat</string>
-@@ -1055,6 +1069,15 @@
+@@ -1056,6 +1070,15 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>
@@ -7461,7 +7468,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="smp_servers_your_server_address">Your server address</string>
    <string name="smp_servers_use_server">Use server</string>
    <string name="smp_servers_use_server_for_new_conn">Use for new connections</string>
-@@ -1064,6 +1087,19 @@
+@@ -1065,6 +1088,19 @@
    <string name="smp_servers_delete_server">Delete server</string>
    <string name="smp_servers_per_user">The servers for new connections of your current chat profile</string>
    <string name="smp_save_servers_question">Save servers?</string>
@@ -7481,7 +7488,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="media_and_file_servers">Media &amp; file servers</string>
    <string name="subscription_percentage">Show percentage</string>
    <string name="install_simplex_chat_for_terminal">Install SimpleX Chat for terminal</string>
-@@ -1151,6 +1187,17 @@
+@@ -1152,6 +1188,17 @@
    <string name="appearance_settings">Appearance</string>
    <string name="customize_theme_title">Customize theme</string>
    <string name="theme_colors_section_title">Interface colors</string>
@@ -7499,7 +7506,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="app_version_title">App version</string>
    <string name="app_version_name">App version: v%s</string>
    <string name="app_version_code">App build: %s</string>
-@@ -1641,6 +1688,11 @@
+@@ -1642,6 +1689,11 @@
    <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
    <string name="chat_database_deleted">Chat database deleted</string>
    <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
@@ -7511,7 +7518,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="you_must_use_the_most_recent_version_of_database">You must use the most recent version of your chat database on one device ONLY, otherwise you may stop receiving the messages from some contacts.</string>
    <string name="files_and_media_section">Files &amp; media</string>
    <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
-@@ -2121,6 +2173,10 @@
+@@ -2122,6 +2174,10 @@
    <string name="sending_via">Sending via</string>
    <string name="network_status">Network status</string>
    <string name="switch_receiving_address">Change receiving address</string>
@@ -7522,7 +7529,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="abort_switch_receiving_address">Abort changing address</string>
    <string name="fix_connection">Fix connection</string>
    <string name="fix_connection_question">Fix connection?</string>
-@@ -2292,6 +2348,14 @@
+@@ -2293,6 +2349,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>
@@ -7537,7 +7544,7 @@ index 93eb19f26..38e9239d9 100644
    <string name="appearance_zoom">Zoom</string>
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
-@@ -3377,4 +3441,43 @@
+@@ -3378,4 +3442,43 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -19326,10 +19333,10 @@ index 000000000..4644356f6
 +echo "Installed $(find "$libs_dir" -maxdepth 1 -name '*.so*' | wc -l) libraries into ${libs_dir#"$repo_root"/}"
 +echo "Core: ${core_version:-unknown} (expected version $version)"
 diff --git a/scripts/flatpak/chat.simplex.simplex.metainfo.xml b/scripts/flatpak/chat.simplex.simplex.metainfo.xml
-index 576cb42e5..8a7bfa05c 100644
+index dbd079f3e..7f2195a91 100644
 --- a/scripts/flatpak/chat.simplex.simplex.metainfo.xml
 +++ b/scripts/flatpak/chat.simplex.simplex.metainfo.xml
-@@ -925,7 +925,7 @@
+@@ -938,7 +938,7 @@
        </description>
      </release>
      <release version="6.0.0" date="2024-08-12">
@@ -19338,7 +19345,7 @@ index 576cb42e5..8a7bfa05c 100644
        <description>
          <p>New chat experience:</p>
          <ol>
-@@ -950,7 +950,7 @@
+@@ -963,7 +963,7 @@
        </description>
      </release>
      <release version="5.8.2" date="2024-07-02">
@@ -19347,7 +19354,7 @@ index 576cb42e5..8a7bfa05c 100644
        <description>
          <p>General:</p>
          <ol>
-@@ -983,11 +983,11 @@
+@@ -996,11 +996,11 @@
    <content_rating type="oars-1.1" />
    
    <url type="homepage">https://simplex.chat/</url>

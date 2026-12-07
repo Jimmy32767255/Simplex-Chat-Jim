@@ -1,8 +1,8 @@
 # 我给 SimpleX 的建议/想要的功能：
 
-目前所有更改以 7.1.6 为基础版本（2026-12-02 由 7.1.4 变基到官方最新正式版 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
+目前所有更改以 7.1.7 为基础版本（2026-12-07 由 7.1.6 变基到官方最新正式版 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 
-补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.6` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.6`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.7` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.7`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 
 对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 
@@ -378,6 +378,13 @@ none
   - 版本与原生核心：`gradle.properties` 的 android `7.1.6`/`401`、desktop `7.1.6`/`177` 随上游生效；`scripts/desktop/fetch-core-libs.sh` 与 `scripts/android/fetch-core-libs.sh` 需按新版本重抓（脚本按 `gradle.properties` 自动取版本，本次未重新下载原生库，仅代码变基）。
   - 验证：`./gradlew :common:compileKotlinDesktop`（4m37s）与 `:common:compileDebugKotlinAndroid`（3m22s）通过；`:common:desktopTest` 506 个用例中 2 个失败，均非回归——`TerminalChatItemRowTest.textWithoutAvatarTakesNoGap` 在纯净 `v7.1.6` 上同样失败（上游自身问题，expected 22 but was 25），`FallbackFontTest.textIsLaidOutWhenTheOnlyFallbackFontIsBitmap` 是 fork 子 JVM 未继承 `skiko.library.path`（沙箱 `~/.skiko` 只读）导致的环境问题；其余 504 个通过。功能文件集 341 个与旧基线完全一致，无冲突标记残留。
   - 差异补丁：`diff/` 已按 v7.1.6 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.6`，`all-features.patch` 应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.6`。
+
+- [x] 升级到官方 7.1.7（在保留全部特色功能的前提下变基）
+  - **已完成（2026-12-07，基于 7.1.7）**：把基于 7.1.6 的 53 个提交整体变基到官方最新正式版 `v7.1.7`（android 403 / desktop 178 / ios 376），逐提交重放，53 个提交全部保留，零内容冲突。上游 7.1.7 只有 4 个提交、13 个文件，且与本分支改动仅 `moko-resources/base/strings.xml`（官方新增 `names_registered_at` 文案）与 `scripts/flatpak/chat.simplex.simplex.metainfo.xml`（官方新增 7.1.7 release 条目）两处路径重叠；两处均在不同区段，双方新增并存，无冲突标记。
+  - 上游 7.1.7 的主要变化与对应处理：① 核心升到 `7.1.7.0`，`cabal.project` 的 simplexmq pin 随上游更新，本仓库不改核心与协议，直接跟随。② iOS 的 `UserAddressView.swift` 随上游移除名称开卖的倒计时与注册入口，`projest.pbxproj` 版本号升到 376；本分支不涉及这些界面，直接跟随。③ Android 的 `Cryptor.android.kt` 改用 `ProviderException`、`SetSimplexNameView.kt` 移除开卖倒计时并加入两个 `@Preview`、`SnapshotTest.kt` 新增两个预览场景与 4 张快照 PNG，全部随上游保留。④ 本分支的 22 个特色功能分支全部在 `v7.1.7` 上重建，功能文件集与旧基线逐一完全一致（SAME）。
+  - 版本与原生核心：`gradle.properties` 的 android `7.1.7`/`403`、desktop `7.1.7`/`178` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取。
+  - 验证：变基后代码树与旧 Fork 的差异恰好是上游 13 个文件（79 插入 / 112 删除），无冲突标记、无未跟踪构建物；22 个 `feat/*` 分支的文件集与旧基线逐一相同。
+  - 差异补丁：`diff/` 已按 v7.1.7 基线重新生成（`bash diff/regen.sh --features`），22 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.7`，`all-features.patch` 应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.7`。
 
 ## del:
 

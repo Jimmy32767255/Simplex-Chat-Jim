@@ -12,7 +12,7 @@
 #              branches described in diff/README.md (they are rebuilt from v7.1.4 by hand).
 set -u
 cd "$(dirname "$0")/.." || exit 1
-BASE=${PATCH_BASE:-v7.1.6}
+BASE=${PATCH_BASE:-v7.1.7}
 OUT=diff
 
 git diff "$BASE" HEAD -- . ':(exclude)diff' ':(exclude)docs' ':(exclude)README.md' > "$OUT/all-features.patch" || exit 1

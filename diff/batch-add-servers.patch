@@ -191,10 +191,10 @@ index c1c423e98..e1dca2442 100644
      SectionView(stringResource(MR.strings.smp_servers_add_to_another_device)) {
        QRCode(serverAddress.value, small = true)
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..be912eab2 100644
+index 5bd764b0e..fe0c5d315 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1055,6 +1055,9 @@
+@@ -1056,6 +1056,9 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>

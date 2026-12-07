@@ -237,10 +237,10 @@ index 0e0f790dc..7232e345f 100644
        val iconToReplace = when (icon) {
          MR.images.ic_account_circle_filled -> AccountCircleFilled
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..3df3ba8d4 100644
+index 5bd764b0e..6c0db5688 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -814,6 +814,9 @@
+@@ -815,6 +815,9 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>

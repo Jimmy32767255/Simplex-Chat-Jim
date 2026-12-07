@@ -205,10 +205,10 @@ index 32370ce29..239c66ec0 100644
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..5e2a58dae 100644
+index 5bd764b0e..09e926309 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -443,6 +443,7 @@
+@@ -444,6 +444,7 @@
    <string name="report_verb">Report</string>
    <string name="select_verb">Select</string>
    <string name="expand_verb">Expand</string>

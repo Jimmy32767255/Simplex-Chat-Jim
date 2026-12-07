@@ -162,10 +162,10 @@ index 2a83513f3..3957cbd5e 100644
    select: Boolean,
    ci: ChatItem,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..ed8b0587c 100644
+index 5bd764b0e..23a0af5de 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -442,6 +442,7 @@
+@@ -443,6 +443,7 @@
    <string name="moderate_verb">Moderate</string>
    <string name="report_verb">Report</string>
    <string name="select_verb">Select</string>

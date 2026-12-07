@@ -98,10 +98,10 @@ index 7e25bab80..7f063a84b 100644
        editGroupProfile = {},
        addOrEditWelcomeMessage = {},
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..3e09676dd 100644
+index 5bd764b0e..3d5cac0c2 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -2121,6 +2121,10 @@
+@@ -2122,6 +2122,10 @@
    <string name="sending_via">Sending via</string>
    <string name="network_status">Network status</string>
    <string name="switch_receiving_address">Change receiving address</string>

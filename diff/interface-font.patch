@@ -369,10 +369,10 @@ index 94dc2998a..d5967b54b 100644
    fun ChatThemePreview(
      theme: DefaultTheme,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 93eb19f26..aca5fe1ba 100644
+index 5bd764b0e..65b2b6443 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -2292,6 +2292,14 @@
+@@ -2293,6 +2293,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>
