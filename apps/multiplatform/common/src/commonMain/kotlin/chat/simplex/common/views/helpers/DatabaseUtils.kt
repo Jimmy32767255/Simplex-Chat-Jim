@@ -58,7 +58,13 @@ object DatabaseUtils {
         ksDatabasePassword.set(dbKey)
         appPreferences.initialRandomDBPassphrase.set(true)
       } else {
-        dbKey = ksDatabasePassword.get() ?: ""
+        val stored = ksDatabasePassword.get()
+        if (stored.isNullOrEmpty()) {
+          // The database exists but the saved passphrase is missing or empty: the core is about to
+          // get an empty key and will report ErrorNotADatabase, which looks like a wrong passphrase.
+          Log.w(TAG, "useDatabaseKey: database exists but the stored passphrase is ${if (stored == null) "absent" else "empty"}")
+        }
+        dbKey = stored ?: ""
       }
     } else if (appPlatform.isDesktop && !hasAtLeastOneDatabase(dataDir.absolutePath)) {
       // In case of database was deleted by hand

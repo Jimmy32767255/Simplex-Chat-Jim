@@ -50,12 +50,16 @@ fun DatabaseErrorView(
   }
 
   fun saveAndRunChatOnClick() {
-    DatabaseUtils.ksDatabasePassword.set(dbKey.value)
-    storedDBKey = dbKey.value
+    // Use the key the user just typed instead of reading it back from the preferences: an empty or
+    // stale stored passphrase would otherwise reach the core and fail every attempt to open the
+    // database, which the user can neither see nor fix from this screen.
+    val typedKey = dbKey.value
+    DatabaseUtils.ksDatabasePassword.set(typedKey)
+    storedDBKey = typedKey
     appPreferences.storeDBPassphrase.set(true)
     useKeychain = true
     appPreferences.initialRandomDBPassphrase.set(false)
-    callRunChat()
+    runChat(typedKey, null, chatDbStatus, progressIndicator)
   }
 
   @Composable
@@ -79,7 +83,9 @@ fun DatabaseErrorView(
   }
 
   ColumnWithScrollBarNoAppBar(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-    val buttonEnabled = validKey(dbKey.value) && !progressIndicator.value
+    // This screen opens an already encrypted database, so an empty passphrase cannot be right:
+    // saving it would write an empty key and make every later attempt fail without any message.
+    val buttonEnabled = dbKey.value.isNotEmpty() && validKey(dbKey.value) && !progressIndicator.value
     when (val status = chatDbStatus.value) {
       is DBMigrationResult.ErrorNotADatabase ->
         if (useKeychain && !storedDBKey.isNullOrEmpty()) {

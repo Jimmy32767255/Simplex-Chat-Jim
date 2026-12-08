@@ -252,6 +252,15 @@ none
 
 ## bug fix:
 
+- [x] 数据库密码怎么输都提示错误，且界面上没有可用的修复入口
+  - 现象：桌面版启动后要求输入数据库密码，输入任何值都报「密码错误」，重装/升级 AppImage 后依旧。
+  - 原因（两处叠加）：① `~/.config/simplex/settings.properties` 里 `EncryptedDBPassphrase=` 与 `InitializationVectorDBPassphrase=` 是**空字符串**而不是缺失。`mkStrPreference` 只把哨兵值 `----------------------` 当作 null，空串会原样返回；`KeyStoreItem.get()` 于是把 0 字节解码成 `""` 而不是 `null`，`useDatabaseKey()` 拿到的空串被当作有效密钥传给 `chatMigrateInit`，SQLCipher 必然解密失败并返回 `errorNotADatabase`，界面就显示成「密码错误」。② `DatabaseErrorView.saveAndRunChatOnClick()` 先把 `useKeychain` 置为 true 再调 `callRunChat()`，而 `callRunChat` 在 `useKeychain == true` 时传 `null` 给 `initChatController`，于是核心又回到「从设置里读密钥」的老路——用户刚输入的正确密码根本没被传给核心，等于所有输入都被丢弃。
+  - 修复：`DatabaseErrorView.kt` 的 `saveAndRunChatOnClick()` 改为把用户输入直接作为 `useKey` 传给 `runChat(typedKey, ...)`，不再依赖「写入设置后再读回」；同时把该界面的按钮启用条件加上 `dbKey.value.isNotEmpty()`（`validKey("")` 原本返回 true，会把空串再次写进设置）。`DatabaseUtils.kt` 的 `useDatabaseKey()` 在「库存在但保存的密码为空/缺失」时打一条警告日志，让这类状态可被发现，不改变原有行为。
+  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/database/DatabaseErrorView.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt`。未改核心、协议与 `AppSettings`，未新增字符串与偏好。
+  - 验证：`:common:compileKotlinDesktop` 通过；用 AppImage 内自带的 `libHSdirect-sqlcipher` 通过 `sqlite3_open`/`PRAGMA key`/`SELECT count(*) FROM sqlite_master` 校验过密钥判定逻辑（先用已知密码新建库自证：正确密钥可读、错误密钥返回 `file is not a database`），再用同一方法确认原库的加密密钥确实不在设置文件里。
+  - 注意：本次修复解决的是「输入的正确密码到不了核心」这条链路，并让空值状态不再被当成有效密钥。若原数据库的密钥确实从未写入设置（本例即如此），修复后仍需知道该密钥才能打开；用户已确认改用新库，旧库完整保留在 `~/.local/share/simplex/old-encrypted-dbs-*` 与 `~/simplex-db-encrypted-backup-*`。
+  - 文档：本条目。
+
 - [x] 桌面模块无法编译：`Cannot access 'var desktopLaunchArgs': it is internal in file`
   - 原因：上一个条目「PC 端自定义数据目录和下载目录」把 `desktopLaunchArgs` 声明为 `internal`（`DataDir.kt`），并由桌面入口 `Main.kt` 直接赋值。`internal` 的可见性只在同一个 Gradle 模块内有效，而 `desktop` 是与 `common` 并列的独立模块，因此 `:desktop:compileKotlinJvm` 必然失败；`:common:desktopTest` 不编译 `desktop` 模块，所以这个错误此前没有被测试发现。
   - 影响面：只影响从源码构建桌面版与打分发包；已发布的构建产物不受影响。与界面字体功能无关，在本次改动之前即已存在（把全部改动 stash 掉后单独编译复现过）。
