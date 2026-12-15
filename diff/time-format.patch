@@ -142,10 +142,10 @@ index ac93c714e..fa9b71a6d 100644
        SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
        if (appPlatform == AppPlatform.ANDROID) {
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..c20e95e85 100644
+index 82d17d0ae..338b59bc0 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3378,4 +3378,9 @@
+@@ -3372,4 +3372,9 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -157,10 +157,10 @@ index 5bd764b0e..c20e95e85 100644
  </resources>
 \ No newline at end of file
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..6c1043928 100644
+index 3d0674809..6ed9cebb0 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -3016,4 +3016,9 @@
+@@ -3013,4 +3013,9 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>

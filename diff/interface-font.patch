@@ -369,10 +369,10 @@ index 94dc2998a..d5967b54b 100644
    fun ChatThemePreview(
      theme: DefaultTheme,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..65b2b6443 100644
+index 82d17d0ae..c5edab4cc 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -2293,6 +2293,14 @@
+@@ -2286,6 +2286,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>
@@ -388,10 +388,10 @@ index 5bd764b0e..65b2b6443 100644
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..abcb729c7 100644
+index 3d0674809..a1e086869 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -1857,6 +1857,14 @@
+@@ -1858,6 +1858,14 @@
      <string name="servers_info_uploaded">已上传</string>
      <string name="member_info_member_disabled">已停用</string>
      <string name="appearance_font_size">字体大小</string>

@@ -122,10 +122,10 @@ index ac93c714e..bc461ec5a 100644
    SectionItemView(openDatabaseView) {
      Row(
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..a8a5790ab 100644
+index 82d17d0ae..cdd2dc321 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3378,4 +3378,28 @@
+@@ -3372,4 +3372,28 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -156,10 +156,10 @@ index 5bd764b0e..a8a5790ab 100644
  </resources>
 \ No newline at end of file
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..c801ecd3f 100644
+index 3d0674809..61d092d7a 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -3016,4 +3016,28 @@
+@@ -3013,4 +3013,28 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
@@ -915,7 +915,7 @@ index 000000000..40eacc0d7
 +  }
 +}
 diff --git a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
-index 81425618d..29ab61c4f 100644
+index f431bde90..3dd7a1e07 100644
 --- a/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 +++ b/apps/multiplatform/desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt
 @@ -25,6 +25,8 @@ import java.io.File
@@ -926,4 +926,4 @@ index 81425618d..29ab61c4f 100644
 +    initDesktopLaunchArgs(args)
      val link = linkFromArgs(args)
      if (!acquireSingleInstance(link)) return
-     link?.let { chatModel.appOpenUrl.value = null to it }
+     if (desktopPlatform.isLinux()) rejectWebFonts(dataDir)

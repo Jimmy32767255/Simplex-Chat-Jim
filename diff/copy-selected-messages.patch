@@ -446,7 +446,7 @@ index 924af2c45..634f965c7 100644
  
  fun previewDated(chatItem: ChatItem): ChatItem =
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..5b1538a1d 100644
+index 82d17d0ae..940f5e81a 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,12 @@
@@ -460,9 +460,9 @@ index 5bd764b0e..5b1538a1d 100644
 +  <string name="copy_voice_placeholder">[voice message]</string>
 +  <string name="nothing_to_copy">Nothing to copy</string>
    <string name="save_simplex_name_question">Save SimpleX name?</string>
-   <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
+   <string name="get_simplex_name_beta">Get SimpleX name</string>
    <string name="channel_simplex_name">Channel SimpleX name</string>
-@@ -815,6 +821,7 @@
+@@ -808,6 +814,7 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>
@@ -471,7 +471,7 @@ index 5bd764b0e..5b1538a1d 100644
    <!-- NewChatSheet -->
    <string name="add_contact_or_create_group">Start new chat</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..1ff21cd2c 100644
+index 3d0674809..0162b7ed4 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -314,6 +314,7 @@

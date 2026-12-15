@@ -267,10 +267,10 @@ index 820507122..0938e06c8 100644
            }
          }
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..591aaabb5 100644
+index 82d17d0ae..003bd465d 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -771,6 +771,8 @@
+@@ -764,6 +764,8 @@
  
    <!-- Message Actions - SendMsgView.kt -->
    <string name="icon_descr_send_message">Send Message</string>
@@ -280,7 +280,7 @@ index 5bd764b0e..591aaabb5 100644
    <string name="allow_voice_messages_question">Allow voice messages?</string>
    <string name="you_need_to_allow_to_send_voice">You need to allow your contact to send voice messages to be able to send them.</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..41b9cf262 100644
+index 3d0674809..26a889484 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -712,6 +712,8 @@

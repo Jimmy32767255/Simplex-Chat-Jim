@@ -8,7 +8,7 @@ index 1bb18ef35..7db356d30 100644
  badge_service.ini
 +.dsh/
 diff --git a/README.md b/README.md
-index cb792e84f..3dee83c19 100644
+index cb792e84f..97b7c942e 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,10 +1,9 @@
@@ -33,7 +33,7 @@ index cb792e84f..3dee83c19 100644
 -**[Why we are building SimpleX Network](./docs/WHY.md)**
 +**[为什么我们要构建 SimpleX 网络（英文）](./docs/WHY.md)** · [中文文档](/docs/lang/zh/README.md)
 +
-+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.7](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
++> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.9](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
  
  ## Welcome to SimpleX Chat!
  
@@ -92,15 +92,15 @@ index cb792e84f..3dee83c19 100644
 +[<img src="https://raw.githubusercontent.com/simplex-chat/.github/refs/heads/master/profile/images/apk_icon.png" alt="APK" height="41">](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/latest/download/simplex-aarch64.apk)
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..2708f76f8
+index 000000000..4262d2c83
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,391 @@
+@@ -0,0 +1,407 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
-+目前所有更改以 7.1.7 为基础版本（2026-12-07 由 7.1.6 变基到官方最新正式版 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
++目前所有更改以 7.1.9 为基础版本（2026-12-16 由 7.1.7 变基到官方最新正式版 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 +
-+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.7` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.7`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
++补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.9` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.9`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 +
 +对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 +
@@ -350,6 +350,15 @@ index 000000000..2708f76f8
 +
 +## bug fix:
 +
++- [x] 数据库密码怎么输都提示错误，且界面上没有可用的修复入口
++  - 现象：桌面版启动后要求输入数据库密码，输入任何值都报「密码错误」，重装/升级 AppImage 后依旧。
++  - 原因（两处叠加）：① `~/.config/simplex/settings.properties` 里 `EncryptedDBPassphrase=` 与 `InitializationVectorDBPassphrase=` 是**空字符串**而不是缺失。`mkStrPreference` 只把哨兵值 `----------------------` 当作 null，空串会原样返回；`KeyStoreItem.get()` 于是把 0 字节解码成 `""` 而不是 `null`，`useDatabaseKey()` 拿到的空串被当作有效密钥传给 `chatMigrateInit`，SQLCipher 必然解密失败并返回 `errorNotADatabase`，界面就显示成「密码错误」。② `DatabaseErrorView.saveAndRunChatOnClick()` 先把 `useKeychain` 置为 true 再调 `callRunChat()`，而 `callRunChat` 在 `useKeychain == true` 时传 `null` 给 `initChatController`，于是核心又回到「从设置里读密钥」的老路——用户刚输入的正确密码根本没被传给核心，等于所有输入都被丢弃。
++  - 修复：`DatabaseErrorView.kt` 的 `saveAndRunChatOnClick()` 改为把用户输入直接作为 `useKey` 传给 `runChat(typedKey, ...)`，不再依赖「写入设置后再读回」；同时把该界面的按钮启用条件加上 `dbKey.value.isNotEmpty()`（`validKey("")` 原本返回 true，会把空串再次写进设置）。`DatabaseUtils.kt` 的 `useDatabaseKey()` 在「库存在但保存的密码为空/缺失」时打一条警告日志，让这类状态可被发现，不改变原有行为。
++  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/database/DatabaseErrorView.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt`。未改核心、协议与 `AppSettings`，未新增字符串与偏好。
++  - 验证：`:common:compileKotlinDesktop` 通过；用 AppImage 内自带的 `libHSdirect-sqlcipher` 通过 `sqlite3_open`/`PRAGMA key`/`SELECT count(*) FROM sqlite_master` 校验过密钥判定逻辑（先用已知密码新建库自证：正确密钥可读、错误密钥返回 `file is not a database`），再用同一方法确认原库的加密密钥确实不在设置文件里。
++  - 注意：本次修复解决的是「输入的正确密码到不了核心」这条链路，并让空值状态不再被当成有效密钥。若原数据库的密钥确实从未写入设置（本例即如此），修复后仍需知道该密钥才能打开；用户已确认改用新库，旧库完整保留在 `~/.local/share/simplex/old-encrypted-dbs-*` 与 `~/simplex-db-encrypted-backup-*`。
++  - 文档：本条目。
++
 +- [x] 桌面模块无法编译：`Cannot access 'var desktopLaunchArgs': it is internal in file`
 +  - 原因：上一个条目「PC 端自定义数据目录和下载目录」把 `desktopLaunchArgs` 声明为 `internal`（`DataDir.kt`），并由桌面入口 `Main.kt` 直接赋值。`internal` 的可见性只在同一个 Gradle 模块内有效，而 `desktop` 是与 `common` 并列的独立模块，因此 `:desktop:compileKotlinJvm` 必然失败；`:common:desktopTest` 不编译 `desktop` 模块，所以这个错误此前没有被测试发现。
 +  - 影响面：只影响从源码构建桌面版与打分发包；已发布的构建产物不受影响。与界面字体功能无关，在本次改动之前即已存在（把全部改动 stash 掉后单独编译复现过）。
@@ -483,6 +492,13 @@ index 000000000..2708f76f8
 +  - 版本与原生核心：`gradle.properties` 的 android `7.1.7`/`403`、desktop `7.1.7`/`178` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取。
 +  - 验证：变基后代码树与旧 Fork 的差异恰好是上游 13 个文件（79 插入 / 112 删除），无冲突标记、无未跟踪构建物；22 个 `feat/*` 分支的文件集与旧基线逐一相同。
 +  - 差异补丁：`diff/` 已按 v7.1.7 基线重新生成（`bash diff/regen.sh --features`），22 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.7`，`all-features.patch` 应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.7`。
++
++- [x] 升级到官方 7.1.9（在保留全部特色功能的前提下变基）
++  - **已完成（2026-12-16，基于 7.1.9）**：把基于 7.1.7 的 55 个提交整体变基到官方最新正式版 `v7.1.9`（android 407 / desktop 180 / ios 377），逐提交重放，55 个提交全部保留，零内容冲突。上游 `v7.1.7→v7.1.9` 共 5 个提交、98 个文件（新增 7.1.8 与 7.1.9 两个正式版）；与本分支改动重叠 40 个路径，但双方改动位于不同区段，Git 自动合并，无冲突标记。
++  - 上游 7.1.8/7.1.9 的主要变化与对应处理：① 官方 7.1.8（android 405 / desktop 179 / ios 377）与 7.1.9（android 407 / desktop 180）的版本号与 `gradle.properties` 随上游生效。② 桌面端修复「Linux 下无 family 的 Web 字体导致挂起」（`Fontconfig.kt`、`Main.kt`、`FallbackFontTest.kt`、新增 `plans/2026-12-12-linux-font-without-family-hang.md`），本分支的 `initDesktopLaunchArgs` 调用与上游新增的 `rejectWebFonts(dataDir)` 并存。③ Play 构建隐藏「Buy in browser」与投资徽章（`BadgeStore.kt`、`BadgesChooseBadgeView.kt`）随上游保留。④ What's new 的「SimpleX 公共名称注册开放时间」逻辑与 29 种语言的本地化更新全部保留；本分支对 iOS 文件的 GitHub 链接批量替换保持不变。⑤ 重叠的 `moko-resources/base/strings.xml`、`zh-rCN/strings.xml` 采用「官方原文 + 保留本分支新增键」，`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 同时保留官方 7.1.8/7.1.9 release 条目与本分支的仓库链接替换。
++  - 版本与原生核心：`gradle.properties` 的 android `7.1.9`/`407`、desktop `7.1.9`/`180` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
++  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。
++  - 差异补丁：`diff/` 已按 v7.1.9 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.9`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.9`。
 +
 +## del:
 +
@@ -5159,7 +5175,7 @@ index 531177dba..852d420e4 100644
  
 diff --git a/docs/lang/zh/README.md b/docs/lang/zh/README.md
 new file mode 100644
-index 000000000..dc24f141a
+index 000000000..20fec31dc
 --- /dev/null
 +++ b/docs/lang/zh/README.md
 @@ -0,0 +1,452 @@
@@ -5167,7 +5183,7 @@ index 000000000..dc24f141a
 +
 +<img src="/images/github-banner.jpg" alt="SimpleX logo" width="100%">
 +
-+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.7](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
++> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.9](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
 +
 +# SimpleX - 第一个没有任何用户标识符的通讯平台 - 100% 隐私优先设计！
 +

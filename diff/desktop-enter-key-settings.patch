@@ -97,10 +97,10 @@ index ac93c714e..f069d3f4f 100644
  fun HelpAndSupportView(
    chatModel: ChatModel,
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..2d970b71c 100644
+index 82d17d0ae..69bfae0f0 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -3378,4 +3378,11 @@
+@@ -3372,4 +3372,11 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -114,10 +114,10 @@ index 5bd764b0e..2d970b71c 100644
  </resources>
 \ No newline at end of file
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..64d0861ee 100644
+index 3d0674809..efb002ad2 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -3016,4 +3016,11 @@
+@@ -3013,4 +3013,11 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>

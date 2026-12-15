@@ -351,10 +351,10 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..d9b6c8ec1 100644
+index 82d17d0ae..f7c4ab0b0 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1065,6 +1065,19 @@
+@@ -1058,6 +1058,19 @@
    <string name="smp_servers_delete_server">Delete server</string>
    <string name="smp_servers_per_user">The servers for new connections of your current chat profile</string>
    <string name="smp_save_servers_question">Save servers?</string>
@@ -375,7 +375,7 @@ index 5bd764b0e..d9b6c8ec1 100644
    <string name="subscription_percentage">Show percentage</string>
    <string name="install_simplex_chat_for_terminal">Install SimpleX Chat for terminal</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..cc7e53c11 100644
+index 3d0674809..4346ee293 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -923,6 +923,19 @@

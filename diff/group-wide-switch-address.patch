@@ -98,10 +98,10 @@ index 7e25bab80..7f063a84b 100644
        editGroupProfile = {},
        addOrEditWelcomeMessage = {},
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..3d5cac0c2 100644
+index 82d17d0ae..d8739b163 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -2122,6 +2122,10 @@
+@@ -2115,6 +2115,10 @@
    <string name="sending_via">Sending via</string>
    <string name="network_status">Network status</string>
    <string name="switch_receiving_address">Change receiving address</string>
@@ -113,10 +113,10 @@ index 5bd764b0e..3d5cac0c2 100644
    <string name="fix_connection">Fix connection</string>
    <string name="fix_connection_question">Fix connection?</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..fe4e16a48 100644
+index 3d0674809..acc7b3db5 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -1176,6 +1176,10 @@
+@@ -1177,6 +1177,10 @@
      <string name="abort_switch_receiving_address_desc">将中止地址更改。将使用旧接收地址。</string>
      <string name="abort_switch_receiving_address_confirm">中止</string>
      <string name="abort_switch_receiving_address">中止地址更改</string>

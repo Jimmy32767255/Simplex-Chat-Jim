@@ -131,7 +131,7 @@ index 924af2c45..c6436e05e 100644
  val previewDate = Instant.fromEpochSeconds(1_736_936_100)
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..b30c12e5e 100644
+index 82d17d0ae..90ec8ee0b 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,8 @@
@@ -141,10 +141,10 @@ index 5bd764b0e..b30c12e5e 100644
 +  <string name="copy_quote_with_author">[Quote: “%1$s”——%2$s]</string>
 +  <string name="copy_quote">[Quote: “%1$s”]</string>
    <string name="save_simplex_name_question">Save SimpleX name?</string>
-   <string name="get_simplex_name_beta">Get SimpleX name (BETA)</string>
+   <string name="get_simplex_name_beta">Get SimpleX name</string>
    <string name="channel_simplex_name">Channel SimpleX name</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..7d7dae650 100644
+index 3d0674809..9755e4f8a 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -330,6 +330,8 @@

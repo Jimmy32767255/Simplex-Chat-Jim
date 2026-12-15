@@ -1,8 +1,8 @@
 # 我给 SimpleX 的建议/想要的功能：
 
-目前所有更改以 7.1.7 为基础版本（2026-12-07 由 7.1.6 变基到官方最新正式版 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
+目前所有更改以 7.1.9 为基础版本（2026-12-16 由 7.1.7 变基到官方最新正式版 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 
-补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.7` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.7`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.9` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.9`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 
 对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 
@@ -394,6 +394,13 @@ none
   - 版本与原生核心：`gradle.properties` 的 android `7.1.7`/`403`、desktop `7.1.7`/`178` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取。
   - 验证：变基后代码树与旧 Fork 的差异恰好是上游 13 个文件（79 插入 / 112 删除），无冲突标记、无未跟踪构建物；22 个 `feat/*` 分支的文件集与旧基线逐一相同。
   - 差异补丁：`diff/` 已按 v7.1.7 基线重新生成（`bash diff/regen.sh --features`），22 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.7`，`all-features.patch` 应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.7`。
+
+- [x] 升级到官方 7.1.9（在保留全部特色功能的前提下变基）
+  - **已完成（2026-12-16，基于 7.1.9）**：把基于 7.1.7 的 55 个提交整体变基到官方最新正式版 `v7.1.9`（android 407 / desktop 180 / ios 377），逐提交重放，55 个提交全部保留，零内容冲突。上游 `v7.1.7→v7.1.9` 共 5 个提交、98 个文件（新增 7.1.8 与 7.1.9 两个正式版）；与本分支改动重叠 40 个路径，但双方改动位于不同区段，Git 自动合并，无冲突标记。
+  - 上游 7.1.8/7.1.9 的主要变化与对应处理：① 官方 7.1.8（android 405 / desktop 179 / ios 377）与 7.1.9（android 407 / desktop 180）的版本号与 `gradle.properties` 随上游生效。② 桌面端修复「Linux 下无 family 的 Web 字体导致挂起」（`Fontconfig.kt`、`Main.kt`、`FallbackFontTest.kt`、新增 `plans/2026-12-12-linux-font-without-family-hang.md`），本分支的 `initDesktopLaunchArgs` 调用与上游新增的 `rejectWebFonts(dataDir)` 并存。③ Play 构建隐藏「Buy in browser」与投资徽章（`BadgeStore.kt`、`BadgesChooseBadgeView.kt`）随上游保留。④ What's new 的「SimpleX 公共名称注册开放时间」逻辑与 29 种语言的本地化更新全部保留；本分支对 iOS 文件的 GitHub 链接批量替换保持不变。⑤ 重叠的 `moko-resources/base/strings.xml`、`zh-rCN/strings.xml` 采用「官方原文 + 保留本分支新增键」，`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 同时保留官方 7.1.8/7.1.9 release 条目与本分支的仓库链接替换。
+  - 版本与原生核心：`gradle.properties` 的 android `7.1.9`/`407`、desktop `7.1.9`/`180` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
+  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。
+  - 差异补丁：`diff/` 已按 v7.1.9 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.9`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.9`。
 
 ## del:
 

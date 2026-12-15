@@ -205,10 +205,10 @@ index 32370ce29..239c66ec0 100644
  }
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..09e926309 100644
+index 82d17d0ae..789b22014 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -444,6 +444,7 @@
+@@ -437,6 +437,7 @@
    <string name="report_verb">Report</string>
    <string name="select_verb">Select</string>
    <string name="expand_verb">Expand</string>
@@ -217,10 +217,10 @@ index 5bd764b0e..09e926309 100644
    <string name="delete_messages__question">Delete %d messages?</string>
    <string name="delete_message_cannot_be_undone_warning">Message will be deleted - this cannot be undone!</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..dba9b8dd1 100644
+index 3d0674809..1c52cfe22 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -1312,6 +1312,7 @@
+@@ -1313,6 +1313,7 @@
      <string name="member_contact_send_direct_message">发送私信来连接</string>
      <string name="rcv_group_event_member_created_contact">已请求连接</string>
      <string name="expand_verb">展开</string>

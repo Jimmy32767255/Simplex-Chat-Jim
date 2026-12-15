@@ -237,10 +237,10 @@ index 0e0f790dc..7232e345f 100644
        val iconToReplace = when (icon) {
          MR.images.ic_account_circle_filled -> AccountCircleFilled
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..6c0db5688 100644
+index 82d17d0ae..4069663d4 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -815,6 +815,9 @@
+@@ -808,6 +808,9 @@
    <string name="no_details">no details</string>
    <string name="add_contact">One-time invitation link</string>
    <string name="copied">Copied to clipboard</string>
@@ -251,7 +251,7 @@ index 5bd764b0e..6c0db5688 100644
    <!-- NewChatSheet -->
    <string name="add_contact_or_create_group">Start new chat</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..1ab24fc93 100644
+index 3d0674809..9f58df0ae 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -314,6 +314,9 @@

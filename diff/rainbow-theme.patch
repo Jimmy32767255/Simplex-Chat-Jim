@@ -478,10 +478,10 @@ index 94dc2998a..26da64d5b 100644
    }
  
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..0f21ea480 100644
+index 82d17d0ae..e09905cdf 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1152,6 +1152,17 @@
+@@ -1145,6 +1145,17 @@
    <string name="appearance_settings">Appearance</string>
    <string name="customize_theme_title">Customize theme</string>
    <string name="theme_colors_section_title">Interface colors</string>
@@ -500,7 +500,7 @@ index 5bd764b0e..0f21ea480 100644
    <string name="app_version_name">App version: v%s</string>
    <string name="app_version_code">App build: %s</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..54b4f4a3d 100644
+index 3d0674809..f8dc12f66 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -1120,6 +1120,17 @@

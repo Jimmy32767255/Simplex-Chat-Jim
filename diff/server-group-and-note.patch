@@ -348,10 +348,10 @@ index 6e1fad133..641848b7e 100644
  private fun HowToButton() {
    val uriHandler = LocalUriHandler.current
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..39441bd1a 100644
+index 82d17d0ae..ebc11982d 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1056,6 +1056,12 @@
+@@ -1049,6 +1049,12 @@
    <string name="smp_servers_scan_qr">Scan server QR code</string>
    <string name="smp_servers_enter_manually">Enter server manually</string>
    <string name="smp_servers_new_server">New server</string>
@@ -365,10 +365,10 @@ index 5bd764b0e..39441bd1a 100644
    <string name="smp_servers_use_server">Use server</string>
    <string name="smp_servers_use_server_for_new_conn">Use for new connections</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..51880c535 100644
+index 3d0674809..b1dc4f29c 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-@@ -2092,6 +2092,12 @@
+@@ -2093,6 +2093,12 @@
      <string name="no_media_servers_configured">无媒体和文件服务器。</string>
      <string name="error_updating_server_title">更新服务器出错</string>
      <string name="smp_servers_new_server">新服务器</string>

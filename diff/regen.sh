@@ -1,18 +1,18 @@
 #!/bin/bash
 # Regenerate diff/ after changes to the branch.
 #
-#   diff/all-features.patch       official v7.1.4 -> this branch, code only
+#   diff/all-features.patch       official v7.1.9 -> this branch, code only
 #                                 (diff/ itself and all documentation are excluded)
-#   diff/<feature>.patch          one per feature: the feature alone, rebuilt on official v7.1.4
+#   diff/<feature>.patch          one per feature: the feature alone, rebuilt on official v7.1.9
 #   diff/project-bookkeeping.patch all documentation: TODO.md, product/, spec/, plans/,
 #                                 README, docs/ (including docs/lang/zh translations)
 #
 # Usage: bash diff/regen.sh [--features]
 #   --features also regenerates the per-feature patches, which requires the feat/<name>
-#              branches described in diff/README.md (they are rebuilt from v7.1.4 by hand).
+#              branches described in diff/README.md (they are rebuilt from v7.1.9 by hand).
 set -u
 cd "$(dirname "$0")/.." || exit 1
-BASE=${PATCH_BASE:-v7.1.7}
+BASE=${PATCH_BASE:-v7.1.9}
 OUT=diff
 
 git diff "$BASE" HEAD -- . ':(exclude)diff' ':(exclude)docs' ':(exclude)README.md' > "$OUT/all-features.patch" || exit 1

@@ -1,6 +1,6 @@
 # 本分支的补丁集合
 
-本目录是本 Fork（`Jim` 分支）相对官方 SimpleX 的全部自定义改动，基线是官方 tag **`v7.1.7`**（2026-12-07 变基）。
+本目录是本 Fork（`Jim` 分支）相对官方 SimpleX 的全部自定义改动，基线是官方 tag **`v7.1.9`**（2026-12-16 变基）。
 
 补丁按**功能**划分，不按提交划分：一个补丁文件 = 本分支的一个特色功能。文件名不带数字前缀。
 
@@ -9,24 +9,24 @@
 ```bash
 git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
-git checkout v7.1.7
+git checkout v7.1.9
 git apply /path/to/diff/all-features.patch
 ```
 
-`all-features.patch` 是 `v7.1.7` → 本分支全部改动的合并补丁（不含 `diff/` 目录本身），每次本分支更新都会重新生成。
+`all-features.patch` 是 `v7.1.9` → 本分支全部改动的合并补丁（不含 `diff/` 目录本身），每次本分支更新都会重新生成。
 
 ## 想只启用某个功能？
 
-每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.7` 上单独重建」得到，可以直接打到干净的官方 `v7.1.7` 上：
+每个 `<功能名>.patch` 都是**独立**的：它由「该功能在 `v7.1.9` 上单独重建」得到，可以直接打到干净的官方 `v7.1.9` 上：
 
 ```bash
 git clone https://github.com/Jimmy32767255/Simplex-Chat-Jim.git
 cd simplex-chat
-git checkout v7.1.7
+git checkout v7.1.9
 git apply /path/to/diff/network-status-dot.patch
 ```
 
-注意：因为每个功能都独立基于 `v7.1.7`，**多个功能补丁之间不能叠加**（它们会修改同一批文件、同一个位置）。要一次获得全部功能，请用 `all-features.patch`。
+注意：因为每个功能都独立基于 `v7.1.9`，**多个功能补丁之间不能叠加**（它们会修改同一批文件、同一个位置）。要一次获得全部功能，请用 `all-features.patch`。
 
 ## 补丁清单
 
@@ -62,7 +62,7 @@ git apply /path/to/diff/network-status-dot.patch
 
 ```bash
 bash diff/regen.sh --features        # 重新生成全部补丁（读 feat/* 分支）
-bash diff/compile-check.sh <临时 worktree>              # 每个补丁单独 apply 到 v7.1.7 并编译
+bash diff/compile-check.sh <临时 worktree>              # 每个补丁单独 apply 到 v7.1.9 并编译
 bash diff/compile-check.sh <临时 worktree> --test       # 同上，跑 :common:desktopTest
 ```
 
@@ -74,5 +74,5 @@ bash diff/compile-check.sh <临时 worktree> --test       # 同上，跑 :common
 
 ## 与历史版本的关系
 
-- 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 升到 7.1.4；2026-12-02 起基线为 7.1.6；2026-12-07 起基线为 7.1.7。
+- 2026-11-09 之前基于官方 7.0.4；之后升到 7.1.2；2026-11-16 升到 7.1.4；2026-12-02 起基线为 7.1.6；2026-12-07 起基线为 7.1.7；2026-12-16 起基线为 7.1.9。
 - 旧补丁 `0000-todo-list.patch` … `0039-*.patch` 按提交编号生成，已被本目录的按功能划分方案取代。

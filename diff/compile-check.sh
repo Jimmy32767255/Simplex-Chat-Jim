@@ -1,5 +1,5 @@
 #!/bin/bash
-# Verify a feature patch on its own: apply it to a pristine v7.1.4, then compile (and optionally test).
+# Verify a feature patch on its own: apply it to a pristine v7.1.9, then compile (and optionally test).
 #
 # Why this exists: a patch can apply cleanly and still fail to compile, because a feature may use a
 # symbol that another feature introduced (a helper function, a missing import). Only a real build
@@ -14,7 +14,7 @@
 # worktree checkout (both are git-ignored / submodule). They are borrowed from the main checkout.
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-BASE=${PATCH_BASE:-v7.1.7}
+BASE=${PATCH_BASE:-v7.1.9}
 WT=${1:?usage: compile-check.sh <throwaway-worktree> [--test] [patch ...]}
 shift || true
 

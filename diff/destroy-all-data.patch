@@ -95,10 +95,10 @@ index 000000000..2a7720d0c
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 5bd764b0e..6d5ac37e7 100644
+index 82d17d0ae..21b5f34cb 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-@@ -1642,6 +1642,11 @@
+@@ -1635,6 +1635,11 @@
    <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
    <string name="chat_database_deleted">Chat database deleted</string>
    <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
@@ -111,7 +111,7 @@ index 5bd764b0e..6d5ac37e7 100644
    <string name="files_and_media_section">Files &amp; media</string>
    <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 8681dedc9..c1aabdc7e 100644
+index 3d0674809..2ff2eb57b 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -586,6 +586,11 @@
