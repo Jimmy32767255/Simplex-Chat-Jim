@@ -3,7 +3,10 @@ package chat.simplex.app
 import chat.simplex.common.model.*
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.res.*
+import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -265,6 +268,36 @@ class SelectedMessagesCopyTest {
     assertEquals("alice", ciSenderName(sndFor(1, "hi"), groupInfo(), "Me"))
     // channel posts and other system-like directions have no sender name
     assertNull(ciSenderName(ChatItem.getSampleData(dir = CIDirection.ChannelRcv(), text = "post"), chatInfo, "Me"))
+  }
+
+  @Test
+  fun testAbsoluteTimestampText() {
+    // 02:30 UTC renders as 10:30 in Asia/Shanghai (UTC+8); construct the expectation from the
+    // same zone so the test does not depend on the machine running it.
+    val t = Instant.parse("2026-12-06T02:14:00Z")
+    val tz = TimeZone.currentSystemDefault()
+    val local = t.toLocalDateTime(tz)
+    val expected24 = "%04d/%02d/%02d %02d:%02d".format(local.year, local.monthNumber, local.dayOfMonth, local.hour, local.minute)
+    assertEquals(expected24, absoluteTimestampText(t, use24Hour = true))
+    val hour12 = when (local.hour % 12) { 0 -> 12; else -> local.hour % 12 }
+    // the day period follows the locale (AM/PM or 上午/下午), like the existing getTimestampText
+    val expected12 = "%04d/%02d/%02d %d:%02d ".format(local.year, local.monthNumber, local.dayOfMonth, hour12, local.minute) +
+      java.time.LocalDateTime.of(local.year, local.monthNumber, local.dayOfMonth, local.hour, local.minute)
+        .format(java.time.format.DateTimeFormatter.ofPattern("a", java.util.Locale.getDefault()))
+    assertEquals(expected12, absoluteTimestampText(t, use24Hour = false))
+  }
+
+  @Test
+  fun testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages() {
+    // a message sent a minute ago and one sent two years ago get the same absolute layout
+    val now = Clock.System.now()
+    val old = Instant.parse("2024-03-09T01:05:00Z")
+    val recentText = absoluteTimestampText(now, use24Hour = true)
+    val oldText = absoluteTimestampText(old, use24Hour = true)
+    val regex = Regex("\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}")
+    assertTrue(regex.matches(recentText), recentText)
+    assertTrue(regex.matches(oldText), oldText)
+    assertTrue(oldText.startsWith("2024/"), oldText)
   }
 
   @Test

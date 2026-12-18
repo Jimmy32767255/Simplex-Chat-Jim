@@ -4287,6 +4287,26 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
   return time.toJavaLocalDateTime().format(dateFormatter)
 }
 
+/**
+ * The full date and time of a chat item as copied text: `2026/12/06 09:14` (or `2026/12/06 9:14 AM`
+ * with the 12-hour format). Unlike [getTimestampText], which drops the date for recent messages and
+ * drops the time for older ones, a copied conversation always shows the absolute time so that it
+ * stays unambiguous once it leaves the chat window.
+ *
+ * `use24Hour` is passed in so the formatting stays testable and the caller decides whether the
+ * existing 12/24-hour setting applies.
+ */
+internal fun absoluteTimestampText(t: Instant, use24Hour: Boolean): String {
+  val tz = TimeZone.currentSystemDefault()
+  val time = t.toLocalDateTime(tz).toJavaLocalDateTime()
+  val timePattern = if (use24Hour) "HH:mm" else "h:mm a"
+  return time.format(DateTimeFormatter.ofPattern("yyyy/MM/dd $timePattern", Locale.getDefault()))
+}
+
+// The absolute copy timestamp with the user's existing 12/24-hour time format preference.
+internal fun preferredAbsoluteTimestampText(t: Instant): String =
+  absoluteTimestampText(t, preferredTimeFormatUses24Hour())
+
 fun localTimestamp(t: Instant): String {
   val tz = TimeZone.currentSystemDefault()
   val ts: LocalDateTime = t.toLocalDateTime(tz)

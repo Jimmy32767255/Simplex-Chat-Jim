@@ -533,9 +533,13 @@ Enforcement:
 Copying a selection of messages produces a single text block built only from the `ChatItem`s already in
 the model — no API call, no core change, no new stored state:
 
-1. **The send time, never the receive time.** The timestamp comes from `meta.itemTs` through
-   `getTimestampText`, which is the value the chat renders; `meta.createdAt` (the receive time) MUST NOT
-   be used, because for a delayed or forwarded message it differs from the time the author sent it.
+1. **The send time, never the receive time.** The timestamp comes from `meta.itemTs`; `meta.createdAt`
+   (the receive time) MUST NOT be used, because for a delayed or forwarded message it differs from the
+   time the author sent it. Multi-select copy renders it with `preferredAbsoluteTimestampText` as
+   `yyyy/MM/dd HH:mm` (or `yyyy/MM/dd h:mm a` when the `TimeFormat` preference or the system uses the
+   12-hour clock, the day period following the locale): unlike `getTimestampText`, which drops the date
+   for recent messages and drops the time for older ones, a copied conversation always carries the full
+   absolute date and time so it stays unambiguous outside the chat window.
 
 2. **The latest version of the text.** The body is `content.text` of the current `ChatItem`, which the
    core replaces on every edit. Older versions live only in `ChatItemInfo.itemVersions` and MUST NOT be

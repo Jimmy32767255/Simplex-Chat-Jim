@@ -367,7 +367,7 @@ fun ChatView(
                     val itemIds = selectedChatItems.value
                     if (itemIds != null) {
                       val ownName = chatModel.currentUser.value?.profile?.displayName
-                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { getTimestampText(it) }
+                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { preferredAbsoluteTimestampText(it) }
                       // The button is enabled as soon as one item is copyable, but a selection can still
                       // consist of items that yield nothing (deleted ones), so say so instead of silently copying "".
                       if (text.isEmpty()) {
