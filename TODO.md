@@ -1,8 +1,8 @@
 # 我给 SimpleX 的建议/想要的功能：
 
-目前所有更改以 7.1.9 为基础版本（2026-12-16 由 7.1.7 变基到官方最新正式版 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
+目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 
-补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.9` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.9`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.10` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.10`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 
 对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 
@@ -167,6 +167,13 @@
   - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`（`ciSenderName`、`ownGroupMemberName`、`chatItemToText`、`chatItemsToText`）、`.../views/chat/ChatView.kt`（`copyItems` 传入自己的名字）。
   - 文档：`product/rules.md`（RULE-26 第 3 条改为「每条消息都署名，备注优先」）、`spec/client/chat-view.md`、`product/views/chat.md`、`plans/2026-11-02-own-name-and-time-format.md`。
   - 测试：`SelectedMessagesCopyTest` 扩充到 18 个用例（新增：自己的私聊消息带名字、群消息用群成员名、群成员名为空时退回个人资料名、笔记聊天也带名字），`./gradlew :common:desktopTest` 全部通过。差异补丁见 `diff/`。
+
+- [x] 聊天记录复制的时间改为绝对时间（如 `2026/12/06 09:14`，不再近消息只显示时间、远消息只显示日期）
+  - **已实现（基于 7.1.10）**：多选复制的每条消息头行仍为「发送者, 时间」，但时间不再根据消息远近只显示时间（`09:14`）或只显示日期（`06/12`），而是统一显示完整日期加时分，例如 `2026/12/06 09:14`；这样复制出的对话在任何时候、任何时区阅读都能确定完整时间。小时部分跟随现有「时间制式」设置（跟随系统 / 12 小时 / 24 小时），12 小时制时按 Locale 显示上下午（如 `2026/12/06 9:14 AM` 或 `2026/12/06 9:14 上午`），日期始终固定为 `yyyy/MM/dd`。
+  - 实现：`ChatModel.kt` 新增纯函数 `absoluteTimestampText(t: Instant, use24Hour: Boolean)`（本机时区，`yyyy/MM/dd HH:mm` 或 `yyyy/MM/dd h:mm a`）与 `preferredAbsoluteTimestampText(t)`（读取 `ChatController.appPrefs.timeFormat` 与 `systemUses24HourFormat()` 决定小时制）；`ChatView.kt` 的 `copyItems` 把 `copyItemsText(...) { getTimestampText(it) }` 改为 `preferredAbsoluteTimestampText(it)`。`getTimestampText` 本身未改，聊天界面显示保持原样。
+  - 独立补丁：`feat/copy-selected-messages` 分支同步更新为 `absoluteTimestampText(it, use24Hour = true)`（该独立分支不含「时间制式」功能，固定 24 小时制；`absoluteTimestampText` 自包含不依赖 `TimeFormat` 枚举），因此多选复制补丁仍能单独应用到干净官方 `v7.1.10` 并编译。
+  - 测试：`SelectedMessagesCopyTest.kt` 新增 `testAbsoluteTimestampText`（24 小时制输出 `yyyy/MM/dd HH:mm`、12 小时制输出 `yyyy/MM/dd h:mm a` 并跟随 Locale 的上下午）与 `testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages`（近消息与旧消息都保留完整日期和时分）；`SelectedMessagesCopyTest`、`TimeFormatTest`、`CopiedQuoteTest` 均通过。
+  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`；未改核心（Haskell）、网络协议与 `AppSettings`。
 
 - [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
   - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -399,8 +406,15 @@ none
   - **已完成（2026-12-16，基于 7.1.9）**：把基于 7.1.7 的 55 个提交整体变基到官方最新正式版 `v7.1.9`（android 407 / desktop 180 / ios 377），逐提交重放，55 个提交全部保留，零内容冲突。上游 `v7.1.7→v7.1.9` 共 5 个提交、98 个文件（新增 7.1.8 与 7.1.9 两个正式版）；与本分支改动重叠 40 个路径，但双方改动位于不同区段，Git 自动合并，无冲突标记。
   - 上游 7.1.8/7.1.9 的主要变化与对应处理：① 官方 7.1.8（android 405 / desktop 179 / ios 377）与 7.1.9（android 407 / desktop 180）的版本号与 `gradle.properties` 随上游生效。② 桌面端修复「Linux 下无 family 的 Web 字体导致挂起」（`Fontconfig.kt`、`Main.kt`、`FallbackFontTest.kt`、新增 `plans/2026-12-12-linux-font-without-family-hang.md`），本分支的 `initDesktopLaunchArgs` 调用与上游新增的 `rejectWebFonts(dataDir)` 并存。③ Play 构建隐藏「Buy in browser」与投资徽章（`BadgeStore.kt`、`BadgesChooseBadgeView.kt`）随上游保留。④ What's new 的「SimpleX 公共名称注册开放时间」逻辑与 29 种语言的本地化更新全部保留；本分支对 iOS 文件的 GitHub 链接批量替换保持不变。⑤ 重叠的 `moko-resources/base/strings.xml`、`zh-rCN/strings.xml` 采用「官方原文 + 保留本分支新增键」，`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 同时保留官方 7.1.8/7.1.9 release 条目与本分支的仓库链接替换。
   - 版本与原生核心：`gradle.properties` 的 android `7.1.9`/`407`、desktop `7.1.9`/`180` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
-  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。
+  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。`./gradlew :common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 分别单独编译通过（同时并行跑两者会因 2G Gradle 堆内存不足失败，属沙箱环境）；`:common:desktopTest` 508 个用例中 5 个失败，均非本次升级回归——`FallbackFontTest` 3 个是 fork 子 JVM 不继承 `skiko.library.path` 的环境限制，`TerminalChatItemRowTest.textWithoutAvatarTakesNoGap` 在纯净 `v7.1.9` 上同样失败（上游自身问题），`TerminalMetaCopyTest.ruleOnlyMessageAsWideAsCopy`（rule 96px vs copy 99px）在旧 7.1.7 Fork 上同样失败、纯净 `v7.1.9` 通过，是 Fork 既有行为与上游新测试的既有偏差；23 个功能补丁逐个 apply 到纯净 `v7.1.9` 并 `:common:compileKotlinDesktop`，全部 COMPILE-OK。
   - 差异补丁：`diff/` 已按 v7.1.9 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.9`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.9`。
+
+- [x] 升级到官方 7.1.10（在保留全部特色功能的前提下变基）
+  - **已完成（2026-12-19，基于 7.1.10）**：把基于 7.1.9 的 56 个提交整体变基到官方最新正式版 `v7.1.10`（android 409 / desktop 181 / ios 379），逐提交重放，56 个提交全部保留，零内容冲突。上游 `v7.1.9→v7.1.10` 共 6 个提交、14 个文件；与本分支改动重叠 3 个路径（`simplex-chat.cabal` 的版本号与 homepage、`tests/ChatTests/Groups.hs` 的安装链接、`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 新增的 7.1.10 release 条目），双方改动位于不同区段，Git 自动合并，无冲突标记。
+  - 上游 7.1.10 的主要变化与对应处理：① 核心升到 `7.1.7.0`（`simplex-chat.cabal`），并修复群组/频道的消息投递与批处理问题（`src/Simplex/*`、`tests/ChatTests/Groups.hs`、`tests/MessageBatching.hs`），本仓库不改核心与协议，直接跟随。② iOS 分享扩展在锁定提示下关闭而非崩溃（`ShareModel.swift`），`project.pbxproj` 版本号升到 379，直接跟随。③ 版本号 `gradle.properties` 升到 android `7.1.10`/`409`、desktop `7.1.10`/`181`；flatpak metainfo 新增 7.1.10 release 条目并保留本分支的仓库链接替换。
+  - 版本与原生核心：`gradle.properties` 的 android `7.1.10`/`409`、desktop `7.1.10`/`181` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
+  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.10` 上重建（各分支文件集与 7.1.9 备份逐一完全一致），`Jim` 相对 7.1.9 备份的差异恰好是上游 14 个文件。
+  - 差异补丁：`diff/` 已按 v7.1.10 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.10`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.10`。
 
 ## del:
 

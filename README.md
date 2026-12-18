@@ -15,7 +15,7 @@ Invest in SimpleX Chat. [Learn more on Wefunder](https://wefunder.com/simplex.ch
 
 **[为什么我们要构建 SimpleX 网络（英文）](./docs/WHY.md)** · [中文文档](/docs/lang/zh/README.md)
 
-> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.9](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.10](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
 
 ## Welcome to SimpleX Chat!
 

@@ -8,7 +8,7 @@ index 1bb18ef35..7db356d30 100644
  badge_service.ini
 +.dsh/
 diff --git a/README.md b/README.md
-index cb792e84f..97b7c942e 100644
+index cb792e84f..c56e9f98b 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,10 +1,9 @@
@@ -33,7 +33,7 @@ index cb792e84f..97b7c942e 100644
 -**[Why we are building SimpleX Network](./docs/WHY.md)**
 +**[为什么我们要构建 SimpleX 网络（英文）](./docs/WHY.md)** · [中文文档](/docs/lang/zh/README.md)
 +
-+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.9](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
++> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.10](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](./TODO.md) 与 [diff/](./diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译（[中文文档入口](/docs/lang/zh/README.md)）。分支特色功能介绍视频：[Bilibili](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往上游仓库。
  
  ## Welcome to SimpleX Chat!
  
@@ -92,15 +92,15 @@ index cb792e84f..97b7c942e 100644
 +[<img src="https://raw.githubusercontent.com/simplex-chat/.github/refs/heads/master/profile/images/apk_icon.png" alt="APK" height="41">](https://github.com/Jimmy32767255/Simplex-Chat-Jim/releases/latest/download/simplex-aarch64.apk)
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..4262d2c83
+index 000000000..e19d091a1
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,407 @@
+@@ -0,0 +1,421 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
-+目前所有更改以 7.1.9 为基础版本（2026-12-16 由 7.1.7 变基到官方最新正式版 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
++目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
 +
-+补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.9` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.9`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
++补丁的组织方式（2026-11-24 起）：`diff/` 里的补丁**按功能划分**，一个补丁文件 = 一个本分支特色功能，文件名不带数字前缀（如 `network-status-dot.patch`）。每个功能补丁都从官方 `v7.1.10` 独立重建，因此可以单独打到干净的官方仓库上；多个功能补丁之间**不能叠加**。需要一次获得全部功能时用 `diff/all-features.patch`：克隆官方仓库、`git checkout v7.1.10`、`git apply diff/all-features.patch`，即可得到与本分支一致的代码。跟踪文档（本文件、`product/`、`spec/`、`plans/` 等）的改动单独放在 `diff/project-bookkeeping.patch`。详见 `diff/README.md`。
 +
 +对于 AI：假如遇到无法实现、实现困难、官方已实现、破坏现有逻辑和功能、或者改动不确定的地方，请询问我
 +
@@ -265,6 +265,13 @@ index 000000000..4262d2c83
 +  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`（`ciSenderName`、`ownGroupMemberName`、`chatItemToText`、`chatItemsToText`）、`.../views/chat/ChatView.kt`（`copyItems` 传入自己的名字）。
 +  - 文档：`product/rules.md`（RULE-26 第 3 条改为「每条消息都署名，备注优先」）、`spec/client/chat-view.md`、`product/views/chat.md`、`plans/2026-11-02-own-name-and-time-format.md`。
 +  - 测试：`SelectedMessagesCopyTest` 扩充到 18 个用例（新增：自己的私聊消息带名字、群消息用群成员名、群成员名为空时退回个人资料名、笔记聊天也带名字），`./gradlew :common:desktopTest` 全部通过。差异补丁见 `diff/`。
++
++- [x] 聊天记录复制的时间改为绝对时间（如 `2026/12/06 09:14`，不再近消息只显示时间、远消息只显示日期）
++  - **已实现（基于 7.1.10）**：多选复制的每条消息头行仍为「发送者, 时间」，但时间不再根据消息远近只显示时间（`09:14`）或只显示日期（`06/12`），而是统一显示完整日期加时分，例如 `2026/12/06 09:14`；这样复制出的对话在任何时候、任何时区阅读都能确定完整时间。小时部分跟随现有「时间制式」设置（跟随系统 / 12 小时 / 24 小时），12 小时制时按 Locale 显示上下午（如 `2026/12/06 9:14 AM` 或 `2026/12/06 9:14 上午`），日期始终固定为 `yyyy/MM/dd`。
++  - 实现：`ChatModel.kt` 新增纯函数 `absoluteTimestampText(t: Instant, use24Hour: Boolean)`（本机时区，`yyyy/MM/dd HH:mm` 或 `yyyy/MM/dd h:mm a`）与 `preferredAbsoluteTimestampText(t)`（读取 `ChatController.appPrefs.timeFormat` 与 `systemUses24HourFormat()` 决定小时制）；`ChatView.kt` 的 `copyItems` 把 `copyItemsText(...) { getTimestampText(it) }` 改为 `preferredAbsoluteTimestampText(it)`。`getTimestampText` 本身未改，聊天界面显示保持原样。
++  - 独立补丁：`feat/copy-selected-messages` 分支同步更新为 `absoluteTimestampText(it, use24Hour = true)`（该独立分支不含「时间制式」功能，固定 24 小时制；`absoluteTimestampText` 自包含不依赖 `TimeFormat` 枚举），因此多选复制补丁仍能单独应用到干净官方 `v7.1.10` 并编译。
++  - 测试：`SelectedMessagesCopyTest.kt` 新增 `testAbsoluteTimestampText`（24 小时制输出 `yyyy/MM/dd HH:mm`、12 小时制输出 `yyyy/MM/dd h:mm a` 并跟随 Locale 的上下午）与 `testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages`（近消息与旧消息都保留完整日期和时分）；`SelectedMessagesCopyTest`、`TimeFormatTest`、`CopiedQuoteTest` 均通过。
++  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`；未改核心（Haskell）、网络协议与 `AppSettings`。
 +
 +- [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
 +  - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -497,8 +504,15 @@ index 000000000..4262d2c83
 +  - **已完成（2026-12-16，基于 7.1.9）**：把基于 7.1.7 的 55 个提交整体变基到官方最新正式版 `v7.1.9`（android 407 / desktop 180 / ios 377），逐提交重放，55 个提交全部保留，零内容冲突。上游 `v7.1.7→v7.1.9` 共 5 个提交、98 个文件（新增 7.1.8 与 7.1.9 两个正式版）；与本分支改动重叠 40 个路径，但双方改动位于不同区段，Git 自动合并，无冲突标记。
 +  - 上游 7.1.8/7.1.9 的主要变化与对应处理：① 官方 7.1.8（android 405 / desktop 179 / ios 377）与 7.1.9（android 407 / desktop 180）的版本号与 `gradle.properties` 随上游生效。② 桌面端修复「Linux 下无 family 的 Web 字体导致挂起」（`Fontconfig.kt`、`Main.kt`、`FallbackFontTest.kt`、新增 `plans/2026-12-12-linux-font-without-family-hang.md`），本分支的 `initDesktopLaunchArgs` 调用与上游新增的 `rejectWebFonts(dataDir)` 并存。③ Play 构建隐藏「Buy in browser」与投资徽章（`BadgeStore.kt`、`BadgesChooseBadgeView.kt`）随上游保留。④ What's new 的「SimpleX 公共名称注册开放时间」逻辑与 29 种语言的本地化更新全部保留；本分支对 iOS 文件的 GitHub 链接批量替换保持不变。⑤ 重叠的 `moko-resources/base/strings.xml`、`zh-rCN/strings.xml` 采用「官方原文 + 保留本分支新增键」，`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 同时保留官方 7.1.8/7.1.9 release 条目与本分支的仓库链接替换。
 +  - 版本与原生核心：`gradle.properties` 的 android `7.1.9`/`407`、desktop `7.1.9`/`180` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
-+  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。
++  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.9` 上重建（各分支文件集与 7.1.7 备份逐一完全一致），`Jim` 相对 7.1.7 备份的差异恰好是上游 98 个文件。`./gradlew :common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 分别单独编译通过（同时并行跑两者会因 2G Gradle 堆内存不足失败，属沙箱环境）；`:common:desktopTest` 508 个用例中 5 个失败，均非本次升级回归——`FallbackFontTest` 3 个是 fork 子 JVM 不继承 `skiko.library.path` 的环境限制，`TerminalChatItemRowTest.textWithoutAvatarTakesNoGap` 在纯净 `v7.1.9` 上同样失败（上游自身问题），`TerminalMetaCopyTest.ruleOnlyMessageAsWideAsCopy`（rule 96px vs copy 99px）在旧 7.1.7 Fork 上同样失败、纯净 `v7.1.9` 通过，是 Fork 既有行为与上游新测试的既有偏差；23 个功能补丁逐个 apply 到纯净 `v7.1.9` 并 `:common:compileKotlinDesktop`，全部 COMPILE-OK。
 +  - 差异补丁：`diff/` 已按 v7.1.9 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.9`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.9`。
++
++- [x] 升级到官方 7.1.10（在保留全部特色功能的前提下变基）
++  - **已完成（2026-12-19，基于 7.1.10）**：把基于 7.1.9 的 56 个提交整体变基到官方最新正式版 `v7.1.10`（android 409 / desktop 181 / ios 379），逐提交重放，56 个提交全部保留，零内容冲突。上游 `v7.1.9→v7.1.10` 共 6 个提交、14 个文件；与本分支改动重叠 3 个路径（`simplex-chat.cabal` 的版本号与 homepage、`tests/ChatTests/Groups.hs` 的安装链接、`scripts/flatpak/chat.simplex.simplex.metainfo.xml` 新增的 7.1.10 release 条目），双方改动位于不同区段，Git 自动合并，无冲突标记。
++  - 上游 7.1.10 的主要变化与对应处理：① 核心升到 `7.1.7.0`（`simplex-chat.cabal`），并修复群组/频道的消息投递与批处理问题（`src/Simplex/*`、`tests/ChatTests/Groups.hs`、`tests/MessageBatching.hs`），本仓库不改核心与协议，直接跟随。② iOS 分享扩展在锁定提示下关闭而非崩溃（`ShareModel.swift`），`project.pbxproj` 版本号升到 379，直接跟随。③ 版本号 `gradle.properties` 升到 android `7.1.10`/`409`、desktop `7.1.10`/`181`；flatpak metainfo 新增 7.1.10 release 条目并保留本分支的仓库链接替换。
++  - 版本与原生核心：`gradle.properties` 的 android `7.1.10`/`409`、desktop `7.1.10`/`181` 随上游生效；原生核心库按脚本的 `gradle.properties` 自动取版本抓取（本次仅代码变基，未重新下载原生库）。
++  - 分支与验证：23 个 `feat/*` 分支全部在 `v7.1.10` 上重建（各分支文件集与 7.1.9 备份逐一完全一致），`Jim` 相对 7.1.9 备份的差异恰好是上游 14 个文件。
++  - 差异补丁：`diff/` 已按 v7.1.10 基线重新生成（`bash diff/regen.sh --features`），23 个功能补丁全部能干净 `git apply` 到纯净 `v7.1.10`，`all-features.patch`（代码域）与 `project-bookkeeping.patch`（文档域）分别应用后与 `Jim` 分支零差异（文件模式也一致），无符号链接/子模块/本机绝对路径污染。`diff/regen.sh` 与 `diff/compile-check.sh` 的默认基线已改为 `v7.1.10`。
 +
 +## del:
 +
@@ -1472,7 +1486,7 @@ index 000000000..54a6d0da8
 +  section already calls out. Both are updated.
 \ No newline at end of file
 diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
-index 3dff97436..7e981a4f0 100644
+index 3dff97436..817a7d4e0 100644
 --- a/apps/multiplatform/product/README.md
 +++ b/apps/multiplatform/product/README.md
 @@ -69,6 +69,13 @@ Core message composition, delivery, and interaction features.
@@ -1480,7 +1494,7 @@ index 3dff97436..7e981a4f0 100644
  | Message reports | Report messages to group moderators | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupReportsView.kt` |
  | Send message bar | Composable message input with attachments, voice, send button | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt` |
 +| Profile image viewer | Tap a contact / group / member avatar to view it full size and copy it to the clipboard | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt` |
-+| Copy selected messages | Multi-select toolbar copies the selected messages as text, each with the sender name (local alias first), the send time and the latest version of the text | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt` |
++| Copy selected messages | Multi-select toolbar copies the selected messages as text, each with the sender name (local alias first), the absolute send time (`yyyy/MM/dd HH:mm`, 12/24-hour following the time-format setting) and the latest version of the text | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt` |
 +| Time format | 12/24-hour convention for every time of day, following the system setting unless overridden in Settings | `common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt` |
 +| Interface font | Choose the family of the whole interface (chat messages included) in Appearance: bundled Inter by default, or a system sans serif / serif / monospace / cursive family | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt` |
 +| Rainbow mode | Switch in *Customize theme > Interface colors* that cycles the hue of every interface color, swatches included; display-only, the saved colors are untouched | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt` |
@@ -1624,7 +1638,7 @@ index 2caf213e0..1ded9739d 100644
 +strings in per-group classes; until then, an extensible lookup table loaded from a bundled per-language
 +resource would be the alternative, at the cost of hand-authored translations.
 diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
-index 90a2dadad..34c4ad119 100644
+index 90a2dadad..a81c7d0a1 100644
 --- a/apps/multiplatform/product/rules.md
 +++ b/apps/multiplatform/product/rules.md
 @@ -12,6 +12,22 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
@@ -1650,7 +1664,7 @@ index 90a2dadad..34c4ad119 100644
  
  ---
  
-@@ -251,3 +267,675 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -251,3 +267,679 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
  - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
  - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
@@ -1920,9 +1934,13 @@ index 90a2dadad..34c4ad119 100644
 +Copying a selection of messages produces a single text block built only from the `ChatItem`s already in
 +the model — no API call, no core change, no new stored state:
 +
-+1. **The send time, never the receive time.** The timestamp comes from `meta.itemTs` through
-+   `getTimestampText`, which is the value the chat renders; `meta.createdAt` (the receive time) MUST NOT
-+   be used, because for a delayed or forwarded message it differs from the time the author sent it.
++1. **The send time, never the receive time.** The timestamp comes from `meta.itemTs`; `meta.createdAt`
++   (the receive time) MUST NOT be used, because for a delayed or forwarded message it differs from the
++   time the author sent it. Multi-select copy renders it with `preferredAbsoluteTimestampText` as
++   `yyyy/MM/dd HH:mm` (or `yyyy/MM/dd h:mm a` when the `TimeFormat` preference or the system uses the
++   12-hour clock, the day period following the locale): unlike `getTimestampText`, which drops the date
++   for recent messages and drops the time for older ones, a copied conversation always carries the full
++   absolute date and time so it stays unambiguous outside the chat window.
 +
 +2. **The latest version of the text.** The body is `content.text` of the current `ChatItem`, which the
 +   core replaces on every edit. Older versions live only in `ChatItemInfo.itemVersions` and MUST NOT be
@@ -3093,7 +3111,7 @@ index e1b847af4..64c6f5da0 100644
 +
 +This deliberately differs from the self-destruct passcode flow (`deleteStorageAndRestart` in `LocalAuthView.kt`), which reuses the self-destruct passcode as the new app passcode and creates a blank profile in place: the destroy button carries nothing over and always returns to onboarding. Errors are caught and shown as the `error_destroying_data` alert; the app keeps running with its data if the wipe fails midway.
 diff --git a/apps/multiplatform/spec/client/chat-view.md b/apps/multiplatform/spec/client/chat-view.md
-index e83ec25aa..1b78afd57 100644
+index e83ec25aa..70d172a7f 100644
 --- a/apps/multiplatform/spec/client/chat-view.md
 +++ b/apps/multiplatform/spec/client/chat-view.md
 @@ -14,8 +14,9 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
@@ -3119,7 +3137,7 @@ index e83ec25aa..1b78afd57 100644
 -- **Selection Mode:** When `selectedChatItems` is non-null, a checkbox overlay appears on each item; a full-width clickable overlay toggles selection.
 +- **Selection Mode:** When `selectedChatItems` is non-null, a checkbox overlay appears on each item; a full-width clickable overlay toggles selection. Each selection also records `selectionAnchor` (a per-chat `rememberSaveable` id of the last item the user selected), which is the starting point of a range.
 +- **Select to here:** while the selection is active, `BoxScope.ChatItemsList` renders two `SelectToHereButton` pills — one under `FloatingDate` at the top edge (`topEdge = true`) and one above the compose view at the bottom edge. Each pill maps the visible rows (`listState.layoutInfo.visibleItemsInfo`) to the row range `selectionRangeRows(mergedItems, anchorId, edgeRow)` and adds every id of every `MergedItem` in it (`selectionToHereIds`), so a collapsed group is taken whole. The pills disappear when there is nothing to add (`selectionToHereAddsItems`), when no anchor exists, or when the list is empty. All of this lives in `views/chat/ChatSelectionRange.kt`; the row indexes are the `MergedItems.indexInParentItems` values, i.e. the LazyColumn rows, not the indexes of `chatsContext.chatItems`.
-+- **Copying a selection:** the multi-select toolbar copies all selected messages as one text block (`copyItemsText` → `chatItemsToText` in `ChatModel.kt`), each message rendered as the sender name (the local alias when one is set; for own messages the name the user has in that group, else the profile name), the SEND time (`meta.itemTs`, never `createdAt`) and the body (`ciCopyBody`: the text of the latest version, `content.text`, which the core updates on every edit). Messages follow the order of the conversation with the oldest first (`ChatModel.chatItems` is stored oldest first — `selectedChatItemsInOrder` keeps that order, the chat view reverses it only for rendering) and are separated by an empty line. The action is capped at 200 items, like delete, and is enabled whenever something is selected — `recheckItems` does not require every selected item to be copyable, so a special item no longer disables the whole action; the copy skips the items that yield no text and `copyItems` shows `nothing_to_copy` when none does. When a copied message is a reply, `ciQuoteLine` prepends `[引用：“quoted text”——author]` on the line before the body: the quoted text is folded onto one line, the author is resolved with `dirSenderName` from the QUOTE's own direction (own quotes are named like own messages, channel quotes have no author), and the marker text comes from `copy_quote_with_author` / `copy_quote`, so it follows the interface language. The single-message **Copy** action uses `ciTextWithQuote` (quote line + body, no header) through `copyItemToClipboard`, which now takes the composed text; both forms share `ciCopyBody`, so they never disagree.
++- **Copying a selection:** the multi-select toolbar copies all selected messages as one text block (`copyItemsText` → `chatItemsToText` in `ChatModel.kt`), each message rendered as the sender name (the local alias when one is set; for own messages the name the user has in that group, else the profile name), the SEND time (`meta.itemTs`, never `createdAt`; formatted by `preferredAbsoluteTimestampText` as `yyyy/MM/dd HH:mm`, or `yyyy/MM/dd h:mm a` under the 12-hour `TimeFormat`/system setting with the locale's day period, so both recent and old messages keep the full date and time) and the body (`ciCopyBody`: the text of the latest version, `content.text`, which the core updates on every edit). Messages follow the order of the conversation with the oldest first (`ChatModel.chatItems` is stored oldest first — `selectedChatItemsInOrder` keeps that order, the chat view reverses it only for rendering) and are separated by an empty line. The action is capped at 200 items, like delete, and is enabled whenever something is selected — `recheckItems` does not require every selected item to be copyable, so a special item no longer disables the whole action; the copy skips the items that yield no text and `copyItems` shows `nothing_to_copy` when none does. When a copied message is a reply, `ciQuoteLine` prepends `[引用：“quoted text”——author]` on the line before the body: the quoted text is folded onto one line, the author is resolved with `dirSenderName` from the QUOTE's own direction (own quotes are named like own messages, channel quotes have no author), and the marker text comes from `copy_quote_with_author` / `copy_quote`, so it follows the interface language. The single-message **Copy** action uses `ciTextWithQuote` (quote line + body, no header) through `copyItemToClipboard`, which now takes the composed text; both forms share `ciCopyBody`, so they never disagree.
  
  ### Item Layout (ChatViewListItem)
  
@@ -3674,7 +3692,7 @@ index 000000000..89bd49a5c
 +| `views/usersettings/TranslationSettingsView.kt` | Chat-translation settings page |
 +| `model/SimpleXAPI.kt` | `AppPreferences.translationConfig` / `translationSecrets` / `translationSecretsIv` / `translationAutoTranslate` |
 diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
-index 8c5b474df..6a567fb8c 100644
+index 8c5b474df..7a992f959 100644
 --- a/apps/multiplatform/spec/impact.md
 +++ b/apps/multiplatform/spec/impact.md
 @@ -42,6 +42,24 @@
@@ -3711,7 +3729,7 @@ index 8c5b474df..6a567fb8c 100644
  | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
 -| `model/ChatModel.kt` | PC1 through PC32 | High | Central state object — every feature reads or writes here |
 -| `model/SimpleXAPI.kt` | PC1 through PC32 | High | FFI bridge to Haskell core — all commands and responses |
-+| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
++| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`, `absoluteTimestampText`, `preferredAbsoluteTimestampText`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
 +| `model/SimpleXAPI.kt` | PC1 through PC50 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
  | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
 -| `platform/Core.kt` | PC1 through PC32 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
@@ -5175,7 +5193,7 @@ index 531177dba..852d420e4 100644
  
 diff --git a/docs/lang/zh/README.md b/docs/lang/zh/README.md
 new file mode 100644
-index 000000000..20fec31dc
+index 000000000..ae814e36a
 --- /dev/null
 +++ b/docs/lang/zh/README.md
 @@ -0,0 +1,452 @@
@@ -5183,7 +5201,7 @@ index 000000000..20fec31dc
 +
 +<img src="/images/github-banner.jpg" alt="SimpleX logo" width="100%">
 +
-+> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.9](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
++> **关于本仓库**：这是 SimpleX Chat 的个人分支版本（fork），在官方 [v7.1.10](https://github.com/simplex-chat/simplex-chat/releases) 基础上加入了一系列自研特色功能（见 [TODO.md](/TODO.md) 与 [diff/](/diff/README.md) 中的补丁说明），并维护全部文档的简体中文翻译。分支特色功能介绍视频：[【Bilibili】SimpleX Chat 分支版特色功能演示](https://www.bilibili.com/video/BV1CYx366EHs)。它不是官方项目，请勿向本仓库反馈官方版问题；如需官方支持请前往[上游仓库](https://github.com/simplex-chat/simplex-chat)。
 +
 +# SimpleX - 第一个没有任何用户标识符的通讯平台 - 100% 隐私优先设计！
 +
