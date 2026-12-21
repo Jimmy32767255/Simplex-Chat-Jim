@@ -1,0 +1,2021 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
+index 03012e318..e59f3777b 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
+@@ -2,10 +2,12 @@ package chat.simplex.common.platform
+ 
+ import android.app.Application
+ import android.net.Uri
++import android.provider.DocumentsContract
+ import androidx.activity.compose.ManagedActivityResultLauncher
+ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import chat.simplex.common.helpers.toURI
+ import chat.simplex.common.helpers.toUri
+ import java.io.*
+@@ -77,3 +79,54 @@ actual class FileChooserMultipleLauncher actual constructor() {
+ 
+ actual fun URI.inputStream(): InputStream? = androidAppContext.contentResolver.openInputStream(toUri())
+ actual fun URI.outputStream(): OutputStream = androidAppContext.contentResolver.openOutputStream(toUri())!!
++
++actual class ExportDir actual constructor() {
++  var treeUri: Uri? = null
++
++  actual fun writeAll(files: List<Pair<String, String>>): Int {
++    val tree = treeUri ?: return 0
++    val resolver = androidAppContext.contentResolver
++    var written = 0
++    val parentId = DocumentsContract.getTreeDocumentId(tree)
++    val parentUri = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
++    for ((name, text) in files) {
++      try {
++        val child = DocumentsContract.createDocument(resolver, parentUri, "text/plain", name) ?: continue
++        resolver.openOutputStream(child)?.use { out -> out.write(text.toByteArray(Charsets.UTF_8)) }
++        written++
++      } catch (e: Throwable) {
++        Log.e(TAG, "ExportDir.writeAll failed for $name: ${e.stackTraceToString()}")
++      }
++    }
++    return written
++  }
++}
++
++actual class ExportDirLauncher actual constructor() {
++  private lateinit var launcher: ManagedActivityResultLauncher<Uri?, Uri?>
++  lateinit var onResult: (ExportDir?) -> Unit
++
++  constructor(launcher: ManagedActivityResultLauncher<Uri?, Uri?>) : this() {
++    this.launcher = launcher
++  }
++
++  actual suspend fun launch(input: String) {
++    launcher.launch(null)
++  }
++}
++
++@Composable
++actual fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher {
++  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
++    if (uri != null) {
++      runCatching {
++        androidAppContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
++      }
++      onResult(ExportDir().also { it.treeUri = uri })
++    } else {
++      onResult(null)
++    }
++  }
++  val result = remember { ExportDirLauncher(launcher).also { it.onResult = onResult } }
++  return result
++}
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
+index e16f99bf5..c7144f76d 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
+@@ -47,3 +47,7 @@ actual fun SaveContentItemAction(cItem: ChatItem, saveFileLauncher: FileChooserL
+ actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) {
+   clipboard.setText(AnnotatedString(cItem.content.text))
+ }
++
++actual fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String) {
++  clipboard.setText(AnnotatedString(text))
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt
+new file mode 100644
+index 000000000..0907d2841
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt
+@@ -0,0 +1,255 @@
++package chat.simplex.common.model
++
++import kotlinx.datetime.Instant
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
++import java.time.LocalDate
++import java.time.format.DateTimeFormatter
++
++/**
++ * Chat history export: the same text the multi-select copy produces, written to one TXT file per
++ * chat. The text is built by the copy formatters (`ciCopyBody`, `ciQuoteLine`, `ciSenderName`), so an
++ * exported message never disagrees with a copied one; this file only adds the per-chat header, the
++ * selection filters and the file naming.
++ *
++ * Spec: spec/services/chat-export.md
++ */
++
++/** Which messages an export keeps. Every flag is independent; a message is kept when it matches all. */
++data class ChatExportFilter(
++  /** Plain messages with text: text, links, files with a caption, media with a caption. */
++  val textMessages: Boolean = true,
++  /** Media without a caption, exported with the same `[image]` / `[video]` / `[voice message]` placeholders as copy. */
++  val mediaMessages: Boolean = true,
++  /** Centred event rows: member connected, profile updated, group feature changes, calls, invitations. */
++  val events: Boolean = true,
++  /** `null` keeps both directions, `true` only messages the user sent, `false` only received ones. */
++  val sentOnly: Boolean? = null,
++  /** Inclusive lower bound on the send time (`meta.itemTs`), `null` means no bound. */
++  val fromDate: LocalDate? = null,
++  /** Inclusive upper bound on the send time (`meta.itemTs`), `null` means no bound. */
++  val untilDate: LocalDate? = null,
++) {
++  /** Whether the filter would keep every message, so the caller can note "no filtering". */
++  val keepsEverything: Boolean
++    get() = textMessages && mediaMessages && events && sentOnly == null && fromDate == null && untilDate == null
++}
++
++/** One selected chat together with the chat info the exporter needs after switching away from it. */
++data class ChatExportTarget(
++  val chatInfo: ChatInfo,
++  val remoteHostId: Long?,
++)
++
++/**
++ * Whether a message is a plain text message as opposed to a media placeholder or an event row.
++ * The kind is decided by the content, so an event with text still counts as an event.
++ */
++internal fun ChatItem.exportKind(): ChatExportKind = when {
++  content.isEventItem -> ChatExportKind.EVENT
++  // attachments (image, video, voice, file) without a caption are the "media" kind; with a caption
++  // they carry the user's own text and belong with the text messages
++  content.msgContent?.let { it is MsgContent.MCImage || it is MsgContent.MCVideo || it is MsgContent.MCVoice || it is MsgContent.MCFile } == true -> {
++    if (content.text(isChannel = false).isEmpty()) ChatExportKind.MEDIA else ChatExportKind.TEXT
++  }
++  content.msgContent != null -> ChatExportKind.TEXT
++  else -> if (content.text(isChannel = false).isNotEmpty()) ChatExportKind.TEXT else ChatExportKind.MEDIA
++}
++
++enum class ChatExportKind { TEXT, MEDIA, EVENT }
++
++/**
++ * Whether [ci] passes the filter. Deleted items are dropped: the copy skips them as well, and an
++ * export must not contain tombstones the chat no longer shows. The date bounds are inclusive and
++ * apply to the send time, the same value the copy header carries.
++ */
++internal fun chatExportKeeps(ci: ChatItem, filter: ChatExportFilter, zone: TimeZone = TimeZone.currentSystemDefault()): Boolean {
++  if (!canCopyChatItem(ci)) return false
++  val kind = ci.exportKind()
++  val kindAllowed = when (kind) {
++    ChatExportKind.TEXT -> filter.textMessages
++    ChatExportKind.MEDIA -> filter.mediaMessages
++    ChatExportKind.EVENT -> filter.events
++  }
++  if (!kindAllowed) return false
++  val sent = ci.chatDir.sent
++  if (filter.sentOnly != null && filter.sentOnly != sent) return false
++  if (filter.fromDate != null || filter.untilDate != null) {
++    val date = ci.meta.itemTs.toLocalDateTime(zone).date
++    val exportDate = LocalDate.of(date.year, date.monthNumber, date.dayOfMonth)
++    if (filter.fromDate != null && exportDate < filter.fromDate) return false
++    if (filter.untilDate != null && exportDate > filter.untilDate) return false
++  }
++  return true
++}
++
++/**
++ * The messages an export writes for one chat, in conversation order (oldest first) — the same
++ * order the multi-select copy produces. `chatItems` must already be in that order.
++ */
++internal fun chatItemsToExport(
++  chatItems: List<ChatItem>,
++  filter: ChatExportFilter,
++  zone: TimeZone = TimeZone.currentSystemDefault(),
++): List<ChatItem> = chatItems.filter { chatExportKeeps(it, filter, zone) }
++
++/**
++ * The text of one exported chat: a header with what the file is and which chat it belongs to, the
++ * group welcome message when there is one, then the messages rendered exactly as copy renders them.
++ *
++ * The format follows the sample the user provided:
++ * ```
++ * SimpleX Chat
++ * Fork: Jim
++ * Ver: 7.1.4(397)
++ * User: Jimmy
++ * Group: JimBDHub 交流群
++ * Introduction: <description or (None)>
++ * E2EE: Quantum resistant
++ *
++ * ---Welcome-Msg---
++ *
++ * <welcome message or (None)>
++ *
++ * ---Chat-Log-Export---
++ *
++ * <sender, time>\n<body>
++ * ```
++ */
++internal fun chatExportText(
++  chatInfo: ChatInfo,
++  items: List<ChatItem>,
++  ownName: String?,
++  filter: ChatExportFilter,
++  timeText: (Instant) -> String,
++  version: String = exportAppVersion(),
++  forkName: String = exportForkName(),
++  e2ee: String = exportE2EE(chatInfo),
++  zone: TimeZone = TimeZone.currentSystemDefault(),
++): String {
++  val kept = chatItemsToExport(items, filter, zone)
++  val header = chatExportHeader(chatInfo, ownName, version, forkName, e2ee)
++  val welcome = chatExportWelcome(chatInfo)
++  val body = chatItemsToText(kept, chatInfo, ownName, timeText)
++  return buildString {
++    append(header)
++    append("\n\n---Welcome-Msg---\n\n")
++    append(welcome)
++    append("\n\n---Chat-Log-Export---\n")
++    if (body.isNotEmpty()) {
++      append('\n')
++      append(body)
++      append('\n')
++    }
++  }
++}
++
++/** The per-chat metadata block at the top of an exported file. */
++internal fun chatExportHeader(
++  chatInfo: ChatInfo,
++  ownName: String?,
++  version: String = exportAppVersion(),
++  forkName: String = exportForkName(),
++  e2ee: String = exportE2EE(chatInfo),
++): String = buildString {
++  append("SimpleX Chat\n")
++  append("Fork: ").append(forkName).append('\n')
++  append("Ver: ").append(version).append('\n')
++  append("User: ").append(ownName ?: "(None)").append('\n')
++  append(chatKindLabel(chatInfo)).append(": ").append(chatName(chatInfo)).append('\n')
++  append("Introduction: ").append(chatIntro(chatInfo) ?: "(None)").append('\n')
++  append("E2EE: ").append(e2ee)
++}
++
++/**
++ * The group welcome message is the group description (that is the field the group info page edits);
++ * direct chats and notes have no welcome message.
++ */
++internal fun chatExportWelcome(chatInfo: ChatInfo): String {
++  val welcome = (chatInfo as? ChatInfo.Group)?.groupInfo?.groupProfile?.description
++  return if (welcome.isNullOrBlank()) "(None)" else welcome
++}
++
++internal fun chatIntro(chatInfo: ChatInfo): String? = when (chatInfo) {
++  is ChatInfo.Direct -> chatInfo.contact.profile.description?.ifBlank { null }
++  is ChatInfo.Group -> chatInfo.groupInfo.groupProfile.description?.ifBlank { null }
++  is ChatInfo.Local -> null
++  else -> null
++}
++
++/**
++ * The chat name alone (local alias first) — not `chatViewName`, which appends " / full name" for the
++ * chat list and would put a slash into a file name.
++ */
++internal fun chatName(chatInfo: ChatInfo): String = chatInfo.localAlias.ifEmpty { chatInfo.displayName }
++
++/** `Group`, `Contact` or `Note` — the label the sample file uses before the chat name. */
++internal fun chatKindLabel(chatInfo: ChatInfo): String = when (chatInfo) {
++  is ChatInfo.Group -> "Group"
++  is ChatInfo.Direct -> "Contact"
++  else -> "Note"
++}
++
++/**
++ * The E2EE claim the sample file carries: Simplex connections are quantum resistant since v5.6.
++ * The value is a constant of the protocol, not a translated UI label, so the export stays stable.
++ */
++internal fun exportE2EE(chatInfo: ChatInfo): String = "Quantum resistant"
++
++internal fun exportForkName(): String = "Jim"
++
++/**
++ * `7.1.10(409)` on Android and `7.1.10(181)` on desktop, mirroring the app version the user runs.
++ */
++internal fun exportAppVersion(): String {
++  val (name, code) = chat.simplex.common.platform.appVersionInfo
++  return if (code == null) name else "$name($code)"
++}
++
++/**
++ * The file name of an exported chat: the chat name alone, as chosen for this feature. Path
++ * separators and characters Windows rejects are replaced, and blank names fall back to `chat`.
++ */
++internal fun chatExportFileName(chatInfo: ChatInfo): String {
++  val raw = chatName(chatInfo)
++  val cleaned = raw.map { c ->
++    when {
++      c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' -> '_'
++      c.code < 32 -> '_'
++      else -> c
++    }
++  }.joinToString("").trim().trimEnd('.')
++  return (cleaned.ifBlank { "chat" }) + ".txt"
++}
++
++/**
++ * Two chats can share a name; the second one gets `name (2).txt`. The first name is kept as is, so a
++ * single exported chat always has the plain name.
++ */
++internal fun uniqueExportFileNames(chatInfos: List<ChatInfo>): List<String> {
++  val used = mutableMapOf<String, Int>()
++  return chatInfos.map { info ->
++    val base = chatExportFileName(info).removeSuffix(".txt")
++    val n = (used[base] ?: 0) + 1
++    used[base] = n
++    if (n == 1) "$base.txt" else "$base ($n).txt"
++  }
++}
++
++/** Dates the export page offers: the send time follows the same 12/24-hour preference as the copy header. */
++internal fun exportTimeText(): (Instant) -> String = { absoluteTimestampText(it, use24Hour = true) }
++
++/** The date input text used by the export page; `null` renders as an empty field. */
++internal fun exportDateText(date: LocalDate?): String =
++  date?.format(DateTimeFormatter.ofPattern("yyyy/MM/dd")) ?: ""
++
++/**
++ * Parses a date typed into the export page. Accepts `yyyy/MM/dd` and `yyyy-MM-dd`; a blank string
++ * clears the bound. Returns `null` both for "no bound" and for an unparsable value — the caller
++ * distinguishes the two by testing `isBlank` first.
++ */
++internal fun parseExportDate(text: String): LocalDate? {
++  val t = text.trim().replace('-', '/')
++  if (t.isEmpty()) return null
++  return runCatching { LocalDate.parse(t, DateTimeFormatter.ofPattern("yyyy/MM/dd")) }.getOrNull()
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+index 424448972..d3622718b 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
+@@ -4161,6 +4161,19 @@ fun getTimestampText(t: Instant, shortFormat: Boolean = false): String {
+   return time.toJavaLocalDateTime().format(dateFormatter)
+ }
+ 
++/**
++ * The full date and time of a chat item as copied text: `2026/12/06 09:14` (or `2026/12/06 9:14 AM`
++ * with the 12-hour format). Unlike [getTimestampText], which drops the date for recent messages and
++ * drops the time for older ones, a copied conversation always shows the absolute time so that it
++ * stays unambiguous once it leaves the chat window.
++ */
++internal fun absoluteTimestampText(t: Instant, use24Hour: Boolean): String {
++  val tz = TimeZone.currentSystemDefault()
++  val time = t.toLocalDateTime(tz).toJavaLocalDateTime()
++  val timePattern = if (use24Hour) "HH:mm" else "h:mm a"
++  return time.format(DateTimeFormatter.ofPattern("yyyy/MM/dd $timePattern", Locale.getDefault()))
++}
++
+ fun localTimestamp(t: Instant): String {
+   val tz = TimeZone.currentSystemDefault()
+   val ts: LocalDateTime = t.toLocalDateTime(tz)
+@@ -4175,6 +4188,168 @@ fun localDate(t: Instant): String {
+   return ts.toJavaLocalDateTime().format(dateFormatter)
+ }
+ 
++/**
++ * The name of whoever sent a message: the group member for a received group message, the contact for
++ * a received direct message, and the user's own name for a sent message. The local alias ("note")
++ * takes precedence over the profile name wherever one can be set.
++ *
++ * [ownName] is the name of the user; for a group chat the member name of the user in that group wins
++ * over it, because that is the name the chat itself shows. Channel posts have no sender name.
++ */
++internal fun ciSenderName(ci: ChatItem, chatInfo: ChatInfo, ownName: String? = null): String? =
++  dirSenderName(ci.chatDir, chatInfo, ownName)
++
++/**
++ * The name of the sender of a message in the given direction. Quoted messages carry their own direction,
++ * so this is also used for the author of a quote.
++ */
++internal fun dirSenderName(dir: CIDirection?, chatInfo: ChatInfo, ownName: String? = null): String? = when (dir) {
++  // GroupMember.displayName already prefers the local alias
++  is CIDirection.GroupRcv -> dir.groupMember.displayName
++  is CIDirection.DirectRcv -> (chatInfo as? ChatInfo.Direct)?.contact?.let { it.localAlias.ifEmpty { it.displayName } }
++  is CIDirection.GroupSnd -> ownGroupMemberName(chatInfo) ?: ownName
++  // Messages in a chat with oneself, and sent direct messages, are all written by the user
++  is CIDirection.DirectSnd, is CIDirection.LocalSnd, is CIDirection.LocalRcv -> ownName
++  else -> null
++}
++
++// The name the user has in this group, if this is a group chat; the per-group profile can differ from
++// the main profile name.
++private fun ownGroupMemberName(chatInfo: ChatInfo): String? =
++  (chatInfo as? ChatInfo.Group)?.groupInfo?.membership?.displayName?.ifEmpty { null }
++
++/**
++ * Whether a chat item can be copied as text. Every item the chat lets the user select has some text to
++ * copy: a message its text or the name of its file, an attachment a placeholder, and an event or a
++ * feature the description the chat shows. Live (voice) dummies and reports are excluded: they have no
++ * final text and their contents are not the user's messages.
++ */
++internal fun canCopyChatItem(ci: ChatItem, isChannel: Boolean = false): Boolean =
++  ci.meta.itemDeleted == null && !ci.isLiveDummy && !ci.isReport && ciCopyBody(ci, isChannel).isNotBlank()
++
++/**
++ * The quote line that goes in front of a copied message when it replies to another one, in the form
++ * `[引用：“text”——author]`. The quoted text is folded onto one line, because the whole quote has to stay
++ * readable inside the brackets. Returns null when the message quotes nothing, or quotes only an empty text.
++ */
++internal fun ciQuoteLine(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String? {
++  val quote = ci.quotedItem ?: return null
++  val quoted = quote.text.replace(Regex("\\s+"), " ").trim()
++  if (quoted.isEmpty()) return null
++  val author = dirSenderName(quote.chatDir, chatInfo, ownName)
++  return if (author != null) {
++    String.format(generalGetString(MR.strings.copy_quote_with_author), quoted, author)
++  } else {
++    String.format(generalGetString(MR.strings.copy_quote), quoted)
++  }
++}
++
++/**
++ * The message text as it is copied: the quote line (when the message replies to one) and then the body,
++ * which is what the chat shows for that item (see [ciCopyBody]).
++ */
++internal fun ciTextWithQuote(ci: ChatItem, chatInfo: ChatInfo, ownName: String?): String {
++  val body = ciCopyBody(ci, chatInfo.isChannel)
++  val quote = ciQuoteLine(ci, chatInfo, ownName)
++  return if (quote != null) "$quote\n$body" else body
++}
++
++/**
++ * The body of a copied item, i.e. everything under the `sender, time` header. A message copies its own
++ * text, an attachment copies what the chat shows for it (a placeholder when it has no text) followed by
++ * the caption when there is one, and an event, a feature change or a call copies the description the chat
++ * renders, so a copy never invents wording the chat does not use.
++ */
++internal fun ciCopyBody(ci: ChatItem, isChannel: Boolean): String {
++  val content = ci.content
++  val mc = content.msgContent
++  return when {
++    mc is MsgContent.MCImage -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_image_placeholder))
++    mc is MsgContent.MCVideo -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_video_placeholder))
++    mc is MsgContent.MCVoice -> ciCopyMedia(content.text(isChannel), generalGetString(MR.strings.copy_voice_placeholder))
++    mc != null -> ci.text(isChannel)
++    content.isEventItem -> ciCopyEventText(ci, isChannel)
++    else -> content.text(isChannel)
++  }
++}
++
++// The placeholder stands for the attachment, the caption under it is the user's own text and is kept.
++private fun ciCopyMedia(caption: String, placeholder: String): String =
++  if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
++
++// The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
++// no sender in its header either.
++internal val CIContent.isEventItem: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent,
++  is CIContent.RcvChatFeature,
++  is CIContent.SndChatFeature,
++  is CIContent.RcvChatPreference,
++  is CIContent.SndChatPreference,
++  is CIContent.RcvGroupFeature,
++  is CIContent.SndGroupFeature,
++  is CIContent.RcvChatFeatureRejected,
++  is CIContent.RcvGroupFeatureRejected -> true
++  else -> false
++}
++
++// Event texts such as "已连接" / "connected" have no subject of their own, and the chat puts the member name
++// in front of them; the name goes into the body, because an event has no sender line to carry it.
++private val CIContent.showsMemberInline: Boolean get() = when (this) {
++  is CIContent.RcvDirectEventContent,
++  is CIContent.RcvGroupEventContent,
++  is CIContent.SndGroupEventContent,
++  is CIContent.RcvConnEventContent,
++  is CIContent.SndConnEventContent -> true
++  else -> false
++}
++
++private fun ciCopyEventText(ci: ChatItem, isChannel: Boolean): String {
++  val text = ci.content.text(isChannel)
++  val name = if (ci.content.showsMemberInline) ci.memberDisplayName else null
++  return if (name != null) "$name $text" else text
++}
++
++/**
++ * One copied message: the sender name (when there is one), the time the message was SENT and the body,
++ * preceded by the quote line when the message replies to another one.
++ * [timeText] is passed in so that the formatting stays testable and the caller decides how the
++ * timestamp is presented.
++ */
++internal fun chatItemToText(ci: ChatItem, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String {
++  val time = timeText(ci.meta.itemTs)
++  val name = if (ci.content.isEventItem) null else ciSenderName(ci, chatInfo, ownName)
++  val header = if (name != null) "$name, $time" else time
++  return "$header\n${ciTextWithQuote(ci, chatInfo, ownName)}"
++}
++
++/**
++ * The text copied for several messages, in the order they are shown in the chat, separated by an
++ * empty line. Items that cannot be copied are skipped.
++ */
++internal fun chatItemsToText(items: List<ChatItem>, chatInfo: ChatInfo, ownName: String?, timeText: (Instant) -> String): String =
++  items.filter { canCopyChatItem(it, chatInfo.isChannel) }.joinToString("\n\n") { chatItemToText(it, chatInfo, ownName, timeText) }
++
++/**
++ * The text the multi-select toolbar puts on the clipboard for [selected].
++ */
++internal fun copyItemsText(
++  chatItems: List<ChatItem>,
++  selected: Set<Long>,
++  chatInfo: ChatInfo,
++  ownName: String?,
++  timeText: (Instant) -> String
++): String =
++  chatItemsToText(selectedChatItemsInOrder(chatItems, selected), chatInfo, ownName, timeText)
++
++// `ChatsContext.chatItems` is stored oldest first (the chat view reverses it for rendering), so keeping the
++// list order is what puts the oldest message first in the copied text.
++internal fun selectedChatItemsInOrder(chatItems: List<ChatItem>, selected: Set<Long>): List<ChatItem> =
++  chatItems.filter { selected.contains(it.id) }
++
+ @Serializable
+ sealed class CIStatus {
+   @Serializable @SerialName("sndNew") class SndNew: CIStatus()
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
+index 6dfbeceff..23dd58974 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
+@@ -191,3 +191,20 @@ expect class FileChooserMultipleLauncher() {
+ 
+ expect fun URI.inputStream(): InputStream?
+ expect fun URI.outputStream(): OutputStream
++
++/**
++ * A folder chosen once for a multi-file export. [writeAll] creates one file per entry inside it and
++ * returns how many were written.
++ */
++expect class ExportDir() {
++  /** Creates or replaces each `(fileName, text)` inside the chosen folder; returns the number written. */
++  fun writeAll(files: List<Pair<String, String>>): Int
++}
++
++/** Chooses a folder to export into; a `null` result means the user cancelled. */
++expect class ExportDirLauncher() {
++  suspend fun launch(input: String)
++}
++
++@Composable
++expect fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt
+new file mode 100644
+index 000000000..55201ca3e
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt
+@@ -0,0 +1,79 @@
++package chat.simplex.common.views.chat
++
++import chat.simplex.common.model.*
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.platform.chatModel
++import chat.simplex.common.platform.Log
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.coroutineScope
++
++private const val TAG = "ChatHistoryExport"
++
++/** How many messages one page of the export loader asks the core for; the same size the chat view preloads. */
++private const val EXPORT_PAGE_SIZE = ChatPagination.PRELOAD_COUNT
++
++/**
++ * Loads the whole history of one chat through the same `apiGetChat` pagination the chat view uses and
++ * returns it oldest first. A chat that is short or not open at all is read page by page with
++ * [ChatPagination.Before]; the first request is `Initial`, which is what the core expects without a
++ * known item id.
++ *
++ * A missing chat (deleted meanwhile) returns an empty list instead of throwing: an export of several
++ * chats should still produce the files of the chats that remain.
++ */
++internal suspend fun loadFullChatHistory(target: ChatExportTarget): List<ChatItem> = coroutineScope {
++  val chatInfo = target.chatInfo
++  val rh = target.remoteHostId
++  val scope = chatInfo.groupChatScope()
++  val pages = mutableListOf<ChatItem>()
++  try {
++    var page = chatModel.controller.apiGetChat(
++      rh, chatInfo.chatType, chatInfo.apiId, scope, null, ChatPagination.Initial(EXPORT_PAGE_SIZE), ""
++    ) ?: return@coroutineScope emptyList()
++    pages += page.first.chatItems
++    var guard = 0
++    while (page.first.chatItems.isNotEmpty() && guard++ < 10_000) {
++      ensureActive()
++      val oldest = page.first.chatItems.first()
++      page = chatModel.controller.apiGetChat(
++        rh, chatInfo.chatType, chatInfo.apiId, scope, null, ChatPagination.Before(oldest.id, EXPORT_PAGE_SIZE), ""
++      ) ?: break
++      // `Before` returns the messages that precede the given id; an empty page means the history start.
++      if (page.first.chatItems.isEmpty()) break
++      pages += page.first.chatItems
++    }
++  } catch (e: CancellationException) {
++    throw e
++  } catch (e: Throwable) {
++    Log.e(TAG, "loadFullChatHistory failed for ${chatInfo.chatViewName}: ${e.stackTraceToString()}")
++    return@coroutineScope emptyList()
++  }
++  // Loading arrives in pages newest first within each page, so rebuild oldest first and drop the
++  // duplicates a page boundary can repeat.
++  pages.reversed().distinctBy { it.id }
++}
++
++/**
++ * Builds the per-chat export texts for the selection. Each chat is loaded in turn; one failing chat
++ * does not stop the rest. Returns `(file name, text)` pairs in the order of [targets].
++ */
++internal suspend fun buildChatExportFiles(
++  targets: List<ChatExportTarget>,
++  filter: ChatExportFilter,
++  ownName: String?,
++  onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
++): List<Pair<String, String>> {
++  val names = uniqueExportFileNames(targets.map { it.chatInfo })
++  val out = mutableListOf<Pair<String, String>>()
++  for ((index, target) in targets.withIndex()) {
++    val items = loadFullChatHistory(target)
++    val text = chatExportText(
++      target.chatInfo, items, ownName, filter,
++      timeText = exportTimeText(),
++    )
++    out += names[index] to text
++    onProgress(index + 1, targets.size)
++  }
++  return out
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+index 2a83513f3..8d9ccece7 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
+@@ -362,6 +362,21 @@ fun ChatView(
+                       }
+                     }
+                   },
++                  copyItems = {
++                    val itemIds = selectedChatItems.value
++                    if (itemIds != null) {
++                      val ownName = chatModel.currentUser.value?.profile?.displayName
++                      val text = copyItemsText(chatsCtx.chatItems.value, itemIds, chatInfo, ownName) { absoluteTimestampText(it, use24Hour = true) }
++                      // The button is enabled as soon as one item is copyable, but a selection can still
++                      // consist of items that yield nothing (deleted ones), so say so instead of silently copying "".
++                      if (text.isEmpty()) {
++                        showToast(generalGetString(MR.strings.nothing_to_copy))
++                      } else {
++                        clipboard.setText(AnnotatedString(text))
++                        showToast(generalGetString(MR.strings.copied))
++                      }
++                    }
++                  },
+                   forwardItems = {
+                     val itemIds = selectedChatItems.value
+ 
+@@ -1106,7 +1121,8 @@ fun ChatLayout(
+                     },
+                     archiveItems = { archiveItems(remoteHostId, chatInfo, selectedChatItems) },
+                     moderateItems = {},
+-                    forwardItems = {}
++                    forwardItems = {},
++                    copyItems = {}
+                   )
+                 }
+               }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+index 3f3278ee5..853049d90 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt
+@@ -66,6 +66,7 @@ fun SelectedItemsButtonsToolbar(
+   archiveItems: () -> Unit,
+   moderateItems: () -> Unit,
+   forwardItems: () -> Unit,
++  copyItems: () -> Unit,
+ ) {
+   val deleteEnabled = remember { mutableStateOf(false) }
+   val deleteForEveryoneEnabled = remember { mutableStateOf(false) }
+@@ -73,6 +74,7 @@ fun SelectedItemsButtonsToolbar(
+   val canModerate = remember { mutableStateOf(false) }
+   val moderateEnabled = remember { mutableStateOf(false) }
+   val forwardEnabled = remember { mutableStateOf(false) }
++  val copyEnabled = remember { mutableStateOf(false) }
+   val deleteCountProhibited = remember { mutableStateOf(false) }
+   val forwardCountProhibited = remember { mutableStateOf(false) }
+   Box {
+@@ -118,12 +120,21 @@ fun SelectedItemsButtonsToolbar(
+           tint = if (!forwardEnabled.value || forwardCountProhibited.value || chatsCtx.secondaryContextFilter != null) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
+         )
+       }
++
++      IconButton({ copyItems() }, enabled = copyEnabled.value && !deleteCountProhibited.value) {
++        Icon(
++          painterResource(MR.images.ic_content_copy),
++          stringResource(MR.strings.copy_selected_messages),
++          Modifier.size(22.dp),
++          tint = if (!copyEnabled.value || deleteCountProhibited.value) MaterialTheme.colors.secondary else MaterialTheme.colors.primary
++        )
++      }
+     }
+     Divider(Modifier.align(Alignment.TopStart))
+   }
+   val chatItems = remember { derivedStateOf { chatsCtx.chatItems.value } }
+   LaunchedEffect(chatInfo, chatItems.value, selectedChatItems.value) {
+-    recheckItems(chatInfo, chatItems.value, selectedChatItems, deleteEnabled, deleteForEveryoneEnabled, canArchiveReports, canModerate, moderateEnabled, forwardEnabled, deleteCountProhibited, forwardCountProhibited)
++    recheckItems(chatInfo, chatItems.value, selectedChatItems, deleteEnabled, deleteForEveryoneEnabled, canArchiveReports, canModerate, moderateEnabled, forwardEnabled, copyEnabled, deleteCountProhibited, forwardCountProhibited)
+   }
+ }
+ 
+@@ -136,6 +147,7 @@ private fun recheckItems(chatInfo: ChatInfo,
+   canModerate: MutableState<Boolean>,
+   moderateEnabled: MutableState<Boolean>,
+   forwardEnabled: MutableState<Boolean>,
++  copyEnabled: MutableState<Boolean>,
+   deleteCountProhibited: MutableState<Boolean>,
+   forwardCountProhibited: MutableState<Boolean>
+ ) {
+@@ -168,6 +180,9 @@ private fun recheckItems(chatInfo: ChatInfo,
+   canArchiveReports.value = rCanArchiveReports
+   moderateEnabled.value = rModerateEnabled
+   forwardEnabled.value = rForwardEnabled
++  // Copy is offered for any selection: it skips the items that yield no text and says so when none does,
++  // so one special item never disables copying the rest of the selection.
++  copyEnabled.value = rSelectedChatItems.isNotEmpty()
+   selectedChatItems.value = rSelectedChatItems
+ }
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+index 924af2c45..634f965c7 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.kt
+@@ -379,9 +379,39 @@ fun ChatItemView(
+               }
+             }
+ 
++            // Copy for any item outside the normal-message menu below: an event, a feature change, an E2EE
++            // info row, a call or an invitation. Only items that yield some text get it.
++            @Composable
++            fun SpecialItemCopyAction(clipboard: ClipboardManager) {
++              if (canCopyChatItem(cItem, cInfo.isChannel)) {
++                ItemAction(stringResource(MR.strings.copy_verb), painterResource(MR.images.ic_content_copy), onClick = {
++                  copyTextToClipboard(cItem, clipboard, ciTextWithQuote(cItem, cInfo, chatModel.currentUser.value?.profile?.displayName))
++                  showMenu.value = false
++                })
++              }
++            }
++
+             @Composable
+             fun DeleteItemMenu() {
++              val clipboard = LocalClipboardManager.current
++              DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
++                if (cItem.canBeDeletedForSelf) {
++                  Divider()
++                  SelectItemAction(showMenu, selectChatItem)
++                }
++              }
++            }
++
++            // Menu of the special items (events, features, preferences, E2EE info, calls, invitations): they
++            // have no reply, forward, edit or reactions, but the user can still copy and select them.
++            @Composable
++            fun SpecialItemDropdownMenu() {
++              val clipboard = LocalClipboardManager.current
+               DefaultDropdownMenu(showMenu) {
++                SpecialItemCopyAction(clipboard)
++                ItemInfoAction(cInfo, cItem, showItemDetails, showMenu)
+                 DeleteItemAction(chatsCtx, cInfo, cItem, revealed, showMenu, questionText = deleteMessageQuestionText(), deleteMessage, deleteMessages)
+                 if (cItem.canBeDeletedForSelf) {
+                   Divider()
+@@ -603,11 +633,11 @@ fun ChatItemView(
+               }
+             }
+ 
+-            @Composable fun CallItem(status: CICallStatus, duration: Int) {
++            @Composable fun CallItem(status: CICallStatus, duration: Int, menu: @Composable () -> Unit) {
+               CompositionLocalProvider(LocalBubbleLayout provides false) {
+                 CICallItemView(cInfo, cItem, status, duration, showTimestamp = showTimestamp, acceptCall, cInfo.timedMessagesTTL)
+               }
+-              DeleteItemMenu()
++              menu()
+             }
+ 
+             fun mergedGroupEventText(chatItem: ChatItem, reversedChatItems: List<ChatItem>): String? {
+@@ -716,8 +746,8 @@ fun ChatItemView(
+                 is CIContent.RcvMsgContent -> ContentItem()
+                 is CIContent.SndDeleted -> LegacyDeletedItem()
+                 is CIContent.RcvDeleted -> LegacyDeletedItem()
+-                is CIContent.SndCall -> CallItem(c.status, c.duration)
+-                is CIContent.RcvCall -> CallItem(c.status, c.duration)
++                is CIContent.SndCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
++                is CIContent.RcvCall -> CallItem(c.status, c.duration, { SpecialItemDropdownMenu() })
+                 is CIContent.RcvIntegrityError -> {
+                   IntegrityErrorItemView(c.msgError, cItem, showTimestamp, cInfo.timedMessagesTTL)
+                   DeleteItemMenu()
+@@ -731,15 +761,15 @@ fun ChatItemView(
+                 }
+                 is CIContent.RcvGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupInvitation -> {
+                   CIGroupInvitationView(cItem, c.groupInvitation, c.memberRole, joinGroup = joinGroup, chatIncognito = cInfo.incognito, groupChat = cInfo is ChatInfo.Group, showTimestamp = showTimestamp, timedMessagesTTL = cInfo.timedMessagesTTL)
+-                  DeleteItemMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvDirectEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupEventContent -> {
+                   when (c.rcvGroupEvent) {
+@@ -747,30 +777,30 @@ fun ChatItemView(
+                     is RcvGroupEvent.NewMemberPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupEventContent -> {
+                   when (c.sndGroupEvent) {
+                     is SndGroupEvent.UserPendingReview -> PendingReviewEventItemView()
+                     else -> EventItemView()
+                   }
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndConnEventContent -> {
+                   EventItemView()
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndChatFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, c.enabled.iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatPreference -> {
+                   val ct = if (cInfo is ChatInfo.Direct) cInfo.contact else null
+@@ -779,23 +809,23 @@ fun ChatItemView(
+                 }
+                 is CIContent.SndChatPreference -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, MaterialTheme.colors.secondary, icon = c.feature.icon, revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndGroupFeature -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, c.preference.enabled(c.memberRole_, (cInfo as? ChatInfo.Group)?.groupInfo?.membership).iconColor, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvChatFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.feature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.RcvGroupFeatureRejected -> {
+                   CIChatFeatureView(chatsCtx, cInfo, cItem, c.groupFeature, Color.Red, revealed = revealed, showMenu = showMenu)
+-                  MsgContentItemDropdownMenu()
++                  SpecialItemDropdownMenu()
+                 }
+                 is CIContent.SndModerated -> DeletedItem()
+                 is CIContent.RcvModerated -> DeletedItem()
+@@ -1498,6 +1528,10 @@ fun moderateMessagesAlertDialog(itemIds: List<Long>, questionText: String, delet
+ 
+ expect fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager)
+ 
++// Copies `text` verbatim instead of the chat item's own body (used when the copied text includes
++// more than the message, e.g. a quote header).
++expect fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String)
++
+ val previewDate = Instant.fromEpochSeconds(1_736_936_100)
+ 
+ fun previewDated(chatItem: ChatItem): ChatItem =
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt
+new file mode 100644
+index 000000000..358e72f81
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt
+@@ -0,0 +1,200 @@
++package chat.simplex.common.views.usersettings
++
++import SectionBottomSpacer
++import SectionDividerSpaced
++import SectionItemView
++import SectionTextFooter
++import SectionView
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.material.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.text.input.TextFieldValue
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import chat.simplex.common.model.*
++import chat.simplex.common.platform.*
++import chat.simplex.common.ui.theme.*
++import chat.simplex.common.views.chat.buildChatExportFiles
++import chat.simplex.common.views.helpers.*
++import TextIconSpaced
++import chat.simplex.res.*
++import dev.icerock.moko.resources.compose.painterResource
++import dev.icerock.moko.resources.compose.stringResource
++import kotlinx.coroutines.launch
++import java.time.LocalDate
++
++/**
++ * The chat history export page, opened from the settings. It picks the chats to export, the messages
++ * to keep (kind, direction, date range) and writes one TXT file per chat into a folder the user
++ * chooses. The text of every message is the same the multi-select copy produces, so an export and a
++ * copy never disagree.
++ *
++ * Spec: spec/services/chat-export.md
++ */
++@Composable
++fun ChatExportView(close: () -> Unit) {
++  val chatModel = chatModel
++  val scope = rememberCoroutineScope()
++  // read the snapshot list directly so a chat that appears or disappears while the page is open is
++  // reflected; `remember` would freeze the list at first composition
++  val chats = chatModel.chatsContext.chats.value.filter { !it.chatInfo.chatDeleted }
++  val selected = remember { mutableStateMapOf<String, ChatExportTarget>() }
++  var exportText by remember { mutableStateOf(true) }
++  var exportMedia by remember { mutableStateOf(true) }
++  var exportEvents by remember { mutableStateOf(true) }
++  var direction by remember { mutableStateOf<Boolean?>(null) }
++  var fromText by remember { mutableStateOf("") }
++  var untilText by remember { mutableStateOf("") }
++  var busy by remember { mutableStateOf<Pair<Int, Int>?>(null) }
++
++  val filter = ChatExportFilter(
++    textMessages = exportText,
++    mediaMessages = exportMedia,
++    events = exportEvents,
++    sentOnly = direction,
++    fromDate = parseExportDate(fromText),
++    untilDate = parseExportDate(untilText),
++  )
++  val invalidDate = (fromText.isNotBlank() && filter.fromDate == null) ||
++    (untilText.isNotBlank() && filter.untilDate == null)
++  val dateRangeInvalid = filter.fromDate != null && filter.untilDate != null && filter.fromDate > filter.untilDate
++
++  val ownName = chatModel.currentUser.value?.profile?.displayName
++
++  val dirLauncher = rememberExportDirLauncher { dir ->
++    if (dir != null) {
++      val targets = selected.values.toList()
++      scope.launch {
++        busy = 0 to targets.size
++        val files = buildChatExportFiles(targets, filter, ownName) { done, total -> busy = done to total }
++        val written = dir.writeAll(files)
++        busy = null
++        if (written > 0) {
++          showToast(String.format(generalGetString(MR.strings.chat_export_done), written))
++        } else {
++          showToast(generalGetString(MR.strings.chat_export_failed))
++        }
++      }
++    }
++  }
++
++  ColumnWithScrollBar {
++    AppBarTitle(stringResource(MR.strings.chat_export))
++
++    SectionView(stringResource(MR.strings.chat_export_chats)) {
++      if (chats.isEmpty()) {
++        SectionItemView {
++          Text(stringResource(MR.strings.chat_export_no_chats), color = MaterialTheme.colors.secondary)
++        }
++      }
++      for (chat in chats) {
++        val target = ChatExportTarget(chat.chatInfo, chat.remoteHostId)
++        val checked = selected.containsKey(chat.id)
++        SectionItemView {
++          Checkbox(checked, onCheckedChange = { on ->
++            if (on) selected[chat.id] = target else selected.remove(chat.id)
++          })
++          Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++          Text(
++            chat.chatInfo.chatViewName,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++          )
++          Spacer(Modifier.weight(1f))
++          Text(
++            chatKindLabel(chat.chatInfo),
++            color = MaterialTheme.colors.secondary,
++            style = MaterialTheme.typography.caption,
++          )
++        }
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_chats_footer))
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_content)) {
++      ExportToggle(stringResource(MR.strings.chat_export_text), exportText) { exportText = it }
++      ExportToggle(stringResource(MR.strings.chat_export_media), exportMedia) { exportMedia = it }
++      ExportToggle(stringResource(MR.strings.chat_export_events), exportEvents) { exportEvents = it }
++      SectionTextFooter(stringResource(MR.strings.chat_export_content_footer))
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_direction)) {
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_all), direction == null) { direction = null }
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_sent), direction == true) { direction = true }
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_received), direction == false) { direction = false }
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_date_range)) {
++      ExportDateField(stringResource(MR.strings.chat_export_from), fromText, invalidDate) { fromText = it }
++      ExportDateField(stringResource(MR.strings.chat_export_until), untilText, invalidDate) { untilText = it }
++      if (dateRangeInvalid) {
++        Text(
++          stringResource(MR.strings.chat_export_date_range_invalid),
++          color = MaterialTheme.colors.error,
++        )
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_date_range_footer))
++    }
++    SectionDividerSpaced()
++
++    val canExport = selected.isNotEmpty() && !invalidDate && !dateRangeInvalid && busy == null &&
++      (exportText || exportMedia || exportEvents)
++    SectionView {
++      SectionItemView(click = if (canExport) {
++        { withLongRunningApi { dirLauncher.launch("") } }
++      } else null) {
++        Icon(painterResource(MR.images.ic_download), null, tint = if (canExport) MaterialTheme.colors.primary else MaterialTheme.colors.secondary)
++        TextIconSpaced()
++        Text(
++          if (busy != null) String.format(generalGetString(MR.strings.chat_export_progress), busy?.first ?: 0, busy?.second ?: 0)
++          else stringResource(MR.strings.chat_export_start),
++          color = if (canExport) MaterialTheme.colors.primary else MaterialTheme.colors.secondary,
++        )
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_start_footer))
++    }
++
++    SectionBottomSpacer()
++  }
++}
++
++@Composable
++private fun ExportToggle(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
++  SectionItemView {
++    Checkbox(checked, onCheckedChange = onChange)
++    Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++    Text(text)
++  }
++}
++
++@Composable
++private fun ExportDirectionRow(text: String, selected: Boolean, onClick: () -> Unit) {
++  SectionItemView(click = onClick) {
++    RadioButton(selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colors.primary))
++    Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++    Text(text)
++  }
++}
++
++@Composable
++private fun ExportDateField(label: String, value: String, invalid: Boolean, onChange: (String) -> Unit) {
++  val state = remember { mutableStateOf(TextFieldValue(value)) }
++  SectionItemView {
++    Text(label, Modifier.width(120.dp))
++    DefaultBasicTextField(
++      modifier = Modifier.weight(1f),
++      state = state,
++      placeholder = { Text(stringResource(MR.strings.chat_export_date_placeholder), color = if (invalid) MaterialTheme.colors.error else MaterialTheme.colors.secondary) },
++      onValueChange = { v ->
++        state.value = v
++        onChange(v.text)
++      },
++    )
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+index ac93c714e..ebda6e5a1 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
+@@ -107,6 +107,7 @@ fun SettingsLayout(
+       SettingsActionItem(painterResource(MR.images.ic_help), stringResource(MR.strings.help_and_support), showSettingsModal { HelpAndSupportView(it, showModal, showCustomModal) })
+       DatabaseItem(encrypted, passphraseSaved, showSettingsModal { DatabaseView() }, stopped)
+       SettingsActionItem(painterResource(MR.images.ic_ios_share), stringResource(MR.strings.migrate_from_device_to_another_device), { withAuth(generalGetString(MR.strings.auth_open_migration_to_another_device), generalGetString(MR.strings.auth_log_in_using_credential)) { ModalManager.fullscreen.showCustomModal { close -> MigrateFromDeviceView(close) } } }, disabled = stopped)
++      SettingsActionItem(painterResource(MR.images.ic_download), stringResource(MR.strings.chat_export), showCustomModal { _, close -> ChatExportView(close) }, disabled = stopped)
+     }
+     SectionDividerSpaced()
+ 
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 82d17d0ae..ef9182a66 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -393,6 +393,12 @@
+   <string name="reply_verb">Reply</string>
+   <string name="share_verb">Share</string>
+   <string name="copy_verb">Copy</string>
++  <string name="copy_quote_with_author">[Quote: “%1$s”——%2$s]</string>
++  <string name="copy_quote">[Quote: “%1$s”]</string>
++  <string name="copy_image_placeholder">[image]</string>
++  <string name="copy_video_placeholder">[video]</string>
++  <string name="copy_voice_placeholder">[voice message]</string>
++  <string name="nothing_to_copy">Nothing to copy</string>
+   <string name="save_simplex_name_question">Save SimpleX name?</string>
+   <string name="get_simplex_name_beta">Get SimpleX name</string>
+   <string name="channel_simplex_name">Channel SimpleX name</string>
+@@ -808,6 +814,7 @@
+   <string name="no_details">no details</string>
+   <string name="add_contact">One-time invitation link</string>
+   <string name="copied">Copied to clipboard</string>
++  <string name="copy_selected_messages">Copy selected messages</string>
+ 
+   <!-- NewChatSheet -->
+   <string name="add_contact_or_create_group">Start new chat</string>
+@@ -3372,4 +3379,28 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
++  <string name="chat_export">Export chat history</string>
++  <string name="chat_export_chats">Chats to export</string>
++  <string name="chat_export_chats_footer">Each selected chat is written to its own TXT file, named after the chat.</string>
++  <string name="chat_export_no_chats">There are no chats to export.</string>
++  <string name="chat_export_content">Messages to include</string>
++  <string name="chat_export_text">Text messages</string>
++  <string name="chat_export_media">Media without a caption</string>
++  <string name="chat_export_events">Events and membership changes</string>
++  <string name="chat_export_content_footer">Text and media are exported the same way multi-select copy writes them.</string>
++  <string name="chat_export_direction">Direction</string>
++  <string name="chat_export_direction_all">All messages</string>
++  <string name="chat_export_direction_sent">Sent by me</string>
++  <string name="chat_export_direction_received">Received</string>
++  <string name="chat_export_date_range">Date range</string>
++  <string name="chat_export_from">From</string>
++  <string name="chat_export_until">Until</string>
++  <string name="chat_export_date_placeholder">yyyy/MM/dd, empty for no bound</string>
++  <string name="chat_export_date_range_invalid">The start date is after the end date.</string>
++  <string name="chat_export_date_range_footer">Dates apply to the send time and are inclusive. Leave empty to export all dates.</string>
++  <string name="chat_export_start">Choose folder and export</string>
++  <string name="chat_export_start_footer">The files are written into the chosen folder, one TXT per chat.</string>
++  <string name="chat_export_progress">Exporting %1$d of %2$d chats…</string>
++  <string name="chat_export_done">Exported %d chat(s).</string>
++  <string name="chat_export_failed">Could not export chat history.</string>
+ </resources>
+\ No newline at end of file
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 3d0674809..c9db3e755 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -314,6 +314,7 @@
+     <string name="alert_title_contact_connection_pending">联系人尚未连接！</string>
+     <string name="icon_descr_context">上下文图标</string>
+     <string name="copied">已复制到剪贴板</string>
++    <string name="copy_selected_messages">复制选中消息</string>
+     <string name="contact_connection_pending">连接中……</string>
+     <string name="create_group_link">创建群链接</string>
+     <string name="create_group">创建私密群</string>
+@@ -330,6 +331,12 @@
+     <string name="error_adding_members">添加成员错误</string>
+     <string name="hide_notification">隐藏</string>
+     <string name="copy_verb">复制</string>
++    <string name="copy_quote_with_author">[引用：“%1$s”——%2$s]</string>
++    <string name="copy_quote">[引用：“%1$s”]</string>
++    <string name="copy_image_placeholder">[图片]</string>
++    <string name="copy_video_placeholder">[视频]</string>
++    <string name="copy_voice_placeholder">[语音消息]</string>
++    <string name="nothing_to_copy">没有可复制的内容</string>
+     <string name="hide_verb">隐藏</string>
+     <string name="how_to">如何</string>
+     <string name="icon_descr_help">帮助</string>
+@@ -3013,4 +3020,28 @@
+     <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
+     <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
+     <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
++    <string name="chat_export">导出聊天记录</string>
++    <string name="chat_export_chats">要导出的会话</string>
++    <string name="chat_export_chats_footer">每个选中的会话会导出为一个 TXT 文件，文件名使用会话名。</string>
++    <string name="chat_export_no_chats">没有可以导出的会话。</string>
++    <string name="chat_export_content">包含的消息</string>
++    <string name="chat_export_text">文本消息</string>
++    <string name="chat_export_media">没有说明的多媒体</string>
++    <string name="chat_export_events">事件与成员变化</string>
++    <string name="chat_export_content_footer">文本与多媒体的导出结果与多选复制完全一致。</string>
++    <string name="chat_export_direction">方向</string>
++    <string name="chat_export_direction_all">全部消息</string>
++    <string name="chat_export_direction_sent">我发出的</string>
++    <string name="chat_export_direction_received">收到的</string>
++    <string name="chat_export_date_range">日期区间</string>
++    <string name="chat_export_from">从</string>
++    <string name="chat_export_until">到</string>
++    <string name="chat_export_date_placeholder">yyyy/MM/dd，留空表示不限</string>
++    <string name="chat_export_date_range_invalid">开始日期晚于结束日期。</string>
++    <string name="chat_export_date_range_footer">日期按发送时间筛选，包含首尾两天。留空表示不限日期。</string>
++    <string name="chat_export_start">选择文件夹并导出</string>
++    <string name="chat_export_start_footer">文件会写入所选文件夹，每个会话一个 TXT。</string>
++    <string name="chat_export_progress">正在导出第 %1$d 个，共 %2$d 个会话……</string>
++    <string name="chat_export_done">已导出 %d 个会话。</string>
++    <string name="chat_export_failed">导出聊天记录失败。</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt
+new file mode 100644
+index 000000000..ed3b05f68
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt
+@@ -0,0 +1,256 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.helpers.generalGetString
++import chat.simplex.res.*
++import kotlinx.datetime.Instant
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
++import java.time.LocalDate
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ChatExportTest {
++  private val ts = Instant.parse("2026-12-06T02:14:00Z")
++  private val zone = TimeZone.currentSystemDefault()
++
++  private fun localDate(instant: Instant): LocalDate {
++    val d = instant.toLocalDateTime(zone).date
++    return LocalDate.of(d.year, d.monthNumber, d.dayOfMonth)
++  }
++
++  private fun member(name: String, alias: String = ""): GroupMember =
++    GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = name, localAlias = alias)
++    )
++
++  private fun directInfo(alias: String = "", displayName: String = "Alice"): ChatInfo.Direct =
++    ChatInfo.Direct(
++      Contact.sampleData.copy(
++        profile = Contact.sampleData.profile.copy(displayName = displayName, localAlias = alias)
++      )
++    )
++
++  private fun groupInfo(welcome: String? = null): ChatInfo.Group {
++    val base = GroupInfo.sampleData
++    return ChatInfo.Group(
++      base.copy(groupProfile = base.groupProfile.copy(displayName = "Team", description = welcome)),
++      groupChatScope = null
++    )
++  }
++
++  private fun textMsg(id: Long = 1, text: String = "hi", ts: Instant = this.ts, dir: CIDirection = CIDirection.DirectRcv()): ChatItem =
++    ChatItem.getSampleData(id = id, dir = dir, ts = ts, text = text)
++
++  private fun imageMsg(id: Long = 2, caption: String = "", ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(id, ts, caption, CIStatus.RcvRead()),
++      content = CIContent.RcvMsgContent(MsgContent.MCImage(caption, image = "")),
++      quotedItem = null,
++      reactions = listOf(),
++      file = CIFile.getSample(fileName = "image.jpg")
++    )
++
++  private fun eventMsg(id: Long = 3, ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(id, ts, "connected", CIStatus.RcvRead()),
++      content = CIContent.RcvConnEventContent(RcvConnEvent.RatchetSync(RatchetSyncState.Required)),
++      quotedItem = null,
++      reactions = listOf(),
++      file = null
++    )
++
++  // --- kind classification ---
++
++  @Test
++  fun testTextMessageIsTextKind() {
++    assertEquals(ChatExportKind.TEXT, textMsg().exportKind())
++  }
++
++  @Test
++  fun testImageWithoutCaptionIsMediaKind() {
++    assertEquals(ChatExportKind.MEDIA, imageMsg(caption = "").exportKind())
++  }
++
++  @Test
++  fun testImageWithCaptionIsTextKind() {
++    assertEquals(ChatExportKind.TEXT, imageMsg(caption = "look").exportKind())
++  }
++
++  @Test
++  fun testEventIsEventKind() {
++    assertEquals(ChatExportKind.EVENT, eventMsg().exportKind())
++  }
++
++  // --- filters ---
++
++  @Test
++  fun testDefaultFilterKeepsEverything() {
++    val f = ChatExportFilter()
++    assertTrue(f.keepsEverything)
++    assertTrue(chatExportKeeps(textMsg(), f))
++    assertTrue(chatExportKeeps(imageMsg(), f))
++    assertTrue(chatExportKeeps(eventMsg(), f))
++  }
++
++  @Test
++  fun testKindFiltersAreIndependent() {
++    val onlyText = ChatExportFilter(mediaMessages = false, events = false)
++    assertTrue(chatExportKeeps(textMsg(), onlyText))
++    assertFalse(chatExportKeeps(imageMsg(), onlyText))
++    assertFalse(chatExportKeeps(eventMsg(), onlyText))
++
++    val onlyMedia = ChatExportFilter(textMessages = false, events = false)
++    assertTrue(chatExportKeeps(imageMsg(), onlyMedia))
++    assertFalse(chatExportKeeps(textMsg(), onlyMedia))
++  }
++
++  @Test
++  fun testSentDirectionFilter() {
++    val sent = textMsg(dir = CIDirection.DirectSnd())
++    val received = textMsg(dir = CIDirection.DirectRcv())
++    val onlySent = ChatExportFilter(sentOnly = true)
++    val onlyReceived = ChatExportFilter(sentOnly = false)
++    assertTrue(chatExportKeeps(sent, onlySent))
++    assertFalse(chatExportKeeps(received, onlySent))
++    assertTrue(chatExportKeeps(received, onlyReceived))
++    assertFalse(chatExportKeeps(sent, onlyReceived))
++  }
++
++  @Test
++  fun testDateRangeIsInclusiveAndUsesSendTime() {
++    val day = localDate(ts)
++    assertEquals(day, localDate(ts))
++    // bounds are inclusive on both ends
++    assertTrue(chatExportKeeps(textMsg(), ChatExportFilter(fromDate = day, untilDate = day)))
++    assertFalse(chatExportKeeps(textMsg(), ChatExportFilter(fromDate = day.plusDays(1))))
++    assertFalse(chatExportKeeps(textMsg(), ChatExportFilter(untilDate = day.minusDays(1))))
++  }
++
++  @Test
++  fun testDeletedMessagesAreDropped() {
++    val deleted = textMsg().copy(meta = textMsg().meta.copy(itemDeleted = CIDeleted.Deleted(null)))
++    assertFalse(chatExportKeeps(deleted, ChatExportFilter()))
++  }
++
++  @Test
++  fun testFiltersAreCombined() {
++    val sentText = textMsg(dir = CIDirection.DirectSnd())
++    val f = ChatExportFilter(sentOnly = true, fromDate = localDate(ts))
++    assertTrue(chatExportKeeps(sentText, f))
++    assertFalse(chatExportKeeps(textMsg(dir = CIDirection.DirectRcv()), f))
++  }
++
++  // --- file naming ---
++
++  @Test
++  fun testFileNameUsesTheChatName() {
++    assertEquals("Alice.txt", chatExportFileName(directInfo()))
++    assertEquals("Team.txt", chatExportFileName(groupInfo()))
++  }
++
++  @Test
++  fun testFileNameReplacesPathSeparatorsAndWindowsChars() {
++    val info = directInfo(displayName = "a/b:c*d?e\"f<g>h|i")
++    assertEquals("a_b_c_d_e_f_g_h_i.txt", chatExportFileName(info))
++  }
++
++  @Test
++  fun testBlankNameFallsBackToChat() {
++    assertEquals("chat.txt", chatExportFileName(directInfo(displayName = "   ")))
++  }
++
++  @Test
++  fun testDuplicateNamesGetNumbers() {
++    val a = directInfo(displayName = "Same")
++    val b = directInfo(displayName = "Same")
++    val c = directInfo(displayName = "Other")
++    assertEquals(listOf("Same.txt", "Same (2).txt", "Other.txt"), uniqueExportFileNames(listOf(a, b, c)))
++  }
++
++  // --- date parsing ---
++
++  @Test
++  fun testParseExportDate() {
++    assertEquals(LocalDate.of(2026, 12, 6), parseExportDate("2026/12/06"))
++    assertEquals(LocalDate.of(2026, 12, 6), parseExportDate("2026-12-06"))
++    assertNull(parseExportDate("  "))
++    assertNull(parseExportDate("2026/13/40"))
++    assertNull(parseExportDate("yesterday"))
++  }
++
++  // --- text format ---
++
++  @Test
++  fun testHeaderCarriesTheSampleFields() {
++    val header = chatExportHeader(directInfo(), "Jimmy", version = "7.1.10(181)", forkName = "Jim")
++    val lines = header.lines()
++    assertEquals("SimpleX Chat", lines[0])
++    assertEquals("Fork: Jim", lines[1])
++    assertEquals("Ver: 7.1.10(181)", lines[2])
++    assertEquals("User: Jimmy", lines[3])
++    assertEquals("Contact: Alice", lines[4])
++    assertEquals("Introduction: (None)", lines[5])
++    assertEquals("E2EE: Quantum resistant", lines[6])
++  }
++
++  @Test
++  fun testHeaderUsesKindLabelPerChatType() {
++    assertTrue(chatExportHeader(groupInfo(), "Me").contains("Group: Team"))
++    assertTrue(chatExportHeader(ChatInfo.Local.sampleData, "Me").contains("Note: "))
++  }
++
++  @Test
++  fun testWelcomeMessageIsTheGroupDescription() {
++    assertEquals("Welcome here", chatExportWelcome(groupInfo(welcome = "Welcome here")))
++    assertEquals("(None)", chatExportWelcome(groupInfo(welcome = null)))
++    assertEquals("(None)", chatExportWelcome(directInfo()))
++  }
++
++  @Test
++  fun testExportTextFollowsTheSampleLayout() {
++    val text = chatExportText(
++      directInfo(displayName = "Alice"), listOf(textMsg(text = "hello")), "Jimmy", ChatExportFilter(),
++      timeText = { "2026/12/06 10:14" }, version = "7.1.10(181)", forkName = "Jim",
++    )
++    // the header, then the welcome section, then the log marker, then the message as copy renders it
++    assertTrue(text.startsWith("SimpleX Chat\nFork: Jim\nVer: 7.1.10(181)\nUser: Jimmy\nContact: Alice\n"))
++    assertTrue(text.contains("\n\n---Welcome-Msg---\n\n(None)\n\n---Chat-Log-Export---\n\n"))
++    assertTrue(text.contains("Alice, 2026/12/06 10:14\nhello"))
++  }
++
++  @Test
++  fun testExportTextAppliesTheFilter() {
++    val items = listOf(textMsg(id = 1, text = "keep"), eventMsg(id = 2))
++    val text = chatExportText(
++      directInfo(), items, "Jimmy", ChatExportFilter(events = false),
++      timeText = { "T" }, version = "v", forkName = "f",
++    )
++    assertTrue(text.contains("keep"))
++    assertFalse(text.contains(generalGetString(MR.strings.conn_event_ratchet_sync_required)))
++  }
++
++  @Test
++  fun testExportTextOfAnEmptySelectionHasNoTrailingBody() {
++    val text = chatExportText(
++      directInfo(), emptyList(), "Jimmy", ChatExportFilter(),
++      timeText = { "T" }, version = "v", forkName = "f",
++    )
++    assertTrue(text.endsWith("---Chat-Log-Export---\n"))
++  }
++
++  @Test
++  fun testExportKeepsConversationOrder() {
++    val first = textMsg(id = 1, text = "one")
++    val second = textMsg(id = 2, text = "two")
++    val kept = chatItemsToExport(listOf(first, second), ChatExportFilter())
++    assertEquals(listOf(1L, 2L), kept.map { it.id })
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+new file mode 100644
+index 000000000..78908ca0a
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt
+@@ -0,0 +1,298 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.helpers.generalGetString
++import chat.simplex.res.*
++import kotlinx.datetime.Clock
++import kotlinx.datetime.Instant
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class SelectedMessagesCopyTest {
++  private val ts = Instant.parse("2026-10-28T02:30:00Z")
++
++  // a deterministic timestamp renderer, the real one is localized and time-zone dependent
++  private val timeText: (Instant) -> String = { "T(${it.toEpochMilliseconds()})" }
++
++  private val renderedTs = "T(${ts.toEpochMilliseconds()})"
++
++  private fun member(displayName: String, alias: String = ""): GroupMember =
++    GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = displayName, localAlias = alias)
++    )
++
++  private fun directInfo(alias: String = "", displayName: String = "Alice"): ChatInfo.Direct =
++    ChatInfo.Direct(
++      Contact.sampleData.copy(
++        profile = Contact.sampleData.profile.copy(displayName = displayName, localAlias = alias)
++      )
++    )
++
++  private fun groupInfo(): ChatInfo.Group = ChatInfo.Group(GroupInfo.sampleData, groupChatScope = null)
++
++  private fun groupRcv(text: String, sender: GroupMember, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(sender), ts = ts, text = text)
++
++  private fun directRcv(text: String, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), ts = ts, text = text)
++
++  private fun snd(text: String, ts: Instant = this.ts): ChatItem =
++    ChatItem.getSampleData(id = 1, dir = CIDirection.DirectSnd(), ts = ts, text = text)
++
++  @Test
++  fun testGroupMessageUsesLocalAlias() {
++    val ci = groupRcv("hello", member("Alice", alias = "Ali"))
++    assertEquals("Ali, $renderedTs\nhello", chatItemToText(ci, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testGroupMessageWithoutAliasUsesProfileName() {
++    val ci = groupRcv("hello", member("Alice"))
++    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testDirectMessageUsesContactAlias() {
++    val ci = directRcv("hi")
++    assertEquals("Ali, $renderedTs\nhi", chatItemToText(ci, directInfo(alias = "Ali"), "Me", timeText))
++  }
++
++  @Test
++  fun testDirectMessageWithoutAliasUsesContactName() {
++    val ci = directRcv("hi")
++    assertEquals("Alice, $renderedTs\nhi", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnDirectMessageUsesOwnName() {
++    assertEquals("Me, $renderedTs\nhi", chatItemToText(snd("hi"), directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnGroupMessageUsesOwnMemberNameOfThatGroup() {
++    // the per-group profile name wins over the main profile name, because that is what the chat shows
++    assertEquals("alice, $renderedTs\nhi", chatItemToText(sndFor(1, "hi"), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testOwnGroupMessageFallsBackToOwnNameWithoutMembership() {
++    val membershipWithoutName = GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = "")
++    )
++    val groupWithoutName = ChatInfo.Group(GroupInfo.sampleData.copy(membership = membershipWithoutName), null)
++    assertEquals("Me, $renderedTs\nhi", chatItemToText(sndFor(1, "hi"), groupWithoutName, "Me", timeText))
++  }
++
++  @Test
++  fun testNoteMessageUsesOwnName() {
++    val note = ChatItem.getSampleData(id = 1, dir = CIDirection.LocalSnd(), ts = ts, text = "note")
++    assertEquals("Me, $renderedTs\nnote", chatItemToText(note, ChatInfo.Local.sampleData, "Me", timeText))
++  }
++
++  @Test
++  fun testSendTimeIsUsedNotReceiveTime() {
++    // createdAt is the receive time, itemTs is the send time
++    val ci = groupRcv("hello", member("Alice", alias = "Ali")).copy(
++      meta = groupRcv("hello", member("Alice")).meta.copy(
++        itemTs = ts,
++        createdAt = Instant.parse("2027-01-01T00:00:00Z")
++      )
++    )
++    assertTrue(chatItemToText(ci, groupInfo(), "Me", timeText).contains(renderedTs))
++    assertFalse(chatItemToText(ci, groupInfo(), "Me", timeText).contains("T(1798761600000)"))
++  }
++
++  @Test
++  fun testSeveralMessagesAreSeparatedByABlankLineInConversationOrder() {
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = sndFor(3, "three")
++    val text = chatItemsToText(listOf(first, second, third), groupInfo(), "Me", timeText)
++    assertEquals("Alice, $renderedTs\none\n\nBob, $renderedTs\ntwo\n\nalice, $renderedTs\nthree", text)
++  }
++
++  private fun sndFor(id: Long, text: String): ChatItem =
++    ChatItem.getSampleData(id = id, dir = CIDirection.GroupSnd(), ts = ts, text = text)
++
++  @Test
++  fun testDeletedMessageIsSkipped() {
++    val alive = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "alive")
++    val deleted = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "dead", itemDeleted = CIDeleted.Deleted(null))
++    assertEquals("Alice, $renderedTs\nalive", chatItemsToText(listOf(alive, deleted), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testFileMessageIsCopiedAsItsName() {
++    val ci = ChatItem.getFileMsgContentSample(id = 1, fileName = "report.pdf")
++    assertEquals("Alice, ${getTimestampTextOf(ci)}\nreport.pdf", chatItemToText(ci, directInfo(), "Me", { getTimestampTextOf(ci) }))
++  }
++
++  private fun getTimestampTextOf(ci: ChatItem): String = "T(${ci.meta.itemTs.toEpochMilliseconds()})"
++
++  @Test
++  fun testEmptySelectionIsEmptyText() {
++    assertEquals("", chatItemsToText(emptyList(), groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testCanCopyChatItem() {
++    assertTrue(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv())))
++    assertFalse(canCopyChatItem(ChatItem.getSampleData(dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))))
++    // a special item yields the description the chat shows, so it is copyable too
++    assertTrue(canCopyChatItem(connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))))
++    assertFalse(canCopyChatItem(ChatItem.getSampleData(id = ChatItem.TEMP_LIVE_CHAT_ITEM_ID, dir = CIDirection.DirectRcv(), itemLive = true)))
++  }
++
++  // --- special items: events, features, media without text ---
++
++  private fun eventCi(id: Long = 1, dir: CIDirection = CIDirection.DirectRcv(), content: CIContent, ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = dir,
++      meta = CIMeta.getSample(id, ts, content.text, CIStatus.RcvRead()),
++      content = content,
++      quotedItem = null,
++      reactions = listOf(),
++      file = null
++    )
++
++  private fun connEventCi(event: RcvConnEvent, ts: Instant = this.ts): ChatItem =
++    eventCi(content = CIContent.RcvConnEventContent(event), ts = ts)
++
++  private fun groupEventCi(event: RcvGroupEvent, sender: GroupMember, id: Long = 1): ChatItem =
++    eventCi(id = id, dir = CIDirection.GroupRcv(sender), content = CIContent.RcvGroupEventContent(event))
++
++  @Test
++  fun testConnectionEventIsCopiedWithTimeOnly() {
++    // an own event has no sender in the chat, the copy must not invent one
++    val ci = connEventCi(RcvConnEvent.RatchetSync(RatchetSyncState.Required))
++    val text = chatItemToText(ci, directInfo(), "Me", timeText)
++    assertEquals("$renderedTs\n${generalGetString(MR.strings.conn_event_ratchet_sync_required)}", text)
++  }
++
++  @Test
++  fun testGroupEventKeepsTheMemberNameTheChatShows() {
++    // "已连接" / "Connected" alone says nothing, the chat prefixes the member name
++    val ci = groupEventCi(RcvGroupEvent.MemberConnected(), member("Alice", alias = "Ali"))
++    val text = chatItemToText(ci, groupInfo(), "Me", timeText)
++    assertEquals("$renderedTs\nAli ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testSpecialItemInSelectionNoLongerBlocksTheOthers() {
++    // the bug: one non-message item used to disable the whole copy action
++    val message = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "hello")
++    val event = groupEventCi(RcvGroupEvent.MemberConnected(), member("Bob", alias = "Bob"), id = 2)
++    val text = copyItemsText(listOf(message, event), setOf(1L, 2L), groupInfo(), "Me", timeText)
++    assertEquals("Alice, $renderedTs\nhello\n\n$renderedTs\nBob ${generalGetString(MR.strings.rcv_group_event_member_connected)}", text)
++  }
++
++  @Test
++  fun testImageWithoutCaptionIsCopiedAsPlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testImageWithCaptionKeepsTheCaptionUnderThePlaceholder() {
++    val ci = fileCi(MsgContent.MCImage("look at this", image = "data"))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_image_placeholder)}\nlook at this", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testVideoAndVoicePlaceholders() {
++    val video = fileCi(MsgContent.MCVideo("", image = "data", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_video_placeholder)}", chatItemToText(video, directInfo(), "Me", timeText))
++    val voice = fileCi(MsgContent.MCVoice("", duration = 10))
++    assertEquals("Alice, $renderedTs\n${generalGetString(MR.strings.copy_voice_placeholder)}", chatItemToText(voice, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testTextMessageIsCopiedExactlyAsBefore() {
++    val ci = directRcv("hello")
++    assertEquals("Alice, $renderedTs\nhello", chatItemToText(ci, directInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testNothingToCopyTextIsEmpty() {
++    // a selection of deleted items yields nothing, the view shows a toast for it
++    val deleted = ChatItem.getSampleData(id = 1, dir = CIDirection.DirectRcv(), itemDeleted = CIDeleted.Deleted(null))
++    assertEquals("", copyItemsText(listOf(deleted), setOf(1L), directInfo(), "Me", timeText))
++  }
++
++  private fun fileCi(mc: MsgContent): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(1, ts, mc.text, CIStatus.RcvRead()),
++      content = CIContent.RcvMsgContent(mc),
++      quotedItem = null,
++      reactions = listOf(),
++      file = CIFile.getSample(fileName = "file.bin", fileSize = 100, fileStatus = CIFileStatus.RcvComplete)
++    )
++
++  @Test
++  fun testSelectionKeepsTheOldestFirstOrderOfChatItems() {
++    // ChatsContext.chatItems is stored oldest first, the selection must not reorder it
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = ChatItem.getSampleData(id = 3, dir = CIDirection.GroupRcv(member("Carol")), ts = ts, text = "three")
++    val selected = setOf(1L, 2L, 3L)
++    val ordered = selectedChatItemsInOrder(listOf(first, second, third), selected)
++    assertEquals(listOf(1L, 2L, 3L), ordered.map { it.id })
++    assertEquals("Alice, $renderedTs\none\n\nBob, $renderedTs\ntwo\n\nCarol, $renderedTs\nthree", chatItemsToText(ordered, groupInfo(), "Me", timeText))
++  }
++
++  @Test
++  fun testSelectionSkipsUnselectedItemsAndKeepsOrder() {
++    val first = ChatItem.getSampleData(id = 1, dir = CIDirection.GroupRcv(member("Alice")), ts = ts, text = "one")
++    val second = ChatItem.getSampleData(id = 2, dir = CIDirection.GroupRcv(member("Bob")), ts = ts, text = "two")
++    val third = ChatItem.getSampleData(id = 3, dir = CIDirection.GroupRcv(member("Carol")), ts = ts, text = "three")
++    // a Set has no order of its own, the result follows the list, so the oldest selected message comes first
++    assertEquals(listOf(1L, 3L), selectedChatItemsInOrder(listOf(first, second, third), setOf(3L, 1L)).map { it.id })
++    assertEquals(emptyList(), selectedChatItemsInOrder(listOf(first, second, third), emptySet()))
++  }
++
++  @Test
++  fun testAbsoluteTimestampText() {
++    val t = Instant.parse("2026-12-06T02:14:00Z")
++    val tz = TimeZone.currentSystemDefault()
++    val local = t.toLocalDateTime(tz)
++    val expected24 = "%04d/%02d/%02d %02d:%02d".format(local.year, local.monthNumber, local.dayOfMonth, local.hour, local.minute)
++    assertEquals(expected24, absoluteTimestampText(t, use24Hour = true))
++    val hour12 = when (local.hour % 12) { 0 -> 12; else -> local.hour % 12 }
++    val expected12 = "%04d/%02d/%02d %d:%02d ".format(local.year, local.monthNumber, local.dayOfMonth, hour12, local.minute) +
++      java.time.LocalDateTime.of(local.year, local.monthNumber, local.dayOfMonth, local.hour, local.minute)
++        .format(java.time.format.DateTimeFormatter.ofPattern("a", java.util.Locale.getDefault()))
++    assertEquals(expected12, absoluteTimestampText(t, use24Hour = false))
++  }
++
++  @Test
++  fun testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages() {
++    val now = Clock.System.now()
++    val old = Instant.parse("2024-03-09T01:05:00Z")
++    val recentText = absoluteTimestampText(now, use24Hour = true)
++    val oldText = absoluteTimestampText(old, use24Hour = true)
++    val regex = Regex("\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}")
++    assertTrue(regex.matches(recentText), recentText)
++    assertTrue(regex.matches(oldText), oldText)
++    assertTrue(oldText.startsWith("2024/"), oldText)
++  }
++
++  @Test
++  fun testSenderNameForOwnAndReceivedItems() {
++    val chatInfo = directInfo(alias = "Ali")
++    assertEquals("Me", ciSenderName(snd("hi"), chatInfo, "Me"))
++    assertEquals("Me", ciSenderName(ChatItem.getSampleData(dir = CIDirection.LocalSnd(), text = "note"), chatInfo, "Me"))
++    assertEquals("Me", ciSenderName(ChatItem.getSampleData(dir = CIDirection.LocalRcv(), text = "note"), chatInfo, "Me"))
++    assertEquals("Ali", ciSenderName(directRcv("hi"), chatInfo, "Me"))
++    assertEquals("alice", ciSenderName(sndFor(1, "hi"), groupInfo(), "Me"))
++    // channel posts and other system-like directions have no sender name
++    assertNull(ciSenderName(ChatItem.getSampleData(dir = CIDirection.ChannelRcv(), text = "post"), chatInfo, "Me"))
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
+index 970876c7d..47cb3daef 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
+@@ -120,3 +120,39 @@ internal fun saveDialogFileName(name: String): String = name.trimStart('.', '<')
+ 
+ actual fun URI.inputStream(): InputStream? = toFile().inputStream()
+ actual fun URI.outputStream(): OutputStream = toFile().outputStream()
++
++actual class ExportDir actual constructor() {
++  var dir: File? = null
++
++  actual fun writeAll(files: List<Pair<String, String>>): Int {
++    val d = dir ?: return 0
++    if (!d.isDirectory) return 0
++    var written = 0
++    for ((name, text) in files) {
++      try {
++        File(d, name).writeText(text, Charsets.UTF_8)
++        written++
++      } catch (e: Throwable) {
++        Log.e(TAG, "ExportDir.writeAll failed for $name: ${e.stackTraceToString()}")
++      }
++    }
++    return written
++  }
++}
++
++actual class ExportDirLauncher actual constructor() {
++  lateinit var onResult: (ExportDir?) -> Unit
++
++  constructor(onResult: (ExportDir?) -> Unit) : this() {
++    this.onResult = onResult
++  }
++
++  actual suspend fun launch(input: String) {
++    val res = simplexWindowState.saveDialog.awaitResult(DialogParams(filename = null))
++    onResult(res?.takeIf { it.isDirectory }?.let { f -> ExportDir().also { it.dir = f } })
++  }
++}
++
++@Composable
++actual fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher =
++  remember { ExportDirLauncher(onResult) }
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
+index 997100246..b1d87815f 100644
+--- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
+@@ -69,3 +69,8 @@ actual fun copyItemToClipboard(cItem: ChatItem, clipboard: ClipboardManager) = w
+   }
+   showToast(MR.strings.copied.localized())
+ }.run {}
++
++actual fun copyTextToClipboard(cItem: ChatItem, clipboard: ClipboardManager, text: String) = withLongRunningApi(slow = 600_000) {
++  clipboard.setText(AnnotatedString(text))
++  showToast(MR.strings.copied.localized())
++}.run {}
+diff --git a/apps/multiplatform/plans/2026-12-21-chat-history-export.md b/apps/multiplatform/plans/2026-12-21-chat-history-export.md
+new file mode 100644
+index 000000000..57d758c0e
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-21-chat-history-export.md
+@@ -0,0 +1,46 @@
++# Chat history export to TXT
++
++## Goal
++
++Add a chat history export to the settings: a page to pick chats and filters, then one TXT file per chat
++written into a chosen folder, with the same message text multi-select copy produces.
++
++## Decisions taken with the user
++
++- **Several chats per export, one file per chat.** The user asked for multiple chats but each chat in
++  its own file, chosen by picking a folder, with the file named after the chat.
++- **Both platforms pick a folder.** Android gets Storage Access Framework directory access rather than
++  the one-document-per-save dialog, so both platforms behave the same.
++- **File name is the chat name alone.**
++- **Filters: kind (checkbox), direction (radio), date range (two optional dates, inclusive).**
++- **Format follows the sample at `SxC-Jim_ChatLogExport_<chat>.txt`** the user provided: a header with
++  `SimpleX Chat / Fork / Ver / User / <kind>: <chat> / Introduction / E2EE`, a `---Welcome-Msg---`
++  section, then `---Chat-Log-Export---` and the messages as "sender, time" over the body.
++
++## Implementation
++
++1. `model/ChatExport.kt` — pure functions: `ChatExportFilter`, `ChatExportTarget`,
++   `ChatItem.exportKind()`, `chatExportKeeps()`, `chatItemsToExport()`, `chatExportText()`,
++   `chatExportHeader()`, `chatExportWelcome()`, `chatName()`, `chatExportFileName()`,
++   `uniqueExportFileNames()`, `parseExportDate()`, `exportTimeText()`.
++2. `views/chat/ChatHistoryExport.kt` — `loadFullChatHistory()` pages with `Initial` then `Before`,
++   reverses and de-duplicates; `buildChatExportFiles()` turns a selection into `(name, text)` pairs.
++3. `platform/Files.kt` + actuals — `ExportDir` and `ExportDirLauncher` with
++   `rememberExportDirLauncher`: desktop folder chooser writing plain files, Android
++   `OpenDocumentTree` + `DocumentsContract.createDocument`.
++4. `views/usersettings/ChatExportView.kt` — the page; entry in the settings "Chat list" section.
++5. Strings in `moko-resources/{base,zh-rCN}/strings.xml`; test in `ChatExportTest.kt`.
++
++## Test plan
++
++- `ChatExportTest`: kind classification, every filter dimension and their combination, inclusive date
++  bounds, deleted items, file naming (separators, Windows characters, blank, duplicates), date parsing,
++  header fields, welcome message, full text layout, filter applied to the text, empty selection.
++- Compile `:common:compileKotlinDesktop` and `:common:compileDebugKotlinAndroid`.
++- Run `:common:desktopTest`.
++
++## Limits
++
++- The export is a snapshot: it does not download files or media, and an event row exports as the copy
++  renders it.
++- Native core is untouched, and no `AppSettings` field is added.
+diff --git a/apps/multiplatform/spec/services/chat-export.md b/apps/multiplatform/spec/services/chat-export.md
+new file mode 100644
+index 000000000..8b768f20e
+--- /dev/null
++++ b/apps/multiplatform/spec/services/chat-export.md
+@@ -0,0 +1,103 @@
++# Chat history export (TXT)
++
++Exporting chat history writes one plain-text file per selected chat into a folder the user chooses.
++The message text is produced by the same formatters the multi-select copy uses, so an exported
++conversation and a copied selection never disagree.
++
++## Scope
++
++- Client only: every message comes from `apiGetChat` pages already available through the Core. No
++  new Core command, no protocol change, no `AppSettings` field.
++- One file per chat, named after the chat. A selected set of chats produces a set of `*.txt` files.
++- The export is a snapshot of the messages the model can load; it does not download files or media.
++
++## Entry point
++
++Settings → *Chat list* section → **Export chat history** (`SettingsView.kt`). The page is a modal
++(`ChatExportView.kt`), so it can be opened while a chat is running and it keeps the chat list intact.
++
++## Filters
++
++`ChatExportFilter` (in `model/ChatExport.kt`) applies every selected condition:
++
++| Field | Meaning |
++|---|---|
++| `textMessages` | Text, links, and attachments that carry a caption |
++| `mediaMessages` | Attachments without a caption: image, video, voice, file (exported as the copy placeholders) |
++| `events` | Centred event rows: membership, profile, group feature/preference changes, calls, invitations |
++| `sentOnly` | `null` keeps both directions; `true` keeps sent, `false` keeps received |
++| `fromDate` / `untilDate` | Inclusive bounds on the send time (`meta.itemTs`), `null` means unbounded |
++
++A message is exported when it matches all of them. Deleted items are always dropped, because the copy
++skips them too and an export must not contain tombstones.
++
++The kind of a message is decided once (`ChatItem.exportKind()`): an event row is `EVENT`, an
++attachment without a caption is `MEDIA`, and anything else that yields text is `TEXT`.
++
++## Loading the full history
++
++`loadFullChatHistory` (`views/chat/ChatHistoryExport.kt`) pages through `apiGetChat`:
++
++1. The first page is `ChatPagination.Initial(EXPORT_PAGE_SIZE)`, the page size the chat view preloads.
++2. Each further page asks for `ChatPagination.Before(oldestLoadedId, EXPORT_PAGE_SIZE)`, so the loader
++   walks towards the beginning of the conversation.
++3. Pages arrive newest-first, so they are reversed and de-duplicated by item id; a page that yields no
++   new messages ends the loop, and a page counter guards against a misbehaving Core.
++
++A chat that disappeared meanwhile yields an empty list, and one failing chat does not stop the others.
++
++## Format
++
++The layout follows the sample the user provided:
++
++```
++SimpleX Chat
++Fork: Jim
++Ver: 7.1.10(181)
++User: <own profile name>
++Group: <chat name>            (Contact / Note for direct chats and notes)
++Introduction: <chat description or (None)>
++E2EE: Quantum resistant
++
++---Welcome-Msg---
++
++<group description or (None)>
++
++---Chat-Log-Export---
++
++<sender, yyyy/MM/dd HH:mm>
++<body>
++```
++
++- The metadata lines come from the app version (`appVersionInfo`) and the chat itself, so the file
++  records which build and which peer it belongs to.
++- The welcome message is the group description — the field the group info page edits. Direct chats and
++  notes have none and render `(None)`.
++- Each message is rendered by `chatItemToText`, the copy formatter: the sender name (local alias
++  first), the absolute send time (`preferredAbsoluteTimestampText`, `yyyy/MM/dd HH:mm`, 12/24-hour
++  following the time-format setting), then `ciTextWithQuote` — the quote line when the message replies
++  to one, then the body. This keeps the export identical to multi-select copy.
++- Messages are separated by an empty line and follow conversation order, oldest first.
++
++## File naming
++
++`chatExportFileName` uses the chat name alone (local alias first, falling back to the display name),
++not `chatViewName` — that one appends ` / full name` for the chat list and would leak a slash.
++Path separators and the characters Windows rejects (`: * ? " < > |`) become `_`, control characters
++become `_`, a blank name becomes `chat`, and the extension is `.txt`. `uniqueExportFileNames` appends
++` (2)`, ` (3)`, … to a repeated name inside one export, so a single exported chat keeps the plain name.
++
++## Writing the files
++
++`ExportDir` is the platform contract; `rememberExportDirLauncher` picks the folder:
++
++- **Desktop** (`Files.desktop.kt`): the save dialog is opened with no filename, which makes it a folder
++  chooser; each file is written with `File(dir, name).writeText(..., UTF_8)`.
++- **Android** (`Files.android.kt`): `ActivityResultContracts.OpenDocumentTree` returns a tree uri and
++  the export asks for persistent write permission for it. Each file is created with
++  `DocumentsContract.createDocument(contentResolver, parentUri, "text/plain", name)` and written through
++  `contentResolver.openOutputStream`. `DocumentsContract` is part of the platform, so no extra
++  dependency is added.
++
++`ExportDir.writeAll` returns how many files were written; the page reports the count, and a zero means
++the export failed (the folder was not writable or every chat failed to load).

@@ -137,3 +137,40 @@ internal fun saveDialogFileName(name: String): String = name.trimStart('.', '<')
 
 actual fun URI.inputStream(): InputStream? = toFile().inputStream()
 actual fun URI.outputStream(): OutputStream = toFile().outputStream()
+
+actual class ExportDir actual constructor() {
+  var dir: File? = null
+
+  actual fun writeAll(files: List<Pair<String, String>>): Int {
+    val d = dir ?: return 0
+    if (!d.isDirectory) return 0
+    var written = 0
+    for ((name, text) in files) {
+      try {
+        File(d, name).writeText(text, Charsets.UTF_8)
+        written++
+      } catch (e: Throwable) {
+        Log.e(TAG, "ExportDir.writeAll failed for $name: ${e.stackTraceToString()}")
+      }
+    }
+    return written
+  }
+}
+
+actual class ExportDirLauncher actual constructor() {
+  lateinit var onResult: (ExportDir?) -> Unit
+
+  constructor(onResult: (ExportDir?) -> Unit) : this() {
+    this.onResult = onResult
+  }
+
+  actual suspend fun launch(input: String) {
+    // The save dialog only picks folders when no filename is given; a folder is the answer itself.
+    val res = simplexWindowState.saveDialog.awaitResult(DialogParams(filename = null))
+    onResult(res?.takeIf { it.isDirectory }?.let { f -> ExportDir().also { it.dir = f } })
+  }
+}
+
+@Composable
+actual fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher =
+  remember { ExportDirLauncher(onResult) }

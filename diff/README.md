@@ -49,6 +49,7 @@ git apply /path/to/diff/network-status-dot.patch
 | [`rainbow-theme.patch`](rainbow-theme.patch) | 自定义主题颜色的彩虹模式（含变速、聊天颜色、文字彩虹、低性能模式与聊天页刷新修复） |
 | [`message-preview.patch`](message-preview.patch) | 发送键旁的消息预览（渲染发送后效果） |
 | [`copy-with-quote.patch`](copy-with-quote.patch) | 复制消息时带上引用内容 |
+| [`chat-export.patch`](chat-export.patch) | 聊天记录导出为 TXT（设置页入口，多会话多选、类型/方向/日期筛选，按会话导出文件；含其依赖的复制格式化函数） |
 | [`in-app-chat-translation.patch`](in-app-chat-translation.patch) | 应用内聊天翻译（右键/输入框/自动翻译、多服务商、语言方向与布局修复） |
 | [`desktop-packaging-native-core.patch`](desktop-packaging-native-core.patch) | 桌面分发包打包原生核心库，修复启动 UnsatisfiedLinkError 与按版本安装 |
 | [`android-core-libs-per-version.patch`](android-core-libs-per-version.patch) | 安卓核心库按版本安装，修复 7.1.2 链接失败 |

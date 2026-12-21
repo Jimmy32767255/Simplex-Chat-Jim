@@ -95,6 +95,7 @@ Common Module (commonMain)
 | Navigation | [spec/client/navigation.md](client/navigation.md) | App screen routing, onboarding, settings, new chat flows |
 | Calls | [spec/services/calls.md](services/calls.md) | WebRTC call lifecycle, signaling, platform-specific call views |
 | Files | [spec/services/files.md](services/files.md) | File transfer (SMP inline / XFTP), CryptoFile encryption, platform file paths |
+| Chat export | [spec/services/chat-export.md](services/chat-export.md) | Chat history export to one TXT file per chat: filters, full-history pagination, file format and naming, platform folder writing |
 | Notifications | [spec/services/notifications.md](services/notifications.md) | NtfManager, SimplexService, notification channels, background delivery |
 | Theme | [spec/services/theme.md](services/theme.md) | ThemeManager, color system, wallpapers, per-user overrides |
 
@@ -105,7 +106,7 @@ Common Module (commonMain)
 | Category | Path | Topic |
 |---|---|---|
 | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
-| Concepts | [product/concepts.md](../product/concepts.md) | 50 product concepts (PC1-PC50) mapped to docs + source |
+| Concepts | [product/concepts.md](../product/concepts.md) | 51 product concepts (PC1-PC51) mapped to docs + source |
 | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
 | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
 | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |

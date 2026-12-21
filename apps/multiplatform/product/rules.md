@@ -28,6 +28,7 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 20. [Desktop Storage Folders (RULE-32)](#20-desktop-storage-folders)
 21. [Destroy All Data (RULE-33)](#21-destroy-all-data)
 22. [Interface Font (RULE-34)](#22-interface-font)
+23. [Chat History Export (RULE-35)](#23-chat-history-export)
 
 ---
 
@@ -943,3 +944,49 @@ Enforcement:
 - `common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`
   (`interfaceTypeface`)
 - Test: `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt`
+
+---
+
+## 23. Chat History Export
+
+### RULE-35: The Export Writes What a Copy Shows, One File per Chat
+
+The export writes a plain-text file per selected chat into a folder the user chooses:
+
+1. **One file per chat, named after the chat.** The name is the chat name alone (local alias first),
+   never `chatViewName`, which appends ` / full name` for the chat list and would put a slash into a
+   file name. Path separators and the characters Windows rejects (`: * ? " < > |`) MUST become `_`;
+   a blank name falls back to `chat`; a repeated name in the same export gets ` (2)`, ` (3)`, … so a
+   single exported chat always keeps the plain name.
+
+2. **The body is the copy formatter.** Each message MUST be rendered by `chatItemToText` (sender name,
+   the absolute send time from `preferredAbsoluteTimestampText`, then `ciTextWithQuote`), so an exported
+   message and a copied one cannot disagree. Deleted items MUST be skipped, exactly as copy skips them.
+
+3. **The filters combine, and dates are inclusive.** `ChatExportFilter` keeps a message only when it
+   matches every selected condition: text/media/event kind, direction (all / sent / received) and the
+   date range on the SEND time (`meta.itemTs`, never `createdAt`), with both bounds inclusive. A message
+   kind MUST be decided by `ChatItem.exportKind()`: an event row is an event, an attachment without a
+   caption is media, anything else that yields text is text.
+
+4. **The full history is loaded by paging, and one chat cannot break the rest.** The loader starts with
+   `ChatPagination.Initial` and walks backwards with `ChatPagination.Before(oldestLoadedId, …)`,
+   reversing pages and de-duplicating by item id; a chat that fails or disappeared MUST yield an empty
+   result rather than abort the export of the others.
+
+5. **A folder is picked once, and the files are written there.** `ExportDir` is the platform contract.
+   The desktop opens the folder chooser and writes plain files; Android picks a Storage Access Framework
+   tree and creates the documents with `DocumentsContract.createDocument` — no extra dependency. The
+   count of files written is reported, and zero means the export failed.
+
+Enforcement:
+- `common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt` (`ChatExportFilter`,
+  `ChatItem.exportKind`, `chatExportKeeps`, `chatExportText`, `chatExportFileName`,
+  `uniqueExportFileNames`)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt`
+  (`loadFullChatHistory`, `buildChatExportFiles`)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt`
+- `common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt` (`ExportDir`,
+  `ExportDirLauncher`, `rememberExportDirLauncher`) and its `desktopMain`/`androidMain` actuals
+- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt` (entry)
+- Test: `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt`

@@ -200,3 +200,25 @@ expect class FileChooserMultipleLauncher() {
 
 expect fun URI.inputStream(): InputStream?
 expect fun URI.outputStream(): OutputStream
+
+/**
+ * A folder chosen once for a multi-file export. [writeAll] creates one file per entry inside it and
+ * returns how many were written. The declaration is platform specific because Android writes through
+ * the Storage Access Framework tree uri while the desktop writes plain files.
+ */
+expect class ExportDir() {
+  /** Creates or replaces each `(fileName, text)` inside the chosen folder; returns the number written. */
+  fun writeAll(files: List<Pair<String, String>>): Int
+}
+
+/**
+ * Chooses a folder to export into. Android needs the Storage Access Framework tree picker, whose
+ * result is not a single document uri, so this is its own launcher rather than a
+ * [FileChooserLauncher]. A `null` result means the user cancelled.
+ */
+expect class ExportDirLauncher() {
+  suspend fun launch(input: String)
+}
+
+@Composable
+expect fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher

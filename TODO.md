@@ -175,6 +175,16 @@
   - 测试：`SelectedMessagesCopyTest.kt` 新增 `testAbsoluteTimestampText`（24 小时制输出 `yyyy/MM/dd HH:mm`、12 小时制输出 `yyyy/MM/dd h:mm a` 并跟随 Locale 的上下午）与 `testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages`（近消息与旧消息都保留完整日期和时分）；`SelectedMessagesCopyTest`、`TimeFormatTest`、`CopiedQuoteTest` 均通过。
   - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`；未改核心（Haskell）、网络协议与 `AppSettings`。
 
+- [x] 聊天记录导出为 TXT（设置页入口，选会话与内容筛选，一次导出多个文件）
+  - **已实现（基于 7.1.10）**：设置页「聊天列表」区块新增「导出聊天记录」一行，点击打开导出页面：上方是会话多选列表（备注优先显示，右侧标出「联系人 / 群 / 笔记」），中间是筛选——消息类型三个复选框（文本消息；没有说明的多媒体；事件与成员变化）、方向单选（全部 / 我发出的 / 收到的）、日期区间两个可选输入（`yyyy/MM/dd`，按发送时间筛选，包含首尾两天，留空表示不限）。
+  - 导出方式按你的要求：选多个会话，但**每个会话一个 TXT 文件**；点「选择文件夹并导出」后选一个目录，按会话名自动命名（只用会话名，不含「 / 全名」；路径分隔符与 Windows 非法字符 `: * ? " < > |` 替换为 `_`；同一次导出里重名会加 ` (2)`、` (3)`），逐会话写入该目录。桌面端用系统文件夹选择器；安卓端用 SAF 目录树权限（`OpenDocumentTree` + `DocumentsContract.createDocument`），两端都只选一次目录。
+  - 正文与多选复制完全一致：每条消息由 `chatItemToText` 渲染（发送者名、`preferredAbsoluteTimestampText` 的绝对发送时间、引用行与正文），所以导出与复制不会不一致；已删除条目跳过。完整历史通过 `apiGetChat` 分页拉取（先 `Initial`，再用 `Before(<最旧id>)` 向更早翻页），页结果反转并去重；单个会话加载失败不会中断其余会话。
+  - 文件格式参考你提供的样例：首部 `SimpleX Chat / Fork: Jim / Ver: 7.1.10(409或181) / User: <资料名> / <Group|Contact|Note>: <会话名> / Introduction: <简介或 (None)> / E2EE: Quantum resistant`，随后 `---Welcome-Msg---`（群简介；私聊与笔记为 `(None)`）与 `---Chat-Log-Export---`，正文为「发送者, yyyy/MM/dd HH:mm」换行正文、空行分隔、最旧在前。
+  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt`、`.../views/chat/ChatHistoryExport.kt`、`.../views/usersettings/ChatExportView.kt`；修改 `.../platform/Files.kt` 与 `Files.desktop.kt`、`Files.android.kt`（`ExportDir` / `ExportDirLauncher` / `rememberExportDirLauncher`）、`.../views/usersettings/SettingsView.kt`（入口）、`.../model/ChatModel.kt`（`CIContent.isEventItem` 开放为 `internal` 以便导出与复制共用同一判据）、`moko-resources/{base,zh-rCN}/strings.xml`（24 条新字符串）。
+  - 未改核心（Haskell）、网络协议与 `AppSettings`，未新增偏好或持久化状态；纯客户端读取已加载/可加载的消息。
+  - 文档：新增 `spec/services/chat-export.md`、`plans/2026-12-21-chat-history-export.md`；更新 `spec/README.md`（索引）、`spec/impact.md`（PC51 与三个源文件行）、`product/README.md`（能力表）、`product/views/settings.md`（Chat List Section 行）、`product/concepts.md`（PC51）、`product/rules.md`（新增第 23 节 RULE-35，含目录项与续号）。
+  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt`（22 个用例：消息分类、每个筛选维度及其组合、日期区间含首尾、已删除项、文件名（分隔符/Windows 字符/空名/重名）、日期解析、头部字段、欢迎消息、整体格式、筛选作用于正文、空选择），`:common:desktopTest` 中该测试类全部通过；`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均编译通过。
+
 - [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
   - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
   - 「跟随系统」通过新增的 `expect fun systemUses24HourFormat()` 读取真实系统设置：Android 用 `android.text.format.DateFormat.is24HourFormat(androidAppContext)`（这是独立于语言的系统开关），桌面端读取默认语言短时间格式中的 `H`/`k`（24 小时）与 `h`（12 小时）。解析统一走纯函数 `uses24HourFormat(format, systemUses24Hour)`：显式选择优先，`SYSTEM` 才看系统。

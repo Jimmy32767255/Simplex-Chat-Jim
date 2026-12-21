@@ -216,6 +216,7 @@ Rendered on all platforms, between the main settings section and "Advanced setti
 | Row | Preference Key | Default | Description |
 |---|---|---|---|
 | Treat favorites as pinned | `favoritesAsPinned` | Off | Favorite contacts and groups are always shown at the top of the home chat list, above the other chats |
+| Export chat history | – | – | Opens the export view: pick chats, filter messages, choose a folder and write one TXT file per chat (see `spec/services/chat-export.md`) |
 
 The footer explains that favorited contacts and groups will always be shown at the top of the chat list.
 The switch only changes the displayed order (`favoritesPinnedFirst` in `ChatListView`); the chat order

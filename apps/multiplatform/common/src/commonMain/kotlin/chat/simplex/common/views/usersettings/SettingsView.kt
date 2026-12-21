@@ -137,6 +137,12 @@ fun SettingsLayout(
         appPrefs.favoritesAsPinned
       )
       SectionTextFooter(stringResource(MR.strings.favorites_as_pinned_footer))
+      SettingsActionItem(
+        painterResource(MR.images.ic_download),
+        stringResource(MR.strings.chat_export),
+        showCustomModal { _, close -> ChatExportView(close) },
+        disabled = stopped
+      )
     }
     SectionDividerSpaced()
 

@@ -4412,8 +4412,9 @@ private fun ciCopyMedia(caption: String, placeholder: String): String =
   if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
 
 // The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
-// no sender in its header either.
-private val CIContent.isEventItem: Boolean get() = when (this) {
+// no sender in its header either. Shared with the chat export, so a message is classified the same way
+// in both outputs.
+internal val CIContent.isEventItem: Boolean get() = when (this) {
   is CIContent.RcvDirectEventContent,
   is CIContent.RcvGroupEventContent,
   is CIContent.SndGroupEventContent,

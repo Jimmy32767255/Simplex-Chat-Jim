@@ -180,10 +180,10 @@ index 7d312cf5a..73281ccc2 100644
  
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..e19d091a1
+index 000000000..5798b226e
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,431 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
 +目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
@@ -360,6 +360,16 @@ index 000000000..e19d091a1
 +  - 独立补丁：`feat/copy-selected-messages` 分支同步更新为 `absoluteTimestampText(it, use24Hour = true)`（该独立分支不含「时间制式」功能，固定 24 小时制；`absoluteTimestampText` 自包含不依赖 `TimeFormat` 枚举），因此多选复制补丁仍能单独应用到干净官方 `v7.1.10` 并编译。
 +  - 测试：`SelectedMessagesCopyTest.kt` 新增 `testAbsoluteTimestampText`（24 小时制输出 `yyyy/MM/dd HH:mm`、12 小时制输出 `yyyy/MM/dd h:mm a` 并跟随 Locale 的上下午）与 `testAbsoluteTimestampKeepsDateAndTimeForRecentAndOldMessages`（近消息与旧消息都保留完整日期和时分）；`SelectedMessagesCopyTest`、`TimeFormatTest`、`CopiedQuoteTest` 均通过。
 +  - 改动文件：`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`、`apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/SelectedMessagesCopyTest.kt`；未改核心（Haskell）、网络协议与 `AppSettings`。
++
++- [x] 聊天记录导出为 TXT（设置页入口，选会话与内容筛选，一次导出多个文件）
++  - **已实现（基于 7.1.10）**：设置页「聊天列表」区块新增「导出聊天记录」一行，点击打开导出页面：上方是会话多选列表（备注优先显示，右侧标出「联系人 / 群 / 笔记」），中间是筛选——消息类型三个复选框（文本消息；没有说明的多媒体；事件与成员变化）、方向单选（全部 / 我发出的 / 收到的）、日期区间两个可选输入（`yyyy/MM/dd`，按发送时间筛选，包含首尾两天，留空表示不限）。
++  - 导出方式按你的要求：选多个会话，但**每个会话一个 TXT 文件**；点「选择文件夹并导出」后选一个目录，按会话名自动命名（只用会话名，不含「 / 全名」；路径分隔符与 Windows 非法字符 `: * ? " < > |` 替换为 `_`；同一次导出里重名会加 ` (2)`、` (3)`），逐会话写入该目录。桌面端用系统文件夹选择器；安卓端用 SAF 目录树权限（`OpenDocumentTree` + `DocumentsContract.createDocument`），两端都只选一次目录。
++  - 正文与多选复制完全一致：每条消息由 `chatItemToText` 渲染（发送者名、`preferredAbsoluteTimestampText` 的绝对发送时间、引用行与正文），所以导出与复制不会不一致；已删除条目跳过。完整历史通过 `apiGetChat` 分页拉取（先 `Initial`，再用 `Before(<最旧id>)` 向更早翻页），页结果反转并去重；单个会话加载失败不会中断其余会话。
++  - 文件格式参考你提供的样例：首部 `SimpleX Chat / Fork: Jim / Ver: 7.1.10(409或181) / User: <资料名> / <Group|Contact|Note>: <会话名> / Introduction: <简介或 (None)> / E2EE: Quantum resistant`，随后 `---Welcome-Msg---`（群简介；私聊与笔记为 `(None)`）与 `---Chat-Log-Export---`，正文为「发送者, yyyy/MM/dd HH:mm」换行正文、空行分隔、最旧在前。
++  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt`、`.../views/chat/ChatHistoryExport.kt`、`.../views/usersettings/ChatExportView.kt`；修改 `.../platform/Files.kt` 与 `Files.desktop.kt`、`Files.android.kt`（`ExportDir` / `ExportDirLauncher` / `rememberExportDirLauncher`）、`.../views/usersettings/SettingsView.kt`（入口）、`.../model/ChatModel.kt`（`CIContent.isEventItem` 开放为 `internal` 以便导出与复制共用同一判据）、`moko-resources/{base,zh-rCN}/strings.xml`（24 条新字符串）。
++  - 未改核心（Haskell）、网络协议与 `AppSettings`，未新增偏好或持久化状态；纯客户端读取已加载/可加载的消息。
++  - 文档：新增 `spec/services/chat-export.md`、`plans/2026-12-21-chat-history-export.md`；更新 `spec/README.md`（索引）、`spec/impact.md`（PC51 与三个源文件行）、`product/README.md`（能力表）、`product/views/settings.md`（Chat List Section 行）、`product/concepts.md`（PC51）、`product/rules.md`（新增第 23 节 RULE-35，含目录项与续号）。
++  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt`（22 个用例：消息分类、每个筛选维度及其组合、日期区间含首尾、已删除项、文件名（分隔符/Windows 字符/空名/重名）、日期解析、头部字段、欢迎消息、整体格式、筛选作用于正文、空选择），`:common:desktopTest` 中该测试类全部通过；`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均编译通过。
 +
 +- [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
 +  - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -1836,10 +1846,23 @@ index f192b4da3..984fa79fd 100644
  lateinit var androidAppContext: Context
  var mainActivity: WeakReference<FragmentActivity> = WeakReference(null)
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
-index 03012e318..7760ad985 100644
+index 03012e318..9ed89db22 100644
 --- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
 +++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Files.android.kt
-@@ -53,6 +53,9 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
+@@ -2,10 +2,12 @@ package chat.simplex.common.platform
+ 
+ import android.app.Application
+ import android.net.Uri
++import android.provider.DocumentsContract
+ import androidx.activity.compose.ManagedActivityResultLauncher
+ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import chat.simplex.common.helpers.toURI
+ import chat.simplex.common.helpers.toUri
+ import java.io.*
+@@ -53,6 +55,9 @@ actual fun rememberFileChooserMultipleLauncher(onResult: (List<URI>) -> Unit): F
  
  actual class FileChooserLauncher actual constructor() {
    private lateinit var launcher: ManagedActivityResultLauncher<String, Uri?>
@@ -1849,6 +1872,70 @@ index 03012e318..7760ad985 100644
  
    constructor(launcher: ManagedActivityResultLauncher<String, Uri?>): this() {
      this.launcher = launcher
+@@ -77,3 +82,63 @@ actual class FileChooserMultipleLauncher actual constructor() {
+ 
+ actual fun URI.inputStream(): InputStream? = androidAppContext.contentResolver.openInputStream(toUri())
+ actual fun URI.outputStream(): OutputStream = androidAppContext.contentResolver.openOutputStream(toUri())!!
++
++/**
++ * Writes into a folder the user picked with the Storage Access Framework. `DocumentsContract` is part
++ * of the platform, so no extra dependency is needed; each file is created with `createDocument`, which
++ * returns the document uri the content resolver then opens for writing.
++ *
++ * The tree uri carries the folder's document id as its last path segment, which is what `createDocument`
++ * expects as the parent.
++ */
++actual class ExportDir actual constructor() {
++  var treeUri: Uri? = null
++
++  actual fun writeAll(files: List<Pair<String, String>>): Int {
++    val tree = treeUri ?: return 0
++    val resolver = androidAppContext.contentResolver
++    var written = 0
++    val parentId = DocumentsContract.getTreeDocumentId(tree)
++    val parentUri = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
++    for ((name, text) in files) {
++      try {
++        val child = DocumentsContract.createDocument(resolver, parentUri, "text/plain", name) ?: continue
++        resolver.openOutputStream(child)?.use { out -> out.write(text.toByteArray(Charsets.UTF_8)) }
++        written++
++      } catch (e: Throwable) {
++        Log.e(TAG, "ExportDir.writeAll failed for $name: ${e.stackTraceToString()}")
++      }
++    }
++    return written
++  }
++}
++
++actual class ExportDirLauncher actual constructor() {
++  private lateinit var launcher: ManagedActivityResultLauncher<Uri?, Uri?>
++  lateinit var onResult: (ExportDir?) -> Unit
++
++  constructor(launcher: ManagedActivityResultLauncher<Uri?, Uri?>) : this() {
++    this.launcher = launcher
++  }
++
++  actual suspend fun launch(input: String) {
++    launcher.launch(null)
++  }
++}
++
++@Composable
++actual fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher {
++  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
++    if (uri != null) {
++      // Ask for write permission for the whole tree, otherwise the created documents cannot be opened.
++      runCatching {
++        androidAppContext.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
++      }
++      onResult(ExportDir().also { it.treeUri = uri })
++    } else {
++      onResult(null)
++    }
++  }
++  val result = remember { ExportDirLauncher(launcher).also { it.onResult = onResult } }
++  return result
++}
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Images.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Images.android.kt
 index 90c7cdd93..45990e505 100644
 --- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Images.android.kt
@@ -2122,8 +2209,269 @@ index 4da9bf03b..64679f6c2 100644
  fun restartApp() {
    ProcessPhoenix.triggerRebirth(androidAppContext)
    shutdownApp()
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt
+new file mode 100644
+index 000000000..b73b59d1f
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt
+@@ -0,0 +1,255 @@
++package chat.simplex.common.model
++
++import kotlinx.datetime.Instant
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
++import java.time.LocalDate
++import java.time.format.DateTimeFormatter
++
++/**
++ * Chat history export: the same text the multi-select copy produces, written to one TXT file per
++ * chat. The text is built by the copy formatters (`ciCopyBody`, `ciQuoteLine`, `ciSenderName`), so an
++ * exported message never disagrees with a copied one; this file only adds the per-chat header, the
++ * selection filters and the file naming.
++ *
++ * Spec: spec/services/chat-export.md
++ */
++
++/** Which messages an export keeps. Every flag is independent; a message is kept when it matches all. */
++data class ChatExportFilter(
++  /** Plain messages with text: text, links, files with a caption, media with a caption. */
++  val textMessages: Boolean = true,
++  /** Media without a caption, exported with the same `[image]` / `[video]` / `[voice message]` placeholders as copy. */
++  val mediaMessages: Boolean = true,
++  /** Centred event rows: member connected, profile updated, group feature changes, calls, invitations. */
++  val events: Boolean = true,
++  /** `null` keeps both directions, `true` only messages the user sent, `false` only received ones. */
++  val sentOnly: Boolean? = null,
++  /** Inclusive lower bound on the send time (`meta.itemTs`), `null` means no bound. */
++  val fromDate: LocalDate? = null,
++  /** Inclusive upper bound on the send time (`meta.itemTs`), `null` means no bound. */
++  val untilDate: LocalDate? = null,
++) {
++  /** Whether the filter would keep every message, so the caller can note "no filtering". */
++  val keepsEverything: Boolean
++    get() = textMessages && mediaMessages && events && sentOnly == null && fromDate == null && untilDate == null
++}
++
++/** One selected chat together with the chat info the exporter needs after switching away from it. */
++data class ChatExportTarget(
++  val chatInfo: ChatInfo,
++  val remoteHostId: Long?,
++)
++
++/**
++ * Whether a message is a plain text message as opposed to a media placeholder or an event row.
++ * The kind is decided by the content, so an event with text still counts as an event.
++ */
++internal fun ChatItem.exportKind(): ChatExportKind = when {
++  content.isEventItem -> ChatExportKind.EVENT
++  // attachments (image, video, voice, file) without a caption are the "media" kind; with a caption
++  // they carry the user's own text and belong with the text messages
++  content.msgContent?.let { it is MsgContent.MCImage || it is MsgContent.MCVideo || it is MsgContent.MCVoice || it is MsgContent.MCFile } == true -> {
++    if (content.text(isChannel = false).isEmpty()) ChatExportKind.MEDIA else ChatExportKind.TEXT
++  }
++  content.msgContent != null -> ChatExportKind.TEXT
++  else -> if (content.text(isChannel = false).isNotEmpty()) ChatExportKind.TEXT else ChatExportKind.MEDIA
++}
++
++enum class ChatExportKind { TEXT, MEDIA, EVENT }
++
++/**
++ * Whether [ci] passes the filter. Deleted items are dropped: the copy skips them as well, and an
++ * export must not contain tombstones the chat no longer shows. The date bounds are inclusive and
++ * apply to the send time, the same value the copy header carries.
++ */
++internal fun chatExportKeeps(ci: ChatItem, filter: ChatExportFilter, zone: TimeZone = TimeZone.currentSystemDefault()): Boolean {
++  if (!canCopyChatItem(ci)) return false
++  val kind = ci.exportKind()
++  val kindAllowed = when (kind) {
++    ChatExportKind.TEXT -> filter.textMessages
++    ChatExportKind.MEDIA -> filter.mediaMessages
++    ChatExportKind.EVENT -> filter.events
++  }
++  if (!kindAllowed) return false
++  val sent = ci.chatDir.sent
++  if (filter.sentOnly != null && filter.sentOnly != sent) return false
++  if (filter.fromDate != null || filter.untilDate != null) {
++    val date = ci.meta.itemTs.toLocalDateTime(zone).date
++    val exportDate = LocalDate.of(date.year, date.monthNumber, date.dayOfMonth)
++    if (filter.fromDate != null && exportDate < filter.fromDate) return false
++    if (filter.untilDate != null && exportDate > filter.untilDate) return false
++  }
++  return true
++}
++
++/**
++ * The messages an export writes for one chat, in conversation order (oldest first) — the same
++ * order the multi-select copy produces. `chatItems` must already be in that order.
++ */
++internal fun chatItemsToExport(
++  chatItems: List<ChatItem>,
++  filter: ChatExportFilter,
++  zone: TimeZone = TimeZone.currentSystemDefault(),
++): List<ChatItem> = chatItems.filter { chatExportKeeps(it, filter, zone) }
++
++/**
++ * The text of one exported chat: a header with what the file is and which chat it belongs to, the
++ * group welcome message when there is one, then the messages rendered exactly as copy renders them.
++ *
++ * The format follows the sample the user provided:
++ * ```
++ * SimpleX Chat
++ * Fork: Jim
++ * Ver: 7.1.4(397)
++ * User: Jimmy
++ * Group: JimBDHub 交流群
++ * Introduction: <description or (None)>
++ * E2EE: Quantum resistant
++ *
++ * ---Welcome-Msg---
++ *
++ * <welcome message or (None)>
++ *
++ * ---Chat-Log-Export---
++ *
++ * <sender, time>\n<body>
++ * ```
++ */
++internal fun chatExportText(
++  chatInfo: ChatInfo,
++  items: List<ChatItem>,
++  ownName: String?,
++  filter: ChatExportFilter,
++  timeText: (Instant) -> String,
++  version: String = exportAppVersion(),
++  forkName: String = exportForkName(),
++  e2ee: String = exportE2EE(chatInfo),
++  zone: TimeZone = TimeZone.currentSystemDefault(),
++): String {
++  val kept = chatItemsToExport(items, filter, zone)
++  val header = chatExportHeader(chatInfo, ownName, version, forkName, e2ee)
++  val welcome = chatExportWelcome(chatInfo)
++  val body = chatItemsToText(kept, chatInfo, ownName, timeText)
++  return buildString {
++    append(header)
++    append("\n\n---Welcome-Msg---\n\n")
++    append(welcome)
++    append("\n\n---Chat-Log-Export---\n")
++    if (body.isNotEmpty()) {
++      append('\n')
++      append(body)
++      append('\n')
++    }
++  }
++}
++
++/** The per-chat metadata block at the top of an exported file. */
++internal fun chatExportHeader(
++  chatInfo: ChatInfo,
++  ownName: String?,
++  version: String = exportAppVersion(),
++  forkName: String = exportForkName(),
++  e2ee: String = exportE2EE(chatInfo),
++): String = buildString {
++  append("SimpleX Chat\n")
++  append("Fork: ").append(forkName).append('\n')
++  append("Ver: ").append(version).append('\n')
++  append("User: ").append(ownName ?: "(None)").append('\n')
++  append(chatKindLabel(chatInfo)).append(": ").append(chatName(chatInfo)).append('\n')
++  append("Introduction: ").append(chatIntro(chatInfo) ?: "(None)").append('\n')
++  append("E2EE: ").append(e2ee)
++}
++
++/**
++ * The group welcome message is the group description (that is the field the group info page edits);
++ * direct chats and notes have no welcome message.
++ */
++internal fun chatExportWelcome(chatInfo: ChatInfo): String {
++  val welcome = (chatInfo as? ChatInfo.Group)?.groupInfo?.groupProfile?.description
++  return if (welcome.isNullOrBlank()) "(None)" else welcome
++}
++
++internal fun chatIntro(chatInfo: ChatInfo): String? = when (chatInfo) {
++  is ChatInfo.Direct -> chatInfo.contact.profile.description?.ifBlank { null }
++  is ChatInfo.Group -> chatInfo.groupInfo.groupProfile.description?.ifBlank { null }
++  is ChatInfo.Local -> null
++  else -> null
++}
++
++/**
++ * The chat name alone (local alias first) — not `chatViewName`, which appends " / full name" for the
++ * chat list and would put a slash into a file name.
++ */
++internal fun chatName(chatInfo: ChatInfo): String = chatInfo.localAlias.ifEmpty { chatInfo.displayName }
++
++/** `Group`, `Contact` or `Note` — the label the sample file uses before the chat name. */
++internal fun chatKindLabel(chatInfo: ChatInfo): String = when (chatInfo) {
++  is ChatInfo.Group -> "Group"
++  is ChatInfo.Direct -> "Contact"
++  else -> "Note"
++}
++
++/**
++ * The E2EE claim the sample file carries: Simplex connections are quantum resistant since v5.6.
++ * The value is a constant of the protocol, not a translated UI label, so the export stays stable.
++ */
++internal fun exportE2EE(chatInfo: ChatInfo): String = "Quantum resistant"
++
++internal fun exportForkName(): String = "Jim"
++
++/**
++ * `7.1.10(409)` on Android and `7.1.10(181)` on desktop, mirroring the app version the user runs.
++ */
++internal fun exportAppVersion(): String {
++  val (name, code) = chat.simplex.common.platform.appVersionInfo
++  return if (code == null) name else "$name($code)"
++}
++
++/**
++ * The file name of an exported chat: the chat name alone, as chosen for this feature. Path
++ * separators and characters Windows rejects are replaced, and blank names fall back to `chat`.
++ */
++internal fun chatExportFileName(chatInfo: ChatInfo): String {
++  val raw = chatName(chatInfo)
++  val cleaned = raw.map { c ->
++    when {
++      c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' -> '_'
++      c.code < 32 -> '_'
++      else -> c
++    }
++  }.joinToString("").trim().trimEnd('.')
++  return (cleaned.ifBlank { "chat" }) + ".txt"
++}
++
++/**
++ * Two chats can share a name; the second one gets `name (2).txt`. The first name is kept as is, so a
++ * single exported chat always has the plain name.
++ */
++internal fun uniqueExportFileNames(chatInfos: List<ChatInfo>): List<String> {
++  val used = mutableMapOf<String, Int>()
++  return chatInfos.map { info ->
++    val base = chatExportFileName(info).removeSuffix(".txt")
++    val n = (used[base] ?: 0) + 1
++    used[base] = n
++    if (n == 1) "$base.txt" else "$base ($n).txt"
++  }
++}
++
++/** Dates the export page offers: the send time follows the same 12/24-hour preference as the copy header. */
++internal fun exportTimeText(): (Instant) -> String = { preferredAbsoluteTimestampText(it) }
++
++/** The date input text used by the export page; `null` renders as an empty field. */
++internal fun exportDateText(date: LocalDate?): String =
++  date?.format(DateTimeFormatter.ofPattern("yyyy/MM/dd")) ?: ""
++
++/**
++ * Parses a date typed into the export page. Accepts `yyyy/MM/dd` and `yyyy-MM-dd`; a blank string
++ * clears the bound. Returns `null` both for "no bound" and for an unparsable value — the caller
++ * distinguishes the two by testing `isBlank` first.
++ */
++internal fun parseExportDate(text: String): LocalDate? {
++  val t = text.trim().replace('-', '/')
++  if (t.isEmpty()) return null
++  return runCatching { LocalDate.parse(t, DateTimeFormatter.ofPattern("yyyy/MM/dd")) }.getOrNull()
++}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
-index 424448972..9d90f2023 100644
+index 424448972..2d3cd86e4 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt
 @@ -152,7 +152,16 @@ object ChatModel {
@@ -2326,7 +2674,7 @@ index 424448972..9d90f2023 100644
  }
  
  fun localDate(t: Instant): String {
-@@ -4175,6 +4322,168 @@ fun localDate(t: Instant): String {
+@@ -4175,6 +4322,169 @@ fun localDate(t: Instant): String {
    return ts.toJavaLocalDateTime().format(dateFormatter)
  }
  
@@ -2420,8 +2768,9 @@ index 424448972..9d90f2023 100644
 +  if (caption.isEmpty()) placeholder else "$placeholder\n$caption"
 +
 +// The items the chat renders as a centred event row: they have no sender line in the chat, so the copy has
-+// no sender in its header either.
-+private val CIContent.isEventItem: Boolean get() = when (this) {
++// no sender in its header either. Shared with the chat export, so a message is classified the same way
++// in both outputs.
++internal val CIContent.isEventItem: Boolean get() = when (this) {
 +  is CIContent.RcvDirectEventContent,
 +  is CIContent.RcvGroupEventContent,
 +  is CIContent.SndGroupEventContent,
@@ -2782,7 +3131,7 @@ index 1da9d8ff4..b9495fde0 100644
  
  expect fun appLinkSchemeRegistered(): Boolean
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
-index 6dfbeceff..f9ae1dace 100644
+index 6dfbeceff..21f15413e 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt
 @@ -182,6 +182,15 @@ expect fun rememberFileChooserLauncher(getContent: Boolean, rememberedValue: Any
@@ -2801,6 +3150,32 @@ index 6dfbeceff..f9ae1dace 100644
    suspend fun launch(input: String)
  }
  
+@@ -191,3 +200,25 @@ expect class FileChooserMultipleLauncher() {
+ 
+ expect fun URI.inputStream(): InputStream?
+ expect fun URI.outputStream(): OutputStream
++
++/**
++ * A folder chosen once for a multi-file export. [writeAll] creates one file per entry inside it and
++ * returns how many were written. The declaration is platform specific because Android writes through
++ * the Storage Access Framework tree uri while the desktop writes plain files.
++ */
++expect class ExportDir() {
++  /** Creates or replaces each `(fileName, text)` inside the chosen folder; returns the number written. */
++  fun writeAll(files: List<Pair<String, String>>): Int
++}
++
++/**
++ * Chooses a folder to export into. Android needs the Storage Access Framework tree picker, whose
++ * result is not a single document uri, so this is its own launcher rather than a
++ * [FileChooserLauncher]. A `null` result means the user cancelled.
++ */
++expect class ExportDirLauncher() {
++  suspend fun launch(input: String)
++}
++
++@Composable
++expect fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Images.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Images.kt
 index 321257f6c..17853efe3 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/Images.kt
@@ -4193,6 +4568,91 @@ index 9b0f89c36..9f7a8cde1 100644
 +fun appTypography(): Typography {
 +  val font = remember { appPrefs.interfaceFont.state }.value
 +  return remember(font) { typographyFor(font) }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt
+new file mode 100644
+index 000000000..55201ca3e
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt
+@@ -0,0 +1,79 @@
++package chat.simplex.common.views.chat
++
++import chat.simplex.common.model.*
++import chat.simplex.common.model.ChatController.appPrefs
++import chat.simplex.common.platform.chatModel
++import chat.simplex.common.platform.Log
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.coroutineScope
++
++private const val TAG = "ChatHistoryExport"
++
++/** How many messages one page of the export loader asks the core for; the same size the chat view preloads. */
++private const val EXPORT_PAGE_SIZE = ChatPagination.PRELOAD_COUNT
++
++/**
++ * Loads the whole history of one chat through the same `apiGetChat` pagination the chat view uses and
++ * returns it oldest first. A chat that is short or not open at all is read page by page with
++ * [ChatPagination.Before]; the first request is `Initial`, which is what the core expects without a
++ * known item id.
++ *
++ * A missing chat (deleted meanwhile) returns an empty list instead of throwing: an export of several
++ * chats should still produce the files of the chats that remain.
++ */
++internal suspend fun loadFullChatHistory(target: ChatExportTarget): List<ChatItem> = coroutineScope {
++  val chatInfo = target.chatInfo
++  val rh = target.remoteHostId
++  val scope = chatInfo.groupChatScope()
++  val pages = mutableListOf<ChatItem>()
++  try {
++    var page = chatModel.controller.apiGetChat(
++      rh, chatInfo.chatType, chatInfo.apiId, scope, null, ChatPagination.Initial(EXPORT_PAGE_SIZE), ""
++    ) ?: return@coroutineScope emptyList()
++    pages += page.first.chatItems
++    var guard = 0
++    while (page.first.chatItems.isNotEmpty() && guard++ < 10_000) {
++      ensureActive()
++      val oldest = page.first.chatItems.first()
++      page = chatModel.controller.apiGetChat(
++        rh, chatInfo.chatType, chatInfo.apiId, scope, null, ChatPagination.Before(oldest.id, EXPORT_PAGE_SIZE), ""
++      ) ?: break
++      // `Before` returns the messages that precede the given id; an empty page means the history start.
++      if (page.first.chatItems.isEmpty()) break
++      pages += page.first.chatItems
++    }
++  } catch (e: CancellationException) {
++    throw e
++  } catch (e: Throwable) {
++    Log.e(TAG, "loadFullChatHistory failed for ${chatInfo.chatViewName}: ${e.stackTraceToString()}")
++    return@coroutineScope emptyList()
++  }
++  // Loading arrives in pages newest first within each page, so rebuild oldest first and drop the
++  // duplicates a page boundary can repeat.
++  pages.reversed().distinctBy { it.id }
++}
++
++/**
++ * Builds the per-chat export texts for the selection. Each chat is loaded in turn; one failing chat
++ * does not stop the rest. Returns `(file name, text)` pairs in the order of [targets].
++ */
++internal suspend fun buildChatExportFiles(
++  targets: List<ChatExportTarget>,
++  filter: ChatExportFilter,
++  ownName: String?,
++  onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
++): List<Pair<String, String>> {
++  val names = uniqueExportFileNames(targets.map { it.chatInfo })
++  val out = mutableListOf<Pair<String, String>>()
++  for ((index, target) in targets.withIndex()) {
++    val items = loadFullChatHistory(target)
++    val text = chatExportText(
++      target.chatInfo, items, ownName, filter,
++      timeText = exportTimeText(),
++    )
++    out += names[index] to text
++    onProgress(index + 1, targets.size)
++  }
++  return out
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt
 index 2a37b4226..afe32c733 100644
@@ -6333,8 +6793,214 @@ index 94dc2998a..531a52600 100644
      }
    }
  
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt
+new file mode 100644
+index 000000000..358e72f81
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt
+@@ -0,0 +1,200 @@
++package chat.simplex.common.views.usersettings
++
++import SectionBottomSpacer
++import SectionDividerSpaced
++import SectionItemView
++import SectionTextFooter
++import SectionView
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.material.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.text.input.TextFieldValue
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import chat.simplex.common.model.*
++import chat.simplex.common.platform.*
++import chat.simplex.common.ui.theme.*
++import chat.simplex.common.views.chat.buildChatExportFiles
++import chat.simplex.common.views.helpers.*
++import TextIconSpaced
++import chat.simplex.res.*
++import dev.icerock.moko.resources.compose.painterResource
++import dev.icerock.moko.resources.compose.stringResource
++import kotlinx.coroutines.launch
++import java.time.LocalDate
++
++/**
++ * The chat history export page, opened from the settings. It picks the chats to export, the messages
++ * to keep (kind, direction, date range) and writes one TXT file per chat into a folder the user
++ * chooses. The text of every message is the same the multi-select copy produces, so an export and a
++ * copy never disagree.
++ *
++ * Spec: spec/services/chat-export.md
++ */
++@Composable
++fun ChatExportView(close: () -> Unit) {
++  val chatModel = chatModel
++  val scope = rememberCoroutineScope()
++  // read the snapshot list directly so a chat that appears or disappears while the page is open is
++  // reflected; `remember` would freeze the list at first composition
++  val chats = chatModel.chatsContext.chats.value.filter { !it.chatInfo.chatDeleted }
++  val selected = remember { mutableStateMapOf<String, ChatExportTarget>() }
++  var exportText by remember { mutableStateOf(true) }
++  var exportMedia by remember { mutableStateOf(true) }
++  var exportEvents by remember { mutableStateOf(true) }
++  var direction by remember { mutableStateOf<Boolean?>(null) }
++  var fromText by remember { mutableStateOf("") }
++  var untilText by remember { mutableStateOf("") }
++  var busy by remember { mutableStateOf<Pair<Int, Int>?>(null) }
++
++  val filter = ChatExportFilter(
++    textMessages = exportText,
++    mediaMessages = exportMedia,
++    events = exportEvents,
++    sentOnly = direction,
++    fromDate = parseExportDate(fromText),
++    untilDate = parseExportDate(untilText),
++  )
++  val invalidDate = (fromText.isNotBlank() && filter.fromDate == null) ||
++    (untilText.isNotBlank() && filter.untilDate == null)
++  val dateRangeInvalid = filter.fromDate != null && filter.untilDate != null && filter.fromDate > filter.untilDate
++
++  val ownName = chatModel.currentUser.value?.profile?.displayName
++
++  val dirLauncher = rememberExportDirLauncher { dir ->
++    if (dir != null) {
++      val targets = selected.values.toList()
++      scope.launch {
++        busy = 0 to targets.size
++        val files = buildChatExportFiles(targets, filter, ownName) { done, total -> busy = done to total }
++        val written = dir.writeAll(files)
++        busy = null
++        if (written > 0) {
++          showToast(String.format(generalGetString(MR.strings.chat_export_done), written))
++        } else {
++          showToast(generalGetString(MR.strings.chat_export_failed))
++        }
++      }
++    }
++  }
++
++  ColumnWithScrollBar {
++    AppBarTitle(stringResource(MR.strings.chat_export))
++
++    SectionView(stringResource(MR.strings.chat_export_chats)) {
++      if (chats.isEmpty()) {
++        SectionItemView {
++          Text(stringResource(MR.strings.chat_export_no_chats), color = MaterialTheme.colors.secondary)
++        }
++      }
++      for (chat in chats) {
++        val target = ChatExportTarget(chat.chatInfo, chat.remoteHostId)
++        val checked = selected.containsKey(chat.id)
++        SectionItemView {
++          Checkbox(checked, onCheckedChange = { on ->
++            if (on) selected[chat.id] = target else selected.remove(chat.id)
++          })
++          Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++          Text(
++            chat.chatInfo.chatViewName,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++          )
++          Spacer(Modifier.weight(1f))
++          Text(
++            chatKindLabel(chat.chatInfo),
++            color = MaterialTheme.colors.secondary,
++            style = MaterialTheme.typography.caption,
++          )
++        }
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_chats_footer))
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_content)) {
++      ExportToggle(stringResource(MR.strings.chat_export_text), exportText) { exportText = it }
++      ExportToggle(stringResource(MR.strings.chat_export_media), exportMedia) { exportMedia = it }
++      ExportToggle(stringResource(MR.strings.chat_export_events), exportEvents) { exportEvents = it }
++      SectionTextFooter(stringResource(MR.strings.chat_export_content_footer))
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_direction)) {
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_all), direction == null) { direction = null }
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_sent), direction == true) { direction = true }
++      ExportDirectionRow(stringResource(MR.strings.chat_export_direction_received), direction == false) { direction = false }
++    }
++    SectionDividerSpaced()
++
++    SectionView(stringResource(MR.strings.chat_export_date_range)) {
++      ExportDateField(stringResource(MR.strings.chat_export_from), fromText, invalidDate) { fromText = it }
++      ExportDateField(stringResource(MR.strings.chat_export_until), untilText, invalidDate) { untilText = it }
++      if (dateRangeInvalid) {
++        Text(
++          stringResource(MR.strings.chat_export_date_range_invalid),
++          color = MaterialTheme.colors.error,
++        )
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_date_range_footer))
++    }
++    SectionDividerSpaced()
++
++    val canExport = selected.isNotEmpty() && !invalidDate && !dateRangeInvalid && busy == null &&
++      (exportText || exportMedia || exportEvents)
++    SectionView {
++      SectionItemView(click = if (canExport) {
++        { withLongRunningApi { dirLauncher.launch("") } }
++      } else null) {
++        Icon(painterResource(MR.images.ic_download), null, tint = if (canExport) MaterialTheme.colors.primary else MaterialTheme.colors.secondary)
++        TextIconSpaced()
++        Text(
++          if (busy != null) String.format(generalGetString(MR.strings.chat_export_progress), busy?.first ?: 0, busy?.second ?: 0)
++          else stringResource(MR.strings.chat_export_start),
++          color = if (canExport) MaterialTheme.colors.primary else MaterialTheme.colors.secondary,
++        )
++      }
++      SectionTextFooter(stringResource(MR.strings.chat_export_start_footer))
++    }
++
++    SectionBottomSpacer()
++  }
++}
++
++@Composable
++private fun ExportToggle(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
++  SectionItemView {
++    Checkbox(checked, onCheckedChange = onChange)
++    Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++    Text(text)
++  }
++}
++
++@Composable
++private fun ExportDirectionRow(text: String, selected: Boolean, onClick: () -> Unit) {
++  SectionItemView(click = onClick) {
++    RadioButton(selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colors.primary))
++    Spacer(Modifier.width(DEFAULT_PADDING_HALF))
++    Text(text)
++  }
++}
++
++@Composable
++private fun ExportDateField(label: String, value: String, invalid: Boolean, onChange: (String) -> Unit) {
++  val state = remember { mutableStateOf(TextFieldValue(value)) }
++  SectionItemView {
++    Text(label, Modifier.width(120.dp))
++    DefaultBasicTextField(
++      modifier = Modifier.weight(1f),
++      state = state,
++      placeholder = { Text(stringResource(MR.strings.chat_export_date_placeholder), color = if (invalid) MaterialTheme.colors.error else MaterialTheme.colors.secondary) },
++      onValueChange = { v ->
++        state.value = v
++        onChange(v.text)
++      },
++    )
++  }
++}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
-index ac93c714e..dbde2c10d 100644
+index ac93c714e..186eb6631 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt
 @@ -1,6 +1,7 @@
@@ -6353,7 +7019,7 @@ index ac93c714e..dbde2c10d 100644
  import chat.simplex.common.platform.*
  import chat.simplex.common.ui.theme.*
  import chat.simplex.common.views.badges.BadgesView
-@@ -128,6 +130,32 @@ fun SettingsLayout(
+@@ -128,6 +130,38 @@ fun SettingsLayout(
      SectionTextFooter(stringResource(badgeBenefits))
      SectionDividerSpaced()
  
@@ -6364,6 +7030,12 @@ index ac93c714e..dbde2c10d 100644
 +        appPrefs.favoritesAsPinned
 +      )
 +      SectionTextFooter(stringResource(MR.strings.favorites_as_pinned_footer))
++      SettingsActionItem(
++        painterResource(MR.images.ic_download),
++        stringResource(MR.strings.chat_export),
++        showCustomModal { _, close -> ChatExportView(close) },
++        disabled = stopped
++      )
 +    }
 +    SectionDividerSpaced()
 +
@@ -6386,7 +7058,7 @@ index ac93c714e..dbde2c10d 100644
      SectionView(stringResource(MR.strings.advanced_settings)) {
        SettingsActionItem(painterResource(MR.images.ic_wifi_tethering), stringResource(MR.strings.network_and_servers), showCustomModal { _, close -> NetworkAndServersView(close) }, disabled = stopped)
        if (appPlatform == AppPlatform.ANDROID) {
-@@ -138,6 +166,22 @@ fun SettingsLayout(
+@@ -138,6 +172,22 @@ fun SettingsLayout(
        AppVersionItem(showVersion, versionInfo)
      }
  
@@ -6409,7 +7081,7 @@ index ac93c714e..dbde2c10d 100644
      if (crowdfundingAvailable()) {
        SectionDividerSpaced()
        SectionView(stringResource(MR.strings.invest_settings_title)) {
-@@ -152,6 +196,16 @@ fun SettingsLayout(
+@@ -152,6 +202,16 @@ fun SettingsLayout(
    }
  }
  
@@ -6426,7 +7098,7 @@ index ac93c714e..dbde2c10d 100644
  @Composable
  fun HelpAndSupportView(
    chatModel: ChatModel,
-@@ -203,6 +257,10 @@ expect fun AdvancedSettingsAppSection(
+@@ -203,6 +263,10 @@ expect fun AdvancedSettingsAppSection(
  @Composable
  expect fun AppShutdownItem()
  
@@ -6437,7 +7109,7 @@ index ac93c714e..dbde2c10d 100644
  @Composable private fun DatabaseItem(encrypted: Boolean, saved: Boolean, openDatabaseView: () -> Unit, stopped: Boolean) {
    SectionItemView(openDatabaseView) {
      Row(
-@@ -262,7 +320,7 @@ fun ChatLockItem(
+@@ -262,7 +326,7 @@ fun ChatLockItem(
  }
  
  @Composable fun ContributeItem(uriHandler: UriHandler) {
@@ -6446,7 +7118,7 @@ index ac93c714e..dbde2c10d 100644
      Icon(
        painterResource(MR.images.ic_keyboard),
        contentDescription = "GitHub",
-@@ -290,7 +348,7 @@ fun ChatLockItem(
+@@ -290,7 +354,7 @@ fun ChatLockItem(
  }
  
  @Composable fun StarOnGithubItem(uriHandler: UriHandler) {
@@ -6455,7 +7127,7 @@ index ac93c714e..dbde2c10d 100644
      Icon(
        painter = painterResource(MR.images.ic_github),
        contentDescription = "GitHub",
-@@ -323,7 +381,7 @@ fun ChatLockItem(
+@@ -323,7 +387,7 @@ fun ChatLockItem(
  }
  
  @Composable fun InstallTerminalAppItem(uriHandler: UriHandler) {
@@ -7520,7 +8192,7 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 82d17d0ae..7850fc355 100644
+index 82d17d0ae..68cd1fbfb 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,12 @@
@@ -7658,7 +8330,7 @@ index 82d17d0ae..7850fc355 100644
    <string name="appearance_zoom">Zoom</string>
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
-@@ -3372,4 +3436,43 @@
+@@ -3372,4 +3436,67 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -7670,6 +8342,30 @@ index 82d17d0ae..7850fc355 100644
 +  <string name="time_format_12h">12-hour</string>
 +  <string name="time_format_24h">24-hour</string>
 +  <string name="time_format_footer">How times are shown in chats and in message details.</string>
++  <string name="chat_export">Export chat history</string>
++  <string name="chat_export_chats">Chats to export</string>
++  <string name="chat_export_chats_footer">Each selected chat is written to its own TXT file, named after the chat.</string>
++  <string name="chat_export_no_chats">There are no chats to export.</string>
++  <string name="chat_export_content">Messages to include</string>
++  <string name="chat_export_text">Text messages</string>
++  <string name="chat_export_media">Media without a caption</string>
++  <string name="chat_export_events">Events and membership changes</string>
++  <string name="chat_export_content_footer">Text and media are exported the same way multi-select copy writes them.</string>
++  <string name="chat_export_direction">Direction</string>
++  <string name="chat_export_direction_all">All messages</string>
++  <string name="chat_export_direction_sent">Sent by me</string>
++  <string name="chat_export_direction_received">Received</string>
++  <string name="chat_export_date_range">Date range</string>
++  <string name="chat_export_from">From</string>
++  <string name="chat_export_until">Until</string>
++  <string name="chat_export_date_placeholder">yyyy/MM/dd, empty for no bound</string>
++  <string name="chat_export_date_range_invalid">The start date is after the end date.</string>
++  <string name="chat_export_date_range_footer">Dates apply to the send time and are inclusive. Leave empty to export all dates.</string>
++  <string name="chat_export_start">Choose folder and export</string>
++  <string name="chat_export_start_footer">The files are written into the chosen folder, one TXT per chat.</string>
++  <string name="chat_export_progress">Exporting %1$d of %2$d chats…</string>
++  <string name="chat_export_done">Exported %d chat(s).</string>
++  <string name="chat_export_failed">Could not export chat history.</string>
 +  <string name="settings_message_sending">Message sending</string>
 +  <string name="send_message_with">Send message with</string>
 +  <string name="insert_newline_with">Insert newline with</string>
@@ -7704,7 +8400,7 @@ index 82d17d0ae..7850fc355 100644
  </resources>
 \ No newline at end of file
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 3d0674809..eee74b8e6 100644
+index 3d0674809..ae8f44af3 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -314,6 +314,10 @@
@@ -7846,7 +8542,7 @@ index 3d0674809..eee74b8e6 100644
      <string name="no_media_servers_configured_for_private_routing">无文件接收服务器。</string>
      <string name="v6_2_improved_chat_navigation_descr">- 在第一条未读消息上打开聊天.\n- 跳转到引用的消息.</string>
      <string name="operator_review_conditions">审阅条款</string>
-@@ -3013,4 +3075,43 @@
+@@ -3013,4 +3075,67 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
@@ -7858,6 +8554,30 @@ index 3d0674809..eee74b8e6 100644
 +    <string name="time_format_12h">12 小时制</string>
 +    <string name="time_format_24h">24 小时制</string>
 +    <string name="time_format_footer">控制聊天中和消息详情里显示的时间格式。</string>
++    <string name="chat_export">导出聊天记录</string>
++    <string name="chat_export_chats">要导出的会话</string>
++    <string name="chat_export_chats_footer">每个选中的会话会导出为一个 TXT 文件，文件名使用会话名。</string>
++    <string name="chat_export_no_chats">没有可以导出的会话。</string>
++    <string name="chat_export_content">包含的消息</string>
++    <string name="chat_export_text">文本消息</string>
++    <string name="chat_export_media">没有说明的多媒体</string>
++    <string name="chat_export_events">事件与成员变化</string>
++    <string name="chat_export_content_footer">文本与多媒体的导出结果与多选复制完全一致。</string>
++    <string name="chat_export_direction">方向</string>
++    <string name="chat_export_direction_all">全部消息</string>
++    <string name="chat_export_direction_sent">我发出的</string>
++    <string name="chat_export_direction_received">收到的</string>
++    <string name="chat_export_date_range">日期区间</string>
++    <string name="chat_export_from">从</string>
++    <string name="chat_export_until">到</string>
++    <string name="chat_export_date_placeholder">yyyy/MM/dd，留空表示不限</string>
++    <string name="chat_export_date_range_invalid">开始日期晚于结束日期。</string>
++    <string name="chat_export_date_range_footer">日期按发送时间筛选，包含首尾两天。留空表示不限日期。</string>
++    <string name="chat_export_start">选择文件夹并导出</string>
++    <string name="chat_export_start_footer">文件会写入所选文件夹，每个会话一个 TXT。</string>
++    <string name="chat_export_progress">正在导出第 %1$d 个，共 %2$d 个会话……</string>
++    <string name="chat_export_done">已导出 %d 个会话。</string>
++    <string name="chat_export_failed">导出聊天记录失败。</string>
 +    <string name="settings_message_sending">消息发送</string>
 +    <string name="send_message_with">发送消息的快捷键</string>
 +    <string name="insert_newline_with">换行的快捷键</string>
@@ -7985,6 +8705,268 @@ index 000000000..b11c05450
 +    assertTrue(ChatEnterKeyCombination.defaultSend.matches(shift = false, ctrl = false, alt = false, meta = false))
 +    assertTrue(ChatEnterKeyCombination.defaultNewline.matches(shift = true, ctrl = false, alt = false, meta = false))
 +    assertFalse(ChatEnterKeyCombination.defaultSend == ChatEnterKeyCombination.defaultNewline)
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt
+new file mode 100644
+index 000000000..ed3b05f68
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt
+@@ -0,0 +1,256 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.*
++import chat.simplex.common.views.helpers.generalGetString
++import chat.simplex.res.*
++import kotlinx.datetime.Instant
++import kotlinx.datetime.TimeZone
++import kotlinx.datetime.toLocalDateTime
++import java.time.LocalDate
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNull
++import kotlin.test.assertTrue
++
++// use this command for testing:
++// ./gradlew desktopTest
++class ChatExportTest {
++  private val ts = Instant.parse("2026-12-06T02:14:00Z")
++  private val zone = TimeZone.currentSystemDefault()
++
++  private fun localDate(instant: Instant): LocalDate {
++    val d = instant.toLocalDateTime(zone).date
++    return LocalDate.of(d.year, d.monthNumber, d.dayOfMonth)
++  }
++
++  private fun member(name: String, alias: String = ""): GroupMember =
++    GroupMember.sampleData.copy(
++      memberProfile = GroupMember.sampleData.memberProfile.copy(displayName = name, localAlias = alias)
++    )
++
++  private fun directInfo(alias: String = "", displayName: String = "Alice"): ChatInfo.Direct =
++    ChatInfo.Direct(
++      Contact.sampleData.copy(
++        profile = Contact.sampleData.profile.copy(displayName = displayName, localAlias = alias)
++      )
++    )
++
++  private fun groupInfo(welcome: String? = null): ChatInfo.Group {
++    val base = GroupInfo.sampleData
++    return ChatInfo.Group(
++      base.copy(groupProfile = base.groupProfile.copy(displayName = "Team", description = welcome)),
++      groupChatScope = null
++    )
++  }
++
++  private fun textMsg(id: Long = 1, text: String = "hi", ts: Instant = this.ts, dir: CIDirection = CIDirection.DirectRcv()): ChatItem =
++    ChatItem.getSampleData(id = id, dir = dir, ts = ts, text = text)
++
++  private fun imageMsg(id: Long = 2, caption: String = "", ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(id, ts, caption, CIStatus.RcvRead()),
++      content = CIContent.RcvMsgContent(MsgContent.MCImage(caption, image = "")),
++      quotedItem = null,
++      reactions = listOf(),
++      file = CIFile.getSample(fileName = "image.jpg")
++    )
++
++  private fun eventMsg(id: Long = 3, ts: Instant = this.ts): ChatItem =
++    ChatItem(
++      chatDir = CIDirection.DirectRcv(),
++      meta = CIMeta.getSample(id, ts, "connected", CIStatus.RcvRead()),
++      content = CIContent.RcvConnEventContent(RcvConnEvent.RatchetSync(RatchetSyncState.Required)),
++      quotedItem = null,
++      reactions = listOf(),
++      file = null
++    )
++
++  // --- kind classification ---
++
++  @Test
++  fun testTextMessageIsTextKind() {
++    assertEquals(ChatExportKind.TEXT, textMsg().exportKind())
++  }
++
++  @Test
++  fun testImageWithoutCaptionIsMediaKind() {
++    assertEquals(ChatExportKind.MEDIA, imageMsg(caption = "").exportKind())
++  }
++
++  @Test
++  fun testImageWithCaptionIsTextKind() {
++    assertEquals(ChatExportKind.TEXT, imageMsg(caption = "look").exportKind())
++  }
++
++  @Test
++  fun testEventIsEventKind() {
++    assertEquals(ChatExportKind.EVENT, eventMsg().exportKind())
++  }
++
++  // --- filters ---
++
++  @Test
++  fun testDefaultFilterKeepsEverything() {
++    val f = ChatExportFilter()
++    assertTrue(f.keepsEverything)
++    assertTrue(chatExportKeeps(textMsg(), f))
++    assertTrue(chatExportKeeps(imageMsg(), f))
++    assertTrue(chatExportKeeps(eventMsg(), f))
++  }
++
++  @Test
++  fun testKindFiltersAreIndependent() {
++    val onlyText = ChatExportFilter(mediaMessages = false, events = false)
++    assertTrue(chatExportKeeps(textMsg(), onlyText))
++    assertFalse(chatExportKeeps(imageMsg(), onlyText))
++    assertFalse(chatExportKeeps(eventMsg(), onlyText))
++
++    val onlyMedia = ChatExportFilter(textMessages = false, events = false)
++    assertTrue(chatExportKeeps(imageMsg(), onlyMedia))
++    assertFalse(chatExportKeeps(textMsg(), onlyMedia))
++  }
++
++  @Test
++  fun testSentDirectionFilter() {
++    val sent = textMsg(dir = CIDirection.DirectSnd())
++    val received = textMsg(dir = CIDirection.DirectRcv())
++    val onlySent = ChatExportFilter(sentOnly = true)
++    val onlyReceived = ChatExportFilter(sentOnly = false)
++    assertTrue(chatExportKeeps(sent, onlySent))
++    assertFalse(chatExportKeeps(received, onlySent))
++    assertTrue(chatExportKeeps(received, onlyReceived))
++    assertFalse(chatExportKeeps(sent, onlyReceived))
++  }
++
++  @Test
++  fun testDateRangeIsInclusiveAndUsesSendTime() {
++    val day = localDate(ts)
++    assertEquals(day, localDate(ts))
++    // bounds are inclusive on both ends
++    assertTrue(chatExportKeeps(textMsg(), ChatExportFilter(fromDate = day, untilDate = day)))
++    assertFalse(chatExportKeeps(textMsg(), ChatExportFilter(fromDate = day.plusDays(1))))
++    assertFalse(chatExportKeeps(textMsg(), ChatExportFilter(untilDate = day.minusDays(1))))
++  }
++
++  @Test
++  fun testDeletedMessagesAreDropped() {
++    val deleted = textMsg().copy(meta = textMsg().meta.copy(itemDeleted = CIDeleted.Deleted(null)))
++    assertFalse(chatExportKeeps(deleted, ChatExportFilter()))
++  }
++
++  @Test
++  fun testFiltersAreCombined() {
++    val sentText = textMsg(dir = CIDirection.DirectSnd())
++    val f = ChatExportFilter(sentOnly = true, fromDate = localDate(ts))
++    assertTrue(chatExportKeeps(sentText, f))
++    assertFalse(chatExportKeeps(textMsg(dir = CIDirection.DirectRcv()), f))
++  }
++
++  // --- file naming ---
++
++  @Test
++  fun testFileNameUsesTheChatName() {
++    assertEquals("Alice.txt", chatExportFileName(directInfo()))
++    assertEquals("Team.txt", chatExportFileName(groupInfo()))
++  }
++
++  @Test
++  fun testFileNameReplacesPathSeparatorsAndWindowsChars() {
++    val info = directInfo(displayName = "a/b:c*d?e\"f<g>h|i")
++    assertEquals("a_b_c_d_e_f_g_h_i.txt", chatExportFileName(info))
++  }
++
++  @Test
++  fun testBlankNameFallsBackToChat() {
++    assertEquals("chat.txt", chatExportFileName(directInfo(displayName = "   ")))
++  }
++
++  @Test
++  fun testDuplicateNamesGetNumbers() {
++    val a = directInfo(displayName = "Same")
++    val b = directInfo(displayName = "Same")
++    val c = directInfo(displayName = "Other")
++    assertEquals(listOf("Same.txt", "Same (2).txt", "Other.txt"), uniqueExportFileNames(listOf(a, b, c)))
++  }
++
++  // --- date parsing ---
++
++  @Test
++  fun testParseExportDate() {
++    assertEquals(LocalDate.of(2026, 12, 6), parseExportDate("2026/12/06"))
++    assertEquals(LocalDate.of(2026, 12, 6), parseExportDate("2026-12-06"))
++    assertNull(parseExportDate("  "))
++    assertNull(parseExportDate("2026/13/40"))
++    assertNull(parseExportDate("yesterday"))
++  }
++
++  // --- text format ---
++
++  @Test
++  fun testHeaderCarriesTheSampleFields() {
++    val header = chatExportHeader(directInfo(), "Jimmy", version = "7.1.10(181)", forkName = "Jim")
++    val lines = header.lines()
++    assertEquals("SimpleX Chat", lines[0])
++    assertEquals("Fork: Jim", lines[1])
++    assertEquals("Ver: 7.1.10(181)", lines[2])
++    assertEquals("User: Jimmy", lines[3])
++    assertEquals("Contact: Alice", lines[4])
++    assertEquals("Introduction: (None)", lines[5])
++    assertEquals("E2EE: Quantum resistant", lines[6])
++  }
++
++  @Test
++  fun testHeaderUsesKindLabelPerChatType() {
++    assertTrue(chatExportHeader(groupInfo(), "Me").contains("Group: Team"))
++    assertTrue(chatExportHeader(ChatInfo.Local.sampleData, "Me").contains("Note: "))
++  }
++
++  @Test
++  fun testWelcomeMessageIsTheGroupDescription() {
++    assertEquals("Welcome here", chatExportWelcome(groupInfo(welcome = "Welcome here")))
++    assertEquals("(None)", chatExportWelcome(groupInfo(welcome = null)))
++    assertEquals("(None)", chatExportWelcome(directInfo()))
++  }
++
++  @Test
++  fun testExportTextFollowsTheSampleLayout() {
++    val text = chatExportText(
++      directInfo(displayName = "Alice"), listOf(textMsg(text = "hello")), "Jimmy", ChatExportFilter(),
++      timeText = { "2026/12/06 10:14" }, version = "7.1.10(181)", forkName = "Jim",
++    )
++    // the header, then the welcome section, then the log marker, then the message as copy renders it
++    assertTrue(text.startsWith("SimpleX Chat\nFork: Jim\nVer: 7.1.10(181)\nUser: Jimmy\nContact: Alice\n"))
++    assertTrue(text.contains("\n\n---Welcome-Msg---\n\n(None)\n\n---Chat-Log-Export---\n\n"))
++    assertTrue(text.contains("Alice, 2026/12/06 10:14\nhello"))
++  }
++
++  @Test
++  fun testExportTextAppliesTheFilter() {
++    val items = listOf(textMsg(id = 1, text = "keep"), eventMsg(id = 2))
++    val text = chatExportText(
++      directInfo(), items, "Jimmy", ChatExportFilter(events = false),
++      timeText = { "T" }, version = "v", forkName = "f",
++    )
++    assertTrue(text.contains("keep"))
++    assertFalse(text.contains(generalGetString(MR.strings.conn_event_ratchet_sync_required)))
++  }
++
++  @Test
++  fun testExportTextOfAnEmptySelectionHasNoTrailingBody() {
++    val text = chatExportText(
++      directInfo(), emptyList(), "Jimmy", ChatExportFilter(),
++      timeText = { "T" }, version = "v", forkName = "f",
++    )
++    assertTrue(text.endsWith("---Chat-Log-Export---\n"))
++  }
++
++  @Test
++  fun testExportKeepsConversationOrder() {
++    val first = textMsg(id = 1, text = "one")
++    val second = textMsg(id = 2, text = "two")
++    val kept = chatItemsToExport(listOf(first, second), ChatExportFilter())
++    assertEquals(listOf(1L, 2L), kept.map { it.id })
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatSelectionRangeTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatSelectionRangeTest.kt
@@ -10366,7 +11348,7 @@ index 000000000..e05abf843
 +  return if (File(dir, name).exists()) File(dir, uniqueCombine(name, dir)) else File(dir, name)
 +}
 diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
-index 970876c7d..21c038fba 100644
+index 970876c7d..3f98811ad 100644
 --- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
 +++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Files.desktop.kt
 @@ -9,7 +9,8 @@ import java.awt.Desktop
@@ -10413,6 +11395,47 @@ index 970876c7d..21c038fba 100644
          res = File(res, filename)
        }
      }
+@@ -120,3 +137,40 @@ internal fun saveDialogFileName(name: String): String = name.trimStart('.', '<')
+ 
+ actual fun URI.inputStream(): InputStream? = toFile().inputStream()
+ actual fun URI.outputStream(): OutputStream = toFile().outputStream()
++
++actual class ExportDir actual constructor() {
++  var dir: File? = null
++
++  actual fun writeAll(files: List<Pair<String, String>>): Int {
++    val d = dir ?: return 0
++    if (!d.isDirectory) return 0
++    var written = 0
++    for ((name, text) in files) {
++      try {
++        File(d, name).writeText(text, Charsets.UTF_8)
++        written++
++      } catch (e: Throwable) {
++        Log.e(TAG, "ExportDir.writeAll failed for $name: ${e.stackTraceToString()}")
++      }
++    }
++    return written
++  }
++}
++
++actual class ExportDirLauncher actual constructor() {
++  lateinit var onResult: (ExportDir?) -> Unit
++
++  constructor(onResult: (ExportDir?) -> Unit) : this() {
++    this.onResult = onResult
++  }
++
++  actual suspend fun launch(input: String) {
++    // The save dialog only picks folders when no filename is given; a folder is the answer itself.
++    val res = simplexWindowState.saveDialog.awaitResult(DialogParams(filename = null))
++    onResult(res?.takeIf { it.isDirectory }?.let { f -> ExportDir().also { it.dir = f } })
++  }
++}
++
++@Composable
++actual fun rememberExportDirLauncher(onResult: (ExportDir?) -> Unit): ExportDirLauncher =
++  remember { ExportDirLauncher(onResult) }
 diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Images.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Images.desktop.kt
 index 47bdd5811..3d98272ee 100644
 --- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/platform/Images.desktop.kt
@@ -12381,16 +13404,69 @@ index 000000000..54a6d0da8
 +  screens (which use it) would silently revert to `Inter` — the same class of bug the rainbow mode
 +  section already calls out. Both are updated.
 \ No newline at end of file
+diff --git a/apps/multiplatform/plans/2026-12-21-chat-history-export.md b/apps/multiplatform/plans/2026-12-21-chat-history-export.md
+new file mode 100644
+index 000000000..57d758c0e
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-21-chat-history-export.md
+@@ -0,0 +1,46 @@
++# Chat history export to TXT
++
++## Goal
++
++Add a chat history export to the settings: a page to pick chats and filters, then one TXT file per chat
++written into a chosen folder, with the same message text multi-select copy produces.
++
++## Decisions taken with the user
++
++- **Several chats per export, one file per chat.** The user asked for multiple chats but each chat in
++  its own file, chosen by picking a folder, with the file named after the chat.
++- **Both platforms pick a folder.** Android gets Storage Access Framework directory access rather than
++  the one-document-per-save dialog, so both platforms behave the same.
++- **File name is the chat name alone.**
++- **Filters: kind (checkbox), direction (radio), date range (two optional dates, inclusive).**
++- **Format follows the sample at `SxC-Jim_ChatLogExport_<chat>.txt`** the user provided: a header with
++  `SimpleX Chat / Fork / Ver / User / <kind>: <chat> / Introduction / E2EE`, a `---Welcome-Msg---`
++  section, then `---Chat-Log-Export---` and the messages as "sender, time" over the body.
++
++## Implementation
++
++1. `model/ChatExport.kt` — pure functions: `ChatExportFilter`, `ChatExportTarget`,
++   `ChatItem.exportKind()`, `chatExportKeeps()`, `chatItemsToExport()`, `chatExportText()`,
++   `chatExportHeader()`, `chatExportWelcome()`, `chatName()`, `chatExportFileName()`,
++   `uniqueExportFileNames()`, `parseExportDate()`, `exportTimeText()`.
++2. `views/chat/ChatHistoryExport.kt` — `loadFullChatHistory()` pages with `Initial` then `Before`,
++   reverses and de-duplicates; `buildChatExportFiles()` turns a selection into `(name, text)` pairs.
++3. `platform/Files.kt` + actuals — `ExportDir` and `ExportDirLauncher` with
++   `rememberExportDirLauncher`: desktop folder chooser writing plain files, Android
++   `OpenDocumentTree` + `DocumentsContract.createDocument`.
++4. `views/usersettings/ChatExportView.kt` — the page; entry in the settings "Chat list" section.
++5. Strings in `moko-resources/{base,zh-rCN}/strings.xml`; test in `ChatExportTest.kt`.
++
++## Test plan
++
++- `ChatExportTest`: kind classification, every filter dimension and their combination, inclusive date
++  bounds, deleted items, file naming (separators, Windows characters, blank, duplicates), date parsing,
++  header fields, welcome message, full text layout, filter applied to the text, empty selection.
++- Compile `:common:compileKotlinDesktop` and `:common:compileDebugKotlinAndroid`.
++- Run `:common:desktopTest`.
++
++## Limits
++
++- The export is a snapshot: it does not download files or media, and an event row exports as the copy
++  renders it.
++- Native core is untouched, and no `AppSettings` field is added.
 diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
-index 3dff97436..817a7d4e0 100644
+index 3dff97436..067a23cc4 100644
 --- a/apps/multiplatform/product/README.md
 +++ b/apps/multiplatform/product/README.md
-@@ -69,6 +69,13 @@ Core message composition, delivery, and interaction features.
+@@ -69,6 +69,14 @@ Core message composition, delivery, and interaction features.
  | Search | Full-text search within conversations | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt` |
  | Message reports | Report messages to group moderators | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupReportsView.kt` |
  | Send message bar | Composable message input with attachments, voice, send button | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SendMsgView.kt` |
 +| Profile image viewer | Tap a contact / group / member avatar to view it full size and copy it to the clipboard | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ChatInfoImage.kt` |
 +| Copy selected messages | Multi-select toolbar copies the selected messages as text, each with the sender name (local alias first), the absolute send time (`yyyy/MM/dd HH:mm`, 12/24-hour following the time-format setting) and the latest version of the text | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/SelectableChatItemToolbars.kt` |
++| Chat history export | Settings page opens an export view: pick chats, filter by message kind, direction and date range, then choose a folder and write one TXT file per chat, in the same format as multi-select copy | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt` |
 +| Time format | 12/24-hour convention for every time of day, following the system setting unless overridden in Settings | `common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt` |
 +| Interface font | Choose the family of the whole interface (chat messages included) in Appearance: bundled Inter by default, or a system sans serif / serif / monospace / cursive family | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt` |
 +| Rainbow mode | Switch in *Customize theme > Interface colors* that cycles the hue of every interface color, swatches included; display-only, the saved colors are untouched | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt` |
@@ -12399,7 +13475,7 @@ index 3dff97436..817a7d4e0 100644
  
  ### 2. Contacts
  
-@@ -101,6 +108,9 @@ Multi-party encrypted conversations with role-based management.
+@@ -101,6 +109,9 @@ Multi-party encrypted conversations with role-based management.
  | Content moderation | Member reports and moderator actions | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/MemberSupportView.kt` |
  | Group preferences | Configure group-level feature settings | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupPreferences.kt` |
  | Member direct contacts | Establish direct chats from group membership | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMemberInfoView.kt` |
@@ -12409,7 +13485,7 @@ index 3dff97436..817a7d4e0 100644
  | Group mentions | @-mention members in group messages | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMentions.kt` |
  | Welcome message | Custom welcome message for new group members | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/WelcomeMessageView.kt` |
  | Group profile | Edit group name, image, description | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupProfileView.kt` |
-@@ -163,7 +173,12 @@ Server configuration, proxy support, and connectivity.
+@@ -163,7 +174,12 @@ Server configuration, proxy support, and connectivity.
  | Custom ICE servers | Configure WebRTC ICE/TURN servers | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/RTCServers.kt` |
  | Network timeouts | Configure connection timeout parameters | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/AdvancedNetworkSettings.kt` |
  | Server operators | Configure and manage SMP/XFTP server operators | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/OperatorView.kt` |
@@ -12422,7 +13498,7 @@ index 3dff97436..817a7d4e0 100644
  | Network & servers hub | Central network configuration entry point | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt` |
  
  ### 8. Customization
-@@ -192,6 +207,7 @@ Import, export, encryption, and storage management.
+@@ -192,6 +208,7 @@ Import, export, encryption, and storage management.
  | Device-to-device migration | Migrate full profile between devices | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateFromDevice.kt` |
  | Receive migration | Accept incoming device migration transfer | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateToDevice.kt` |
  | Database utilities | Key storage, password management, helper functions | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt` |
@@ -12430,7 +13506,7 @@ index 3dff97436..817a7d4e0 100644
  
  ### 10. Desktop Features
  
-@@ -209,6 +225,8 @@ Desktop-specific functionality not present on Android.
+@@ -209,6 +226,8 @@ Desktop-specific functionality not present on Android.
  | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
  | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
  | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
@@ -12440,10 +13516,10 @@ index 3dff97436..817a7d4e0 100644
  ---
  
 diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
-index c08774ed5..2c77393ad 100644
+index c08774ed5..dfd23b302 100644
 --- a/apps/multiplatform/product/concepts.md
 +++ b/apps/multiplatform/product/concepts.md
-@@ -51,8 +51,27 @@ This document provides a structured mapping between product-level concepts, thei
+@@ -51,8 +51,28 @@ This document provides a structured mapping between product-level concepts, thei
  | PC30 | Member Support Chat | [README.md](README.md) (Groups) | [spec/api.md](../spec/api.md) | `common/.../views/chat/group/MemberSupportView.kt`, `MemberSupportChatView.kt`, `MemberAdmission.kt` | `Messages.hs` (`GroupChatScope`), `Controller.hs` |
  | PC31 | Channels (Relays) | [views/group-info.md](views/group-info.md) | [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/state.md](../spec/state.md) | `common/.../model/ChatModel.kt` (`RelayStatus` incl. `RsRejected`, `GroupRelay`, `GroupMemberRole.Relay`, `GroupMemberStatus.MemRejected`), `common/.../views/chat/group/ChannelRelaysView.kt`, `GroupMemberInfoView.kt` (rejected-status row), `common/.../views/newchat/AddChannelView.kt` (`RelayStatusIndicator` rejected branch), `common/.../views/chat/group/AddGroupRelayView.kt` | `Controller.hs` (`APIAddGroupRelays`, `APIAllowRelayGroup`, `XGrpRelayReject` CONF handler) |
  | PC32 | Terminal Chat Layout | [views/chat.md](views/chat.md) (Terminal Layout) | [spec/client/chat-view.md](../spec/client/chat-view.md#TerminalLayout), [spec/state.md](../spec/state.md), [spec/services/theme.md](../spec/services/theme.md#ThemeModeOverrides) | `common/.../views/chat/item/TerminalItemView.kt`, `common/.../views/chat/ChatView.kt` (`LocalTerminalLayout` provider, terminal row branch), `common/.../views/chat/item/ChatItemView.kt` (`alignEnd`, `chatItemTailEnabled`), `FramedItemView.kt` (text edge, meta), `CIEventView.kt` (`chatEventPadding`, `chatEventTextStyle`, `ChatEventWithMeta`), `CIMetaView.kt` (`metaReserveCopy`), `MarkdownBlocks.kt` (terminal block gaps, `headingBox`), `TextItemView.kt` (copy of the meta), `common/.../model/ChatModel.kt` (`ChatLayoutMode`, `activeChatLayout`), `common/.../ui/theme/Theme.kt` (`ThemeModeOverrides.chatLayout`), `common/.../views/usersettings/Appearance.kt` (`ChatLayoutRow`, theme previews), `common/.../views/chat/ChatInfoView.kt` (`ChatLayoutSection`); tests: `common/src/commonTest/kotlin/chat/simplex/app/TerminalItemViewTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaCopyTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalChatItemRowTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMarkdownGapsTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/PriorityLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/ChatEventTextTest.kt` | `Types/UITheme.hs` (`ChatLayout`, `UIThemeEntityOverrides`), `Types.hs` (`GroupProfile`), `Controller.hs` (`SetGroupChatLayout`, `SetAddressSettings`) |
@@ -12465,13 +13541,14 @@ index c08774ed5..2c77393ad 100644
 +| PC48 | Desktop Storage Folders | [views/settings.md](views/settings.md) | [spec/services/files.md](../spec/services/files.md), [spec/state.md](../spec/state.md) | `common/.../platform/DataDir.kt` (`resolveDataDir`, `parseDataDirArg`, `argsWithoutDataDir`, `readDataDirPointer`, `writeDataDirPointer`, `checkDataDirMove`, `copyDataDir`), `common/.../platform/DownloadDir.kt` (`configuredDownloadDir`, `downloadDirOrDefault`, `silentSaveDir`, `silentSaveTarget`), `common/.../platform/Files.desktop.kt` (`dataDir`, `FileChooserLauncher.attachmentSave`), `common/.../views/usersettings/DesktopStorageSection.kt`, `common/.../views/usersettings/DataDirActions.kt`, `common/.../model/SimpleXAPI.kt` (`downloadDir`, `saveWithoutAsking`), `desktop/.../desktop/Main.kt` (`initDesktopLaunchArgs`) | N/A (client-only) |
 +| PC49 | Destroy All Data | [views/chat-list.md](views/chat-list.md) | [spec/client/chat-list.md](../spec/client/chat-list.md) | `common/.../views/helpers/DataDestruction.kt` (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`), `common/.../views/chatlist/ChatListView.kt` (toolbar button), `common/.../views/database/DatabaseView.kt` (`deleteChatAsync` reuse) | N/A (client-only) |
 +| PC50 | Interface Font | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppFont`, `AppPreferences.interfaceFont`), `common/.../ui/theme/Type.kt` (`AppFont.fontFamily`, `typographyFor`, `appTypography`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme`, `SimpleXThemeOverride`), `common/.../views/usersettings/Appearance.kt` (`InterfaceFontSection`), `common/.../views/chatlist/ChatPreviewView.kt`, `ContactRequestView.kt`, `ContactConnectionView.kt`, `common/.../platform/PlatformTextField.android.kt` (`interfaceTypeface`) | `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt` |
++| PC51 | Chat History Export | [views/settings.md](views/settings.md), [README.md](README.md) | [spec/services/chat-export.md](../spec/services/chat-export.md) | `common/.../model/ChatExport.kt` (`ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate`), `common/.../views/chat/ChatHistoryExport.kt` (`loadFullChatHistory`, `buildChatExportFiles`), `common/.../views/usersettings/ChatExportView.kt` (the page), `common/.../platform/Files.kt` (`ExportDir`, `ExportDirLauncher`, `rememberExportDirLauncher`), `desktopMain`/`androidMain` `Files.*.kt` (folder writing), `common/.../views/usersettings/SettingsView.kt` (entry) | `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt` |
  
  **Legend for abbreviated paths:**
 +
  - `common/.../` expands to `common/src/commonMain/kotlin/chat/simplex/common/`
  - `android/.../` expands to `android/src/main/java/chat/simplex/app/`
  - Haskell files are in `../../src/Simplex/Chat/` (relative to `apps/multiplatform/`)
-@@ -107,6 +126,7 @@ Key files that exist only on one platform, grouped by concern.
+@@ -107,6 +127,7 @@ Key files that exist only on one platform, grouped by concern.
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Videos.desktop.kt` | VLC-based video detection |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/VideoPlayer.desktop.kt` | VLC video player implementation |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Platform.desktop.kt` | Desktop platform detection (Linux/macOS/Windows) |
@@ -12534,10 +13611,10 @@ index 2caf213e0..1ded9739d 100644
 +strings in per-group classes; until then, an extensible lookup table loaded from a bundled per-language
 +resource would be the alternative, at the cost of hand-authored translations.
 diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
-index 90a2dadad..a81c7d0a1 100644
+index 90a2dadad..7031d0c13 100644
 --- a/apps/multiplatform/product/rules.md
 +++ b/apps/multiplatform/product/rules.md
-@@ -12,6 +12,22 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -12,6 +12,23 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  4. [File Transfer (RULE-14 through RULE-15)](#4-file-transfer)
  5. [Notification Delivery (RULE-16 through RULE-17)](#5-notification-delivery)
  6. [Call Integrity (RULE-18)](#6-call-integrity)
@@ -12557,10 +13634,11 @@ index 90a2dadad..a81c7d0a1 100644
 +20. [Desktop Storage Folders (RULE-32)](#20-desktop-storage-folders)
 +21. [Destroy All Data (RULE-33)](#21-destroy-all-data)
 +22. [Interface Font (RULE-34)](#22-interface-font)
++23. [Chat History Export (RULE-35)](#23-chat-history-export)
  
  ---
  
-@@ -251,3 +267,679 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -251,3 +268,725 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
  - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
  - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
@@ -13240,6 +14318,52 @@ index 90a2dadad..a81c7d0a1 100644
 +- `common/src/androidMain/kotlin/chat/simplex/common/platform/PlatformTextField.android.kt`
 +  (`interfaceTypeface`)
 +- Test: `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt`
++
++---
++
++## 23. Chat History Export
++
++### RULE-35: The Export Writes What a Copy Shows, One File per Chat
++
++The export writes a plain-text file per selected chat into a folder the user chooses:
++
++1. **One file per chat, named after the chat.** The name is the chat name alone (local alias first),
++   never `chatViewName`, which appends ` / full name` for the chat list and would put a slash into a
++   file name. Path separators and the characters Windows rejects (`: * ? " < > |`) MUST become `_`;
++   a blank name falls back to `chat`; a repeated name in the same export gets ` (2)`, ` (3)`, … so a
++   single exported chat always keeps the plain name.
++
++2. **The body is the copy formatter.** Each message MUST be rendered by `chatItemToText` (sender name,
++   the absolute send time from `preferredAbsoluteTimestampText`, then `ciTextWithQuote`), so an exported
++   message and a copied one cannot disagree. Deleted items MUST be skipped, exactly as copy skips them.
++
++3. **The filters combine, and dates are inclusive.** `ChatExportFilter` keeps a message only when it
++   matches every selected condition: text/media/event kind, direction (all / sent / received) and the
++   date range on the SEND time (`meta.itemTs`, never `createdAt`), with both bounds inclusive. A message
++   kind MUST be decided by `ChatItem.exportKind()`: an event row is an event, an attachment without a
++   caption is media, anything else that yields text is text.
++
++4. **The full history is loaded by paging, and one chat cannot break the rest.** The loader starts with
++   `ChatPagination.Initial` and walks backwards with `ChatPagination.Before(oldestLoadedId, …)`,
++   reversing pages and de-duplicating by item id; a chat that fails or disappeared MUST yield an empty
++   result rather than abort the export of the others.
++
++5. **A folder is picked once, and the files are written there.** `ExportDir` is the platform contract.
++   The desktop opens the folder chooser and writes plain files; Android picks a Storage Access Framework
++   tree and creates the documents with `DocumentsContract.createDocument` — no extra dependency. The
++   count of files written is reported, and zero means the export failed.
++
++Enforcement:
++- `common/src/commonMain/kotlin/chat/simplex/common/model/ChatExport.kt` (`ChatExportFilter`,
++  `ChatItem.exportKind`, `chatExportKeeps`, `chatExportText`, `chatExportFileName`,
++  `uniqueExportFileNames`)
++- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatHistoryExport.kt`
++  (`loadFullChatHistory`, `buildChatExportFiles`)
++- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/ChatExportView.kt`
++- `common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt` (`ExportDir`,
++  `ExportDirLauncher`, `rememberExportDirLauncher`) and its `desktopMain`/`androidMain` actuals
++- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt` (entry)
++- Test: `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt`
 diff --git a/apps/multiplatform/product/views/chat-list.md b/apps/multiplatform/product/views/chat-list.md
 index a09994d1e..683c961c8 100644
 --- a/apps/multiplatform/product/views/chat-list.md
@@ -13441,7 +14565,7 @@ index 2335de717..5d4e30d86 100644
  | Security code | Verification code for the member connection |
  | Role change | Change member role (admin+ only) |
 diff --git a/apps/multiplatform/product/views/settings.md b/apps/multiplatform/product/views/settings.md
-index 563fa09d5..64a4bf973 100644
+index 563fa09d5..f38f69e55 100644
 --- a/apps/multiplatform/product/views/settings.md
 +++ b/apps/multiplatform/product/views/settings.md
 @@ -19,6 +19,8 @@ Configure all aspects of app behavior including notifications, network/servers,
@@ -13532,7 +14656,7 @@ index 563fa09d5..64a4bf973 100644
  
  ### Chat Database Section
  
-@@ -146,11 +209,105 @@ Platform-specific section (expect/actual composable):
+@@ -146,11 +209,106 @@ Platform-specific section (expect/actual composable):
  | Reset all hints | Reset dismissed hint/card preferences |
  | App version | Version string with build info; taps open `VersionInfoView` |
  
@@ -13543,6 +14667,7 @@ index 563fa09d5..64a4bf973 100644
 +| Row | Preference Key | Default | Description |
 +|---|---|---|---|
 +| Treat favorites as pinned | `favoritesAsPinned` | Off | Favorite contacts and groups are always shown at the top of the home chat list, above the other chats |
++| Export chat history | – | – | Opens the export view: pick chats, filter messages, choose a folder and write one TXT file per chat (see `spec/services/chat-export.md`) |
 +
 +The footer explains that favorited contacts and groups will always be shown at the top of the chat list.
 +The switch only changes the displayed order (`favoritesPinnedFirst` in `ChatListView`); the chat order
@@ -13638,17 +14763,17 @@ index 563fa09d5..64a4bf973 100644
  | `Appearance.kt` | `views/usersettings/Appearance.kt` |
  | `PrivacySettings.kt` | `views/usersettings/PrivacySettings.kt` |
  | `NetworkAndServers.kt` | `views/usersettings/networkAndServers/NetworkAndServers.kt` |
-@@ -158,3 +315,5 @@ Platform-specific section (expect/actual composable):
+@@ -158,3 +316,5 @@ Platform-specific section (expect/actual composable):
  | `OperatorView.kt` | `views/usersettings/networkAndServers/OperatorView.kt` |
  | `ProtocolServersView.kt` | `views/usersettings/networkAndServers/ProtocolServersView.kt` |
  | `NewServerView.kt` | `views/usersettings/networkAndServers/NewServerView.kt` |
 +| `ServersBackup.kt` | `views/usersettings/networkAndServers/ServersBackup.kt` (custom-server JSON backup and merge logic) |
 +| `PlatformTextField.desktop.kt` | `platform/PlatformTextField.desktop.kt` (Enter key handling for send / newline) |
 diff --git a/apps/multiplatform/spec/README.md b/apps/multiplatform/spec/README.md
-index b29a44075..7efcea846 100644
+index b29a44075..1d31fca5d 100644
 --- a/apps/multiplatform/spec/README.md
 +++ b/apps/multiplatform/spec/README.md
-@@ -91,6 +91,7 @@ Common Module (commonMain)
+@@ -91,9 +91,11 @@ Common Module (commonMain)
  | Chat View | [spec/client/chat-view.md](client/chat-view.md) | ChatView, ChatItemView, message rendering, item interactions, terminal layout (TerminalItemView) |
  | Chat List | [spec/client/chat-list.md](client/chat-list.md) | ChatListView, ChatPreviewView, filtering, search, tags |
  | Compose | [spec/client/compose.md](client/compose.md) | ComposeView, SendMsgView, ComposeState, attachments, mentions |
@@ -13656,12 +14781,16 @@ index b29a44075..7efcea846 100644
  | Navigation | [spec/client/navigation.md](client/navigation.md) | App screen routing, onboarding, settings, new chat flows |
  | Calls | [spec/services/calls.md](services/calls.md) | WebRTC call lifecycle, signaling, platform-specific call views |
  | Files | [spec/services/files.md](services/files.md) | File transfer (SMP inline / XFTP), CryptoFile encryption, platform file paths |
-@@ -104,7 +105,7 @@ Common Module (commonMain)
++| Chat export | [spec/services/chat-export.md](services/chat-export.md) | Chat history export to one TXT file per chat: filters, full-history pagination, file format and naming, platform folder writing |
+ | Notifications | [spec/services/notifications.md](services/notifications.md) | NtfManager, SimplexService, notification channels, background delivery |
+ | Theme | [spec/services/theme.md](services/theme.md) | ThemeManager, color system, wallpapers, per-user overrides |
+ 
+@@ -104,7 +106,7 @@ Common Module (commonMain)
  | Category | Path | Topic |
  |---|---|---|
  | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
 -| Concepts | [product/concepts.md](../product/concepts.md) | 32 product concepts (PC1-PC32) mapped to docs + source |
-+| Concepts | [product/concepts.md](../product/concepts.md) | 50 product concepts (PC1-PC50) mapped to docs + source |
++| Concepts | [product/concepts.md](../product/concepts.md) | 51 product concepts (PC1-PC51) mapped to docs + source |
  | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
  | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
  | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |
@@ -14588,7 +15717,7 @@ index 000000000..89bd49a5c
 +| `views/usersettings/TranslationSettingsView.kt` | Chat-translation settings page |
 +| `model/SimpleXAPI.kt` | `AppPreferences.translationConfig` / `translationSecrets` / `translationSecretsIv` / `translationAutoTranslate` |
 diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
-index 8c5b474df..7a992f959 100644
+index 8c5b474df..f1eb1e191 100644
 --- a/apps/multiplatform/spec/impact.md
 +++ b/apps/multiplatform/spec/impact.md
 @@ -42,6 +42,24 @@
@@ -14625,7 +15754,7 @@ index 8c5b474df..7a992f959 100644
  | `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
 -| `model/ChatModel.kt` | PC1 through PC32 | High | Central state object — every feature reads or writes here |
 -| `model/SimpleXAPI.kt` | PC1 through PC32 | High | FFI bridge to Haskell core — all commands and responses |
-+| `model/ChatModel.kt` | PC1 through PC48 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`, `absoluteTimestampText`, `preferredAbsoluteTimestampText`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
++| `model/ChatModel.kt` | PC1 through PC51 | High | Central state object — every feature reads or writes here; also holds the session-local per-connection status map (`connectionSubStatuses`) with its resolvers (`connectionSubStatus`, `ChatModel.connectionStatus`), the set of connections whose stats were already requested (`connectionStatusRequested`) and its selector (`chatsForConnectionStatus`), and the session-local chat-list cache of group member lists (`groupMembersForRate`, `groupRateRequested`, `updateGroupMembersForRate`, `groupChatsForConnectionRate`), and the favorites-first ordering helpers (`isFavoriteChat`, `favoritesPinnedFirst`), the selected-messages copy formatters (`ciSenderName`, `ciQuoteLine`, `ciTextWithQuote`, `ciCopyBody`, `canCopyChatItem`, `chatItemToText`, `chatItemsToText`, `copyItemsText`, `selectedChatItemsInOrder`, `absoluteTimestampText`, `preferredAbsoluteTimestampText`), and the time-of-day formatting (`uses24HourFormat`, `timeOfDayPattern`, `timeOfDayPatternWithSeconds`, `getTimestampText`, `localTimestamp`) |
 +| `model/SimpleXAPI.kt` | PC1 through PC50 | High | FFI bridge to Haskell core — all commands and responses; updates the connection status map from `CR.SubscriptionStatusEvt` and the chat-list member cache from `CR.GroupMemberUpdated`; hosts the translation preferences (`translationConfig`, `translationSecrets`, `translationSecretsIv`, `translationAutoTranslate`) that stay out of `AppSettings` |
  | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
 -| `platform/Core.kt` | PC1 through PC32 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
@@ -14735,20 +15864,23 @@ index 8c5b474df..7a992f959 100644
  | `views/chat/group/ChannelRelaysView.kt` | PC31 | Medium | Channel relay list, add/remove entries |
  | `views/chat/group/AddGroupRelayView.kt` | PC31 | Low | Add relay sheet |
  | `views/chat/group/GroupProfileView.kt` | PC3, PC14 | Medium | Group profile editing |
-@@ -209,8 +233,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -209,8 +233,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
 -| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29 | Medium | Settings navigation hub |
 -| `views/usersettings/Appearance.kt` | PC24, PC32 | Low | Theme and appearance customization |
 +| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47, PC48 | Medium | Settings navigation hub, incl. the desktop message-sending and storage sections, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
++| `model/ChatExport.kt` | PC51 | Medium | Chat export formatters and filters: `ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate` |
++| `views/chat/ChatHistoryExport.kt` | PC51 | Medium | Loads whole chat histories page by page for the export: `loadFullChatHistory`, `buildChatExportFiles` |
++| `views/usersettings/ChatExportView.kt` | PC51 | Medium | The export page: chat multi-select, message filters, folder choice and progress |
 +| `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 +| `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
 +| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
  | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
  | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
  | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
-@@ -228,12 +254,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -228,12 +257,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/usersettings/HelpView.kt` | — | Low | Help and support links |
  | `views/usersettings/MarkdownHelpView.kt` | PC4 | Low | Markdown formatting guide |
  | `views/usersettings/VersionInfoView.kt` | — | Low | Version display |
@@ -14766,7 +15898,7 @@ index 8c5b474df..7a992f959 100644
  | `views/usersettings/networkAndServers/ScanProtocolServer.kt` | PC25 | Low | QR scan for server address |
  
  ### 1.10 Views — Database & Migration
-@@ -274,14 +301,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -274,14 +304,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -14786,7 +15918,7 @@ index 8c5b474df..7a992f959 100644
  | `views/helpers/ThemeModeEditor.kt` | PC24, PC32 | Low | Theme mode toggle |
  | `views/helpers/ChooseAttachmentView.kt` | PC10 | Low | Attachment picker |
  | `views/helpers/GetImageView.kt` | PC10, PC19 | Low | Image capture and crop |
-@@ -293,7 +321,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -293,7 +324,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/helpers/AnimationUtils.kt` | PC24 | Low | Animation helpers |
  | `views/helpers/DefaultDialog.kt` | — | Low | Dialog composable primitives |
  | `views/helpers/DefaultDropdownMenu.kt` | — | Low | Dropdown menu composable |
@@ -14796,7 +15928,7 @@ index 8c5b474df..7a992f959 100644
  | `views/helpers/SimpleButton.kt` | — | Low | Button composable |
  | `views/helpers/DefaultTopAppBar.kt` | — | Low | App bar composable |
  | `views/helpers/DefaultBasicTextField.kt` | PC4 | Low | Text field composable |
-@@ -319,6 +348,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -319,6 +351,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/WelcomeView.kt` | PC1 | Low | Empty-state welcome |
  | `views/Preview.kt` | — | Low | Compose preview utilities |
  
@@ -14816,7 +15948,7 @@ index 8c5b474df..7a992f959 100644
  ---
  
  ## 2. Android Sources
-@@ -329,8 +371,8 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+@@ -329,8 +374,8 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -14827,7 +15959,7 @@ index 8c5b474df..7a992f959 100644
  | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
  | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
  | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
-@@ -344,16 +386,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+@@ -344,16 +389,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -14848,7 +15980,7 @@ index 8c5b474df..7a992f959 100644
  | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
  | `platform/UI.android.kt` | PC24 | Low | Android density and locale |
  | `platform/ScrollableColumn.android.kt` | PC1 | Low | Android lazy list actual implementation |
-@@ -411,7 +454,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+@@ -411,7 +457,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -14857,7 +15989,7 @@ index 8c5b474df..7a992f959 100644
  
  ### 3.2 Desktop Platform Implementations (desktopMain)
  
-@@ -426,7 +469,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -426,7 +472,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
  | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
  | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
@@ -14866,7 +15998,7 @@ index 8c5b474df..7a992f959 100644
  | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
  | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
  | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
-@@ -434,10 +477,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -434,10 +480,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.desktop.kt` | PC10 | Low | Desktop VLC-based video player |
  | `platform/Videos.desktop.kt` | PC10 | Low | Desktop video utilities |
  | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
@@ -14880,7 +16012,7 @@ index 8c5b474df..7a992f959 100644
  | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |
  | `platform/UI.desktop.kt` | PC24 | Low | Desktop density and locale |
  | `platform/ScrollableColumn.desktop.kt` | PC1 | Low | Desktop lazy list |
-@@ -490,13 +534,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -490,13 +537,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -14901,7 +16033,7 @@ index 8c5b474df..7a992f959 100644
  | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
  | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
  | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
-@@ -506,8 +550,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -506,8 +553,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
  | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
  | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
@@ -14912,7 +16044,7 @@ index 8c5b474df..7a992f959 100644
  | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
  | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
  | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
-@@ -536,11 +580,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -536,11 +583,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
  | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
  | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
@@ -14927,6 +16059,115 @@ index 8c5b474df..7a992f959 100644
  | `src/Simplex/Chat/Stats.hs` | PC25 | Low | Server statistics tracking |
  | `src/Simplex/Chat/Util.hs` | — | Low | General Haskell utilities |
  | `src/Simplex/Chat/Styled.hs` | — | Low | Terminal styled text (not used by mobile/desktop UI) |
+diff --git a/apps/multiplatform/spec/services/chat-export.md b/apps/multiplatform/spec/services/chat-export.md
+new file mode 100644
+index 000000000..8b768f20e
+--- /dev/null
++++ b/apps/multiplatform/spec/services/chat-export.md
+@@ -0,0 +1,103 @@
++# Chat history export (TXT)
++
++Exporting chat history writes one plain-text file per selected chat into a folder the user chooses.
++The message text is produced by the same formatters the multi-select copy uses, so an exported
++conversation and a copied selection never disagree.
++
++## Scope
++
++- Client only: every message comes from `apiGetChat` pages already available through the Core. No
++  new Core command, no protocol change, no `AppSettings` field.
++- One file per chat, named after the chat. A selected set of chats produces a set of `*.txt` files.
++- The export is a snapshot of the messages the model can load; it does not download files or media.
++
++## Entry point
++
++Settings → *Chat list* section → **Export chat history** (`SettingsView.kt`). The page is a modal
++(`ChatExportView.kt`), so it can be opened while a chat is running and it keeps the chat list intact.
++
++## Filters
++
++`ChatExportFilter` (in `model/ChatExport.kt`) applies every selected condition:
++
++| Field | Meaning |
++|---|---|
++| `textMessages` | Text, links, and attachments that carry a caption |
++| `mediaMessages` | Attachments without a caption: image, video, voice, file (exported as the copy placeholders) |
++| `events` | Centred event rows: membership, profile, group feature/preference changes, calls, invitations |
++| `sentOnly` | `null` keeps both directions; `true` keeps sent, `false` keeps received |
++| `fromDate` / `untilDate` | Inclusive bounds on the send time (`meta.itemTs`), `null` means unbounded |
++
++A message is exported when it matches all of them. Deleted items are always dropped, because the copy
++skips them too and an export must not contain tombstones.
++
++The kind of a message is decided once (`ChatItem.exportKind()`): an event row is `EVENT`, an
++attachment without a caption is `MEDIA`, and anything else that yields text is `TEXT`.
++
++## Loading the full history
++
++`loadFullChatHistory` (`views/chat/ChatHistoryExport.kt`) pages through `apiGetChat`:
++
++1. The first page is `ChatPagination.Initial(EXPORT_PAGE_SIZE)`, the page size the chat view preloads.
++2. Each further page asks for `ChatPagination.Before(oldestLoadedId, EXPORT_PAGE_SIZE)`, so the loader
++   walks towards the beginning of the conversation.
++3. Pages arrive newest-first, so they are reversed and de-duplicated by item id; a page that yields no
++   new messages ends the loop, and a page counter guards against a misbehaving Core.
++
++A chat that disappeared meanwhile yields an empty list, and one failing chat does not stop the others.
++
++## Format
++
++The layout follows the sample the user provided:
++
++```
++SimpleX Chat
++Fork: Jim
++Ver: 7.1.10(181)
++User: <own profile name>
++Group: <chat name>            (Contact / Note for direct chats and notes)
++Introduction: <chat description or (None)>
++E2EE: Quantum resistant
++
++---Welcome-Msg---
++
++<group description or (None)>
++
++---Chat-Log-Export---
++
++<sender, yyyy/MM/dd HH:mm>
++<body>
++```
++
++- The metadata lines come from the app version (`appVersionInfo`) and the chat itself, so the file
++  records which build and which peer it belongs to.
++- The welcome message is the group description — the field the group info page edits. Direct chats and
++  notes have none and render `(None)`.
++- Each message is rendered by `chatItemToText`, the copy formatter: the sender name (local alias
++  first), the absolute send time (`preferredAbsoluteTimestampText`, `yyyy/MM/dd HH:mm`, 12/24-hour
++  following the time-format setting), then `ciTextWithQuote` — the quote line when the message replies
++  to one, then the body. This keeps the export identical to multi-select copy.
++- Messages are separated by an empty line and follow conversation order, oldest first.
++
++## File naming
++
++`chatExportFileName` uses the chat name alone (local alias first, falling back to the display name),
++not `chatViewName` — that one appends ` / full name` for the chat list and would leak a slash.
++Path separators and the characters Windows rejects (`: * ? " < > |`) become `_`, control characters
++become `_`, a blank name becomes `chat`, and the extension is `.txt`. `uniqueExportFileNames` appends
++` (2)`, ` (3)`, … to a repeated name inside one export, so a single exported chat keeps the plain name.
++
++## Writing the files
++
++`ExportDir` is the platform contract; `rememberExportDirLauncher` picks the folder:
++
++- **Desktop** (`Files.desktop.kt`): the save dialog is opened with no filename, which makes it a folder
++  chooser; each file is written with `File(dir, name).writeText(..., UTF_8)`.
++- **Android** (`Files.android.kt`): `ActivityResultContracts.OpenDocumentTree` returns a tree uri and
++  the export asks for persistent write permission for it. Each file is created with
++  `DocumentsContract.createDocument(contentResolver, parentUri, "text/plain", name)` and written through
++  `contentResolver.openOutputStream`. `DocumentsContract` is part of the platform, so no extra
++  dependency is added.
++
++`ExportDir.writeAll` returns how many files were written; the page reports the count, and a zero means
++the export failed (the folder was not writable or every chat failed to load).
 diff --git a/apps/multiplatform/spec/services/files.md b/apps/multiplatform/spec/services/files.md
 index 68550ca01..ce7398d6d 100644
 --- a/apps/multiplatform/spec/services/files.md
