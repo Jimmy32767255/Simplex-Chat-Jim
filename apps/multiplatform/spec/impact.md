@@ -62,6 +62,7 @@
 | PC50 | Interface Font |
 | PC51 | Chat History Export |
 | PC52 | Ripple / PanicKit Responder |
+| PC53 | Material You |
 
 ---
 
@@ -105,8 +106,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `ui/theme/ThemeManager.kt` | PC24 | Medium | Theme resolution engine — all color and wallpaper logic |
-| `ui/theme/Theme.kt` | PC24, PC32, PC45, PC50 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette |
+| `ui/theme/ThemeManager.kt` | PC24, PC53 | Medium | Theme resolution engine — all color and wallpaper logic; short-circuits to Material You dynamic colors when `materialYou` is on |
+| `ui/theme/Theme.kt` | PC24, PC32, PC45, PC50, PC53 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette; light cards use the dynamic surface under Material You |
+| `ui/theme/MaterialYou.kt` | PC53 | Medium | `MaterialYouTonalPalette`, `MaterialYouColors`, `materialYouColors(palette, dark)` role mapping, `materialYouSupported`/`systemMaterialYouColors` expect |
 | `ui/theme/Rainbow.kt` | PC45 | Low | Rainbow mode: `shiftHue`, `rainbowColors`, `rainbowAppColors`, `rememberRainbowPhaseTimer`, `LocalRainbowPhase` (pure hue rotation, no saved state) |
 | `ui/theme/Color.kt` | PC24 | Low | Color palette definitions |
 | `ui/theme/Shape.kt` | PC24 | Low | Shape token definitions |
@@ -241,7 +243,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/usersettings/ChatExportView.kt` | PC51 | Medium | The export page: chat multi-select, message filters, folder choice and progress |
 | `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 | `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
-| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
+| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50, PC53 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches, and `MaterialYouSection` (Android 12+ only) holds the Material You switch |
 | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
 | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
 | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
@@ -448,6 +450,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
 | `views/usersettings/networkAndServers/OperatorView.android.kt` | PC25 | Low | Android operator view extensions |
 | `views/usersettings/networkAndServers/ScanProtocolServer.android.kt` | PC25 | Low | Android server QR scan |
 | `ui/theme/Theme.android.kt` | PC24 | Low | Android dynamic color / system theme |
+| `ui/theme/MaterialYou.android.kt` | PC53 | Low | Reads the Android 12+ system accent/neutral tonal palettes |
 | `ui/theme/Type.android.kt` | PC24 | Low | Android typography |
 
 ---
@@ -529,6 +532,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
 | `views/usersettings/networkAndServers/OperatorView.desktop.kt` | PC25 | Low | Desktop operator view extensions |
 | `views/usersettings/networkAndServers/ScanProtocolServer.desktop.kt` | PC25 | Low | Desktop server address scan |
 | `ui/theme/Theme.desktop.kt` | PC24 | Low | Desktop system theme detection |
+| `ui/theme/MaterialYou.desktop.kt` | PC53 | Low | Desktop reports Material You unsupported |
 | `ui/theme/Type.desktop.kt` | PC24 | Low | Desktop typography |
 | `other/videoplayer/SkiaBitmapVideoSurface.kt` | PC10 | Low | Desktop Skia video surface for VLC |
 

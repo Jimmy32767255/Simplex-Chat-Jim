@@ -459,3 +459,4 @@ var platform: PlatformInterface = object : PlatformInterface {}
 | File | Path | Key Contents |
 |---|---|---|
 | ThemeManager.kt | [`common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt`](../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt) | Theme resolution, system/light/dark/custom, per-user overrides |
+| MaterialYou.kt | [`common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`](../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt) | Material You tonal-palette mapping and platform contract (`.android.kt` reads API 31+ system colors, `.desktop.kt` reports unsupported) |

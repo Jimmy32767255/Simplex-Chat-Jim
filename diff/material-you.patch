@@ -1,0 +1,505 @@
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt
+new file mode 100644
+index 000000000..13588e76d
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt
+@@ -0,0 +1,73 @@
++package chat.simplex.common.ui.theme
++
++import android.os.Build
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.platform.Log
++import chat.simplex.common.platform.TAG
++import chat.simplex.common.platform.androidAppContext
++
++actual val materialYouSupported: Boolean
++  get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
++
++actual fun systemMaterialYouColors(dark: Boolean): MaterialYouColors? {
++  if (!materialYouSupported) return null
++  return try {
++    val resources = androidAppContext.resources
++    val theme = androidAppContext.theme
++    fun palette(ids: IntArray): Map<Int, Color> =
++      materialYouTones.zip(ids.toList()).associate { (tone, colorRes) ->
++        tone to Color(resources.getColor(colorRes, theme))
++      }
++    val palette = MaterialYouTonalPalette(
++      neutral1 = palette(intArrayOf(
++        android.R.color.system_neutral1_0, android.R.color.system_neutral1_10,
++        android.R.color.system_neutral1_50, android.R.color.system_neutral1_100,
++        android.R.color.system_neutral1_200, android.R.color.system_neutral1_300,
++        android.R.color.system_neutral1_400, android.R.color.system_neutral1_500,
++        android.R.color.system_neutral1_600, android.R.color.system_neutral1_700,
++        android.R.color.system_neutral1_800, android.R.color.system_neutral1_900,
++        android.R.color.system_neutral1_1000,
++      )),
++      neutral2 = palette(intArrayOf(
++        android.R.color.system_neutral2_0, android.R.color.system_neutral2_10,
++        android.R.color.system_neutral2_50, android.R.color.system_neutral2_100,
++        android.R.color.system_neutral2_200, android.R.color.system_neutral2_300,
++        android.R.color.system_neutral2_400, android.R.color.system_neutral2_500,
++        android.R.color.system_neutral2_600, android.R.color.system_neutral2_700,
++        android.R.color.system_neutral2_800, android.R.color.system_neutral2_900,
++        android.R.color.system_neutral2_1000,
++      )),
++      accent1 = palette(intArrayOf(
++        android.R.color.system_accent1_0, android.R.color.system_accent1_10,
++        android.R.color.system_accent1_50, android.R.color.system_accent1_100,
++        android.R.color.system_accent1_200, android.R.color.system_accent1_300,
++        android.R.color.system_accent1_400, android.R.color.system_accent1_500,
++        android.R.color.system_accent1_600, android.R.color.system_accent1_700,
++        android.R.color.system_accent1_800, android.R.color.system_accent1_900,
++        android.R.color.system_accent1_1000,
++      )),
++      accent2 = palette(intArrayOf(
++        android.R.color.system_accent2_0, android.R.color.system_accent2_10,
++        android.R.color.system_accent2_50, android.R.color.system_accent2_100,
++        android.R.color.system_accent2_200, android.R.color.system_accent2_300,
++        android.R.color.system_accent2_400, android.R.color.system_accent2_500,
++        android.R.color.system_accent2_600, android.R.color.system_accent2_700,
++        android.R.color.system_accent2_800, android.R.color.system_accent2_900,
++        android.R.color.system_accent2_1000,
++      )),
++      accent3 = palette(intArrayOf(
++        android.R.color.system_accent3_0, android.R.color.system_accent3_10,
++        android.R.color.system_accent3_50, android.R.color.system_accent3_100,
++        android.R.color.system_accent3_200, android.R.color.system_accent3_300,
++        android.R.color.system_accent3_400, android.R.color.system_accent3_500,
++        android.R.color.system_accent3_600, android.R.color.system_accent3_700,
++        android.R.color.system_accent3_800, android.R.color.system_accent3_900,
++        android.R.color.system_accent3_1000,
++      )),
++    )
++    materialYouColors(palette, dark)
++  } catch (e: Exception) {
++    Log.e(TAG, "Unable to read Material You colors: ${e.stackTraceToString()}")
++    null
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 46378e0e6..dc624c3f8 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -255,6 +255,9 @@ class AppPreferences {
+   val chatItemTail = mkBoolPreference(SHARED_PREFS_CHAT_ITEM_TAIL, true)
+   val fontScale = mkFloatPreference(SHARED_PREFS_FONT_SCALE, 1f)
+   val densityScale = mkFloatPreference(SHARED_PREFS_DENSITY_SCALE, 1f)
++  // Material You colors come from the device wallpaper, so this stays out of `AppSettings` and is only
++  // offered on Android 12+; enabled means the dynamic scheme replaces every theme color.
++  val materialYou = mkBoolPreference(SHARED_PREFS_MATERIAL_YOU, false)
+   val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
+   val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
+ 
+@@ -519,6 +522,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
+     private const val SHARED_PREFS_FONT_SCALE = "FontScale"
+     private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
++    private const val SHARED_PREFS_MATERIAL_YOU = "MaterialYou"
+     private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
+     private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
+     private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt
+new file mode 100644
+index 000000000..9b62b3931
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt
+@@ -0,0 +1,108 @@
++package chat.simplex.common.ui.theme
++
++import androidx.compose.material.*
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.colorspace.ColorSpaces
++import chat.simplex.common.views.helpers.mixWith
++
++// Spec: spec/services/theme.md#material-you
++data class MaterialYouTonalPalette(
++  val neutral1: Map<Int, Color>,
++  val neutral2: Map<Int, Color>,
++  val accent1: Map<Int, Color>,
++  val accent2: Map<Int, Color>,
++  val accent3: Map<Int, Color>,
++)
++
++data class MaterialYouColors(
++  val colors: Colors,
++  val appColors: AppColors,
++)
++
++// Tones exposed by Android's system_accent* / system_neutral* resources (API 31+).
++internal val materialYouTones: List<Int> = listOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
++
++expect val materialYouSupported: Boolean
++
++/** The wallpaper-derived scheme of the device, or null when Material You is unavailable. */
++expect fun systemMaterialYouColors(dark: Boolean): MaterialYouColors?
++
++/**
++ * Builds the Material 3 role colors from the device's tonal palettes, using the same role mapping
++ * as Material 3's dynamic scheme for Android 12 (API 31) so missing tones are derived by luminance.
++ */
++fun materialYouColors(palette: MaterialYouTonalPalette, dark: Boolean): MaterialYouColors {
++  fun Map<Int, Color>.tone(tone: Int): Color =
++    this[tone] ?: getValue(600).withTone(tone.toFloat())
++
++  val accent1 = palette.accent1
++  val accent2 = palette.accent2
++  val accent3 = palette.accent3
++  // API 31-33 neutral palettes have low chroma; Material 3 uses the neutral variant palette for
++  // surfaces there, so use neutral2 for all surface roles as well.
++  val neutral = palette.neutral2
++
++  val primary = accent1.tone(if (dark) 80 else 40)
++  val onPrimary = accent1.tone(if (dark) 20 else 100)
++  val primaryContainer = accent1.tone(if (dark) 30 else 90)
++  val onPrimaryContainer = accent1.tone(if (dark) 90 else 10)
++  val secondary = accent2.tone(if (dark) 80 else 40)
++  val onSecondary = accent2.tone(if (dark) 20 else 100)
++  val secondaryContainer = accent2.tone(if (dark) 30 else 90)
++  val tertiary = accent3.tone(if (dark) 80 else 40)
++  val onBackground = neutral.tone(if (dark) 90 else 10)
++  val surfaceVariant = neutral.tone(if (dark) 30 else 90)
++  val onSurface = neutral.tone(if (dark) 90 else 10)
++  val surface = neutral.tone(if (dark) 6 else 98)
++  val surfaceContainer = neutral.tone(if (dark) 12 else 94)
++  val background = surface
++  val error = if (dark) Color(0xFFF2B8B5) else Color(0xFFB3261E)
++  val onError = if (dark) Color(0xFF601410) else Color.White
++
++  val colors = if (dark) {
++    darkColors(
++      primary = primary,
++      primaryVariant = primary,
++      secondary = secondary,
++      secondaryVariant = surfaceVariant,
++      background = background,
++      surface = surface,
++      error = error,
++      onPrimary = onPrimary,
++      onSecondary = onSecondary,
++      onBackground = onBackground,
++      onSurface = onSurface,
++      onError = onError,
++    )
++  } else {
++    lightColors(
++      primary = primary,
++      primaryVariant = primary,
++      secondary = secondary,
++      secondaryVariant = surfaceVariant,
++      background = background,
++      surface = surface,
++      error = error,
++      onPrimary = onPrimary,
++      onSecondary = onSecondary,
++      onBackground = onBackground,
++      onSurface = onSurface,
++      onError = onError,
++    )
++  }
++
++  val appColors = AppColors(
++    title = primary,
++    primaryVariant2 = primaryContainer,
++    sentMessage = primaryContainer,
++    sentQuote = primaryContainer.mixWith(primary, 0.85f),
++    receivedMessage = surfaceContainer,
++    receivedQuote = surfaceContainer.mixWith(onBackground, 0.93f),
++  )
++  return MaterialYouColors(colors, appColors)
++}
++
++private fun Color.withTone(tone: Float): Color {
++  val lab = convert(ColorSpaces.CieLab)
++  return Color(tone, lab.component2(), lab.component3(), colorSpace = ColorSpaces.CieLab).convert(ColorSpaces.Srgb)
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+index aade56f30..25547cff7 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
+@@ -625,8 +625,11 @@ fun canvasColorForCurrentTheme(): Color {
+ // above palette bg using onBackground tint).
+ fun sectionCardColor(): Color {
+   val theme = CurrentColors.value
+-  return if (theme.base == DefaultTheme.LIGHT) Color.White
+-  else theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
++  return when {
++    theme.base != DefaultTheme.LIGHT -> theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
++    appPrefs.materialYou.get() && materialYouSupported -> theme.colors.surface
++    else -> Color.White
++  }
+ }
+ 
+ fun Modifier.themedBackground(baseTheme: DefaultTheme = CurrentColors.value.base, bgLayerSize: MutableState<IntSize>?, bgLayer: GraphicsLayer?, overrideColor: Color? = null): Modifier {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
+index 7d8c79b4a..2ee0b2157 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
+@@ -57,6 +57,13 @@ object ThemeManager {
+   fun currentColors(themeOverridesForType: WallpaperType?, perChatTheme: ThemeModeOverride?, perUserTheme: ThemeModeOverrides?, appSettingsTheme: List<ThemeOverrides>): ActiveTheme {
+     val themeName = appPrefs.currentTheme.get()!!
+     val nonSystemThemeName = nonSystemThemeName()
++    if (appPrefs.materialYou.get()) {
++      val dark = nonSystemThemeName != DefaultTheme.LIGHT.themeName
++      systemMaterialYouColors(dark)?.let { materialYou ->
++        val base = if (dark) DefaultTheme.DARK else DefaultTheme.LIGHT
++        return ActiveTheme(themeName, base, materialYou.colors, materialYou.appColors, AppWallpaper())
++      }
++    }
+     val defaultTheme = defaultActiveTheme(appSettingsTheme)
+ 
+     val baseTheme = when (nonSystemThemeName) {
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+index 94dc2998a..f712836f4 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
+@@ -8,6 +8,7 @@ import SectionItemView
+ import itemHPadding
+ import SectionItemViewSpaceBetween
+ import SectionItemViewWithoutMinPadding
++import SectionTextFooter
+ import SectionView
+ import androidx.compose.foundation.*
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+@@ -654,6 +655,25 @@ object AppearanceScope {
+         Text(stringResource(MR.strings.customize_theme_title))
+       }
+     }
++    if (materialYouSupported) {
++      SectionDividerSpaced()
++      MaterialYouSection()
++    }
++  }
++
++  @Composable
++  fun MaterialYouSection() {
++    if (!materialYouSupported) return
++    SectionView(stringResource(MR.strings.appearance_material_you)) {
++      SettingsPreferenceItem(
++        icon = null,
++        text = stringResource(MR.strings.material_you_use_wallpaper_colors),
++        pref = appPrefs.materialYou,
++      ) {
++        ThemeManager.applyTheme(appPrefs.currentTheme.get() ?: DefaultTheme.SYSTEM_THEME_NAME)
++      }
++    }
++    SectionTextFooter(stringResource(MR.strings.material_you_footer))
+   }
+ 
+   @Composable
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 82d17d0ae..5536933fa 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -3372,4 +3372,7 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
+-</resources>
+\ No newline at end of file
++  <string name="appearance_material_you">Material You</string>
++  <string name="material_you_use_wallpaper_colors">Use wallpaper colors</string>
++  <string name="material_you_footer">Colors the whole interface from your wallpaper (Android 12 and above). Custom theme colors and wallpapers are ignored while this is on; light or dark follows the current theme.</string>
++</resources>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 3d0674809..574c8da19 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -3013,4 +3013,7 @@
+     <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
+     <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
+     <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
++    <string name="appearance_material_you">Material You</string>
++    <string name="material_you_use_wallpaper_colors">使用壁纸颜色</string>
++    <string name="material_you_footer">根据壁纸为整个界面取色（Android 12 及以上）。开启时会忽略自定义主题颜色和壁纸；浅色或深色跟随当前主题。</string>
+ </resources>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt
+new file mode 100644
+index 000000000..0ac169507
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt
+@@ -0,0 +1,49 @@
++package chat.simplex.app
++
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.ui.theme.MaterialYouTonalPalette
++import chat.simplex.common.ui.theme.materialYouColors
++import chat.simplex.common.ui.theme.materialYouTones
++import kotlin.test.*
++
++class MaterialYouTest {
++  private fun palette(base: Float): MaterialYouTonalPalette {
++    fun map(offset: Float) = ((0..100).toList() + materialYouTones).associateWith { tone ->
++      val v = (base + offset + tone / 2000f).coerceIn(0f, 1f)
++      Color(v, v, v)
++    }
++    return MaterialYouTonalPalette(map(0f), map(0.02f), map(0.04f), map(0.06f), map(0.08f))
++  }
++
++  @Test
++  fun lightAndDarkPickTheirRoles() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    val dark = materialYouColors(p, dark = true)
++    assertEquals(p.accent1.getValue(40), light.colors.primary)
++    assertEquals(p.accent1.getValue(80), dark.colors.primary)
++    assertEquals(p.accent1.getValue(90), light.appColors.sentMessage)
++    assertEquals(p.accent1.getValue(30), dark.appColors.sentMessage)
++    assertTrue(light.colors.isLight)
++    assertFalse(dark.colors.isLight)
++  }
++
++  @Test
++  fun surfacesComeFromTheNeutralVariantPalette() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    assertEquals(p.neutral2.getValue(98), light.colors.background)
++    assertEquals(p.neutral2.getValue(6), materialYouColors(p, dark = true).colors.background)
++  }
++
++  @Test
++  fun quotesAreDerivedFromTheBubblesButStayDistinct() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    assertNotEquals(light.appColors.sentMessage, light.appColors.sentQuote)
++    assertNotEquals(light.appColors.receivedMessage, light.appColors.receivedQuote)
++    val dark = materialYouColors(p, dark = true)
++    assertNotEquals(dark.appColors.sentMessage, dark.appColors.sentQuote)
++    assertNotEquals(dark.appColors.receivedMessage, dark.appColors.receivedQuote)
++  }
++}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt
+new file mode 100644
+index 000000000..e12d9021c
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt
+@@ -0,0 +1,5 @@
++package chat.simplex.common.ui.theme
++
++actual val materialYouSupported: Boolean = false
++
++actual fun systemMaterialYouColors(dark: Boolean): MaterialYouColors? = null
+diff --git a/apps/multiplatform/plans/2026-12-25-material-you.md b/apps/multiplatform/plans/2026-12-25-material-you.md
+new file mode 100644
+index 000000000..ebe1791c6
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-material-you.md
+@@ -0,0 +1,60 @@
++# Material You dynamic colors
++
++## Goal
++
++Add a Material You switch to Appearance settings. When turned on (Android 12+), the app uses the
++wallpaper-derived system palette for every color instead of the selected theme, custom colors and
++wallpapers.
++
++## Decisions taken with the user
++
++- **Material You fully takes over all colors.** While enabled, the saved theme colors, per-user and
++  per-chat overrides and wallpaper preset colors are ignored; the light/dark mode still follows the
++  current theme setting. Turning the switch off restores them (nothing is deleted).
++- **Switch only on Android 12+.** Desktop and older Android devices do not show it.
++- The preference is local to the device (like rainbow mode) and is not exported in `AppSettings`.
++
++## Implementation
++
++1. `common/.../ui/theme/MaterialYou.kt` — `MaterialYouTonalPalette` (tone -> color maps for the five
++   system tonal palettes), `MaterialYouColors(colors, appColors)`, the pure `materialYouColors(palette,
++   dark)` mapper implementing the Material 3 dynamic scheme role mapping (missing tones derived by
++   CieLab luminance), and the `expect` platform contract.
++   - `MaterialYou.android.kt` reads `android.R.color.system_accent1/2/3_*` and
++     `system_neutral1/2_*` (API 31+), guarded by `Build.VERSION.SDK_INT >= S`; returns null on error.
++   - `MaterialYou.desktop.kt` reports unsupported.
++2. `model/SimpleXAPI.kt` — `AppPreferences.materialYou` (`"MaterialYou"`, default false), kept out of
++   `AppSettings`.
++3. `ui/theme/ThemeManager.kt` — `currentColors()` returns an `ActiveTheme` built from
++   `systemMaterialYouColors(dark)` before the normal cascade when the switch is on and colors are
++   available: base is `LIGHT`/`DARK` (chosen from the current theme/system mode), `AppWallpaper()` is
++   empty (wallpaper color/image overrides ignored while on).
++4. `ui/theme/Theme.kt` — light theme cards use the dynamic `surface` instead of hard-coded white while
++   Material You is active.
++5. `views/usersettings/Appearance.kt` — `MaterialYouSection()` inside `ThemesSection` (only rendered
++   when `materialYouSupported`): section title "Material You", "Use wallpaper colors" switch bound to
++   `appPrefs.materialYou`, footer explaining ignored custom colors; toggling calls
++   `ThemeManager.applyTheme(...)` so `CurrentColors` and the system bars update immediately.
++6. Strings `appearance_material_you`, `material_you_use_wallpaper_colors`, `material_you_footer` in
++   base and zh-rCN. Test: `MaterialYouTest`.
++
++## Test plan
++
++- `MaterialYouTest`: light/dark primary and sent-bubble tones; surfaces come from `neutral2`; quotes
++  are derived from the bubbles but distinct.
++- `./gradlew :common:desktopTest` (desktop tests), `:common:compileKotlinDesktop`,
++  `:common:compileDebugKotlinAndroid`, `:android:compileFossDebugKotlin`.
++
++## Limits
++
++- Material You requires Android 12+ (API 31); the palette is read from the system tonal resources and
++  follows the device wallpaper when the app (re)applies the theme.
++- Rainbow mode still applies its display-only hue rotation on top of the dynamic colors.
++- `AppSettings` import/export and the core are unchanged.
++
++## Affected documentation
++
++- `spec/services/theme.md` (Material You section and source rows), `spec/state.md` (`materialYou`),
++  `spec/architecture.md` if needed, `spec/impact.md` (PC53 and new rows),
++  `product/concepts.md` (PC53), `product/rules.md` (RULE-37),
++  `product/views/settings.md` (Appearance table), `product/README.md` (Customization row), `TODO.md`.
+diff --git a/apps/multiplatform/spec/services/theme.md b/apps/multiplatform/spec/services/theme.md
+index c22303228..dbe20b14d 100644
+--- a/apps/multiplatform/spec/services/theme.md
++++ b/apps/multiplatform/spec/services/theme.md
+@@ -10,7 +10,8 @@
+ 6. [SimpleXTheme Composable](#6-simplextheme-composable)
+ 7. [Platform Theme](#7-platform-theme)
+ 8. [YAML Import/Export](#8-yaml-importexport)
+-9. [Source Files](#9-source-files)
++9. [Material You](#material-you)
++10. [Source Files](#10-source-files)
+ 
+ ## Executive Summary
+ 
+@@ -493,7 +494,34 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
+ 
+ ---
+ 
+-## 9. Source Files
++<a id="material-you"></a>
++## 9. Material You
++
++An Android 12+ (API 31+) switch in the Appearance settings replaces every theme color with the
++wallpaper-derived system palette. The preference is `AppPreferences.materialYou` (`"MaterialYou"`,
++default `false`); it is device-local and not part of `AppSettings`, and the switch is not shown on
++Desktop or older Android versions (`materialYouSupported`).
++
++- `MaterialYou.kt` defines `MaterialYouTonalPalette` (the five system palettes keyed by tone),
++  `MaterialYouColors(colors, appColors)` and `materialYouColors(palette, dark)`. The mapper follows
++  Material 3's dynamic scheme for Android 12: light uses primary tones 40/90, dark uses 80/30, and
++  surfaces use the neutral-variant palette (tone 98 light / 6 dark), with missing tones derived by
++  CieLab luminance.
++- `MaterialYou.android.kt` reads `android.R.color.system_accent1/2/3_*` and
++  `system_neutral1/2_*` (API 31+); `MaterialYou.desktop.kt` reports unsupported.
++- `ThemeManager.currentColors()` checks the switch before the normal cascade. When enabled and a
++  scheme is available it returns `ActiveTheme(themeName, base = LIGHT or DARK, dynamic colors,
++  dynamic appColors, AppWallpaper())`, where `base` follows the current light/dark mode. The
++  per-chat/per-user/global overrides and wallpaper preset colors are therefore ignored (nothing is
++  deleted); turning the switch off restores them. Light cards use the dynamic `surface` instead of
++  plain white while Material You is active (`sectionCardColor`).
++- `AppearanceScope.MaterialYouSection()` sits inside `ThemesSection`: section title "Material You",
++  the "Use wallpaper colors" switch and a footer explaining that custom colors and wallpapers are
++  ignored; toggling calls `ThemeManager.applyTheme(...)` so `CurrentColors` and the system bars
++  update immediately.
++- Rainbow mode stays display-only and still rotates the hues of the displayed dynamic colors.
++
++## 10. Source Files
+ 
+ | File | Path | Lines | Description |
+ |---|---|---|---|
+@@ -501,4 +529,7 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
+ | `Theme.kt` | [`common/src/commonMain/.../ui/theme/Theme.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt) | 848 | Type definitions, color palettes, `SimpleXTheme` composable |
+ | `Theme.android.kt` | [`common/src/androidMain/.../ui/theme/Theme.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/Theme.android.kt) | 6 | Android `isSystemInDarkTheme` |
+ | `Theme.desktop.kt` | [`common/src/desktopMain/.../ui/theme/Theme.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/Theme.desktop.kt) | 25 | Desktop `isSystemInDarkTheme` via OsThemeDetector |
++| `MaterialYou.kt` | [`common/src/commonMain/.../ui/theme/MaterialYou.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt) | 108 | Tonal palette data, Material 3 dynamic role mapping, `materialYouSupported`/`systemMaterialYouColors` expect |
++| `MaterialYou.android.kt` | [`common/src/androidMain/.../ui/theme/MaterialYou.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt) | 80 | Reads the Android 12+ system accent/neutral palettes |
++| `MaterialYou.desktop.kt` | [`common/src/desktopMain/.../ui/theme/MaterialYou.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt) | 5 | Desktop reports unsupported |
+ | `Files.kt` | [`common/src/commonMain/.../platform/Files.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt) | 191 | `readThemeOverrides()` (L125), `writeThemeOverrides()` (L151) |

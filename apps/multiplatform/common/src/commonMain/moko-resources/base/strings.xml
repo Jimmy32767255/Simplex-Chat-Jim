@@ -3499,4 +3499,7 @@
   <string name="save_without_asking">Save without asking</string>
   <string name="save_without_asking_footer">Attachments are saved into the download folder without a confirmation dialog. Existing files are never overwritten.</string>
   <string name="file_saved_to">Saved to %s</string>
+  <string name="appearance_material_you">Material You</string>
+  <string name="material_you_use_wallpaper_colors">Use wallpaper colors</string>
+  <string name="material_you_footer">Colors the whole interface from your wallpaper (Android 12 and above). Custom theme colors and wallpapers are ignored while this is on; light or dark follows the current theme.</string>
 </resources>

@@ -352,6 +352,9 @@ class AppPreferences {
   // Kept out of `AppSettings`: the bundled `Inter` is always present, while a system family depends on
   // the device, so exporting it would impose a look the other machine may not be able to match.
   val interfaceFont: SharedPreference<AppFont> = mkSafeEnumPreference(SHARED_PREFS_INTERFACE_FONT, AppFont.default)
+  // Material You colors come from the device wallpaper, so this stays out of `AppSettings` and is only
+  // offered on Android 12+; enabled means the dynamic scheme replaces every theme color.
+  val materialYou = mkBoolPreference(SHARED_PREFS_MATERIAL_YOU, false)
   val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
   val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
 
@@ -662,6 +665,7 @@ class AppPreferences {
     private const val SHARED_PREFS_FONT_SCALE = "FontScale"
     private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
     private const val SHARED_PREFS_INTERFACE_FONT = "InterfaceFont"
+    private const val SHARED_PREFS_MATERIAL_YOU = "MaterialYou"
     private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
     private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
     private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"

@@ -30,6 +30,7 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 22. [Interface Font (RULE-34)](#22-interface-font)
 23. [Chat History Export (RULE-35)](#23-chat-history-export)
 24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
+25. [Material You (RULE-37)](#25-material-you)
 
 ---
 
@@ -1024,3 +1025,39 @@ Enforcement:
   (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`)
 - `android/src/main/AndroidManifest.xml`
 - Test: `common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`
+
+---
+
+## 25. Material You
+
+### RULE-37: Material You Takes Over Every Color, Only on Android 12+
+
+1. **The switch exists only where the platform can honor it.** `materialYouSupported` is true on
+   Android 12+ (API 31+) and false on Desktop; `MaterialYouSection` in the Appearance screen is
+   rendered only when supported.
+2. **Enabled means the dynamic scheme replaces the whole cascade.** `ThemeManager.currentColors()`
+   returns the wallpaper-derived `Colors` and `AppColors` (with an empty `AppWallpaper()`) before
+   applying any per-chat, per-user or global override; the saved colors and wallpapers are ignored
+   without being deleted, and turning the switch off restores them. Light/dark follows the current
+   theme/system mode.
+3. **The palette comes from the system tonal resources.** `MaterialYou.android.kt` reads
+   `system_accent1/2/3_*` and `system_neutral1/2_*`; `materialYouColors()` maps them with the
+   Material 3 dynamic roles (missing tones derived by luminance) into `Colors` and `AppColors`
+   (sent bubbles from `primaryContainer`, received bubbles from the surface container, quotes derived
+   from their bubble).
+4. **The preference is device-local and display-only.** `AppPreferences.materialYou`
+   (`"MaterialYou"`, default false) is not part of `AppSettings`; toggling calls
+   `ThemeManager.applyTheme(...)` so the change is immediate. Rainbow mode may still rotate the
+   displayed dynamic colors.
+
+Enforcement:
+- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`
+- `common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt`,
+  `common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt`
+- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt`
+  (`currentColors`), `Theme.kt` (`sectionCardColor`)
+- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt`
+  (`MaterialYouSection`)
+- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
+  (`AppPreferences.materialYou`)
+- Test: `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`

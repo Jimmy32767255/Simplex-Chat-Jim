@@ -10,7 +10,8 @@
 6. [SimpleXTheme Composable](#6-simplextheme-composable)
 7. [Platform Theme](#7-platform-theme)
 8. [YAML Import/Export](#8-yaml-importexport)
-9. [Source Files](#9-source-files)
+9. [Material You](#material-you)
+10. [Source Files](#10-source-files)
 
 ## Executive Summary
 
@@ -593,7 +594,34 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
 
 ---
 
-## 9. Source Files
+<a id="material-you"></a>
+## 9. Material You
+
+An Android 12+ (API 31+) switch in the Appearance settings replaces every theme color with the
+wallpaper-derived system palette. The preference is `AppPreferences.materialYou` (`"MaterialYou"`,
+default `false`); it is device-local and not part of `AppSettings`, and the switch is not shown on
+Desktop or older Android versions (`materialYouSupported`).
+
+- `MaterialYou.kt` defines `MaterialYouTonalPalette` (the five system palettes keyed by tone),
+  `MaterialYouColors(colors, appColors)` and `materialYouColors(palette, dark)`. The mapper follows
+  Material 3's dynamic scheme for Android 12: light uses primary tones 40/90, dark uses 80/30, and
+  surfaces use the neutral-variant palette (tone 98 light / 6 dark), with missing tones derived by
+  CieLab luminance.
+- `MaterialYou.android.kt` reads `android.R.color.system_accent1/2/3_*` and
+  `system_neutral1/2_*` (API 31+); `MaterialYou.desktop.kt` reports unsupported.
+- `ThemeManager.currentColors()` checks the switch before the normal cascade. When enabled and a
+  scheme is available it returns `ActiveTheme(themeName, base = LIGHT or DARK, dynamic colors,
+  dynamic appColors, AppWallpaper())`, where `base` follows the current light/dark mode. The
+  per-chat/per-user/global overrides and wallpaper preset colors are therefore ignored (nothing is
+  deleted); turning the switch off restores them. Light cards use the dynamic `surface` instead of
+  plain white while Material You is active (`sectionCardColor`).
+- `AppearanceScope.MaterialYouSection()` sits inside `ThemesSection`: section title "Material You",
+  the "Use wallpaper colors" switch and a footer explaining that custom colors and wallpapers are
+  ignored; toggling calls `ThemeManager.applyTheme(...)` so `CurrentColors` and the system bars
+  update immediately.
+- Rainbow mode stays display-only and still rotates the hues of the displayed dynamic colors.
+
+## 10. Source Files
 
 | File | Path | Lines | Description |
 |---|---|---|---|
@@ -603,4 +631,7 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
 | `Rainbow.kt` | [`common/src/commonMain/.../ui/theme/Rainbow.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt) | 202 | Rainbow mode: hue rotation of `Colors` and `AppColors`, `LocalRainbowPhase`, `rememberRainbowPhase()` |
 | `Theme.android.kt` | [`common/src/androidMain/.../ui/theme/Theme.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/Theme.android.kt) | 6 | Android `isSystemInDarkTheme` |
 | `Theme.desktop.kt` | [`common/src/desktopMain/.../ui/theme/Theme.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/Theme.desktop.kt) | 25 | Desktop `isSystemInDarkTheme` via OsThemeDetector |
+| `MaterialYou.kt` | [`common/src/commonMain/.../ui/theme/MaterialYou.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt) | 108 | Tonal palette data, Material 3 dynamic role mapping, `materialYouSupported`/`systemMaterialYouColors` expect |
+| `MaterialYou.android.kt` | [`common/src/androidMain/.../ui/theme/MaterialYou.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt) | 80 | Reads the Android 12+ system accent/neutral palettes |
+| `MaterialYou.desktop.kt` | [`common/src/desktopMain/.../ui/theme/MaterialYou.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt) | 5 | Desktop reports unsupported |
 | `Files.kt` | [`common/src/commonMain/.../platform/Files.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt) | 191 | `readThemeOverrides()` (L125), `writeThemeOverrides()` (L151) |

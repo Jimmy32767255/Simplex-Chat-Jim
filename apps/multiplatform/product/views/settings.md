@@ -155,6 +155,7 @@ Platform-specific composable (`expect fun AppearanceView`):
 |---|---|
 | Profile images | `ProfileImageSection` -- slider for profile image corner radius |
 | Theme selection | Color scheme / theme picker |
+| Material You | `materialYou` -- Android 12+ only: switch in the Themes section that replaces every theme color, custom color and wallpaper with the wallpaper-derived dynamic palette; light/dark follows the current theme, and turning it off restores the saved look (RULE-37) |
 | Language | App language selection |
 | Chat wallpaper | Background image settings |
 | Chat bubbles | Message bubble appearance configuration |

@@ -194,6 +194,7 @@ Visual appearance and UI preferences.
 | One-handed UI mode | Compact layout for single-hand use (Android) | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
 | Language selection | In-app language override | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
 | Theme mode editor | Interactive theme color and mode customization | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ThemeModeEditor.kt` |
+| Material You | Appearance switch (Android 12+ only): the wallpaper-derived dynamic palette replaces every theme color and wallpaper color while on; the saved colors are kept and return when it is turned off | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt` |
 
 ### 9. Data Management
 

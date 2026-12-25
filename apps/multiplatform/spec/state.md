@@ -479,6 +479,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
 | `rainbowChatColors` | `Boolean` | `true` | Let the chat bubble colors take part in the cycle (`rainbowAppColors(..., chatColors)`); forced off while `rainbowMessageText` is on |
 | `rainbowMessageText` | `Boolean` | `false` | Render the message text itself in rainbow colors (`rainbowTextColor` via `MarkdownText`); exclusive with `rainbowChatColors` |
 | `rainbowLowPerformance` | `Boolean` | `false` | Fewer hue updates per second (250 ms instead of 50 ms), which eases the load on slower phones |
+| `materialYou` | `Boolean` | `false` | Use Material You wallpaper colors for the whole interface on Android 12+ (`systemMaterialYouColors`, [theme.md](../services/theme.md#material-you)); display-only, device-local, not in `AppSettings`, ignored on unsupported platforms |
 
 `TimeFormat` (SimpleXAPI.kt line 127) models the 12/24-hour convention: `SYSTEM`, `HOUR_12`, `HOUR_24`.
 `uses24HourFormat(format, systemUses24Hour)` in `ChatModel.kt` resolves it (an explicit choice wins,
@@ -496,6 +497,11 @@ mode is on: `rainbowChatColors` (`"RainbowChatColors"`, on by default — the bu
 interface palette), `rainbowMessageText` (`"RainbowMessageText"`) and `rainbowLowPerformance`
 (`"RainbowLowPerformance"`). `rainbowChatColors` and `rainbowMessageText` are mutually exclusive —
 `rainbowChatColorsActive` gives the text priority, and the settings rows clear the other preference.
+
+`materialYou` (`"MaterialYou"`) is the Material You switch shown only on Android 12+. While it is on
+and `systemMaterialYouColors()` returns a scheme, `ThemeManager.currentColors()` short-circuits the
+normal theme cascade and returns the dynamic palette with an empty `AppWallpaper()`, so saved custom
+colors, per-user/per-chat overrides and wallpapers are ignored without being deleted.
 
 #### Desktop Chat Input (lines 153-154)
 

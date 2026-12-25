@@ -625,8 +625,11 @@ fun canvasColorForCurrentTheme(): Color {
 // above palette bg using onBackground tint).
 fun sectionCardColor(): Color {
   val theme = CurrentColors.value
-  return if (theme.base == DefaultTheme.LIGHT) Color.White
-  else theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
+  return when {
+    theme.base != DefaultTheme.LIGHT -> theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
+    appPrefs.materialYou.get() && materialYouSupported -> theme.colors.surface
+    else -> Color.White
+  }
 }
 
 fun Modifier.themedBackground(baseTheme: DefaultTheme = CurrentColors.value.base, bgLayerSize: MutableState<IntSize>?, bgLayer: GraphicsLayer?, overrideColor: Color? = null): Modifier {

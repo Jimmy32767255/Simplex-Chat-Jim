@@ -180,10 +180,10 @@ index 7d312cf5a..73281ccc2 100644
  
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..271a1dd32
+index 000000000..8d7b84729
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,447 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
 +目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
@@ -378,6 +378,14 @@ index 000000000..271a1dd32
 +  - 改动文件：新增 `apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`；修改 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`（新增 `panicTriggerAllowed`、`destroyAllDataFromPanicSignal`，抽出共享 `destroyAllDataSuspend`）、`apps/multiplatform/android/src/main/AndroidManifest.xml`。
 +  - 文档：新增 `spec/services/panic-responder.md`、`plans/2026-12-25-ripple-panic-responder.md`；更新 `spec/README.md`、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC52）、`product/rules.md`（RULE-36）、`product/README.md`、`product/views/chat-list.md`。
 +  - 测试：`PanicResponderTest`（4 个用例：已连接包名接受、其他包名拒绝、无连接拒绝、空/无调用方拒绝）；桌面 `:common:desktopTest` 与安卓编译通过。
++
++- [x] 支持 Material You，并在外观设置中添加开关
++  - **已实现（基于 7.1.10）**：外观设置的「主题」区块下新增「Material You」小节与「使用壁纸颜色」开关（仅 Android 12+ 显示，桌面与旧版安卓隐藏）。开启后由系统壁纸取色**完全接管所有颜色**：`ThemeManager.currentColors()` 在任何自定义层级之前直接返回动态调色板，忽略全局/单用户/单聊自定义颜色与壁纸预设色（保存的主题、自定义颜色和壁纸仍保留，关闭开关即恢复）；浅色/深色跟随当前主题或系统模式；浅色卡片底色改用动态 `surface` 而非固定纯白。
++  - 动态调色板读取 Android 12+ 的 `system_accent1/2/3_*` 与 `system_neutral1/2_*` 资源，按 Material 3 的动态方案角色映射（浅色 primary 40 / container 90，深色 80 / 30，表面使用 neutral-variant 98 / 6，缺失色调按 CieLab 亮度推导）生成 Material2 `Colors` 与聊天用 `AppColors`（发出的气泡用 `primaryContainer`，收到的气泡用 surface container，引用行由气泡色混合得到）；桌面端 actual 报告不支持、返回 null。
++  - 偏好 `AppPreferences.materialYou`（键名 `MaterialYou`，默认关闭，属于设备本地显示偏好，不进入 `AppSettings` 导入/导出）；切换开关调用 `ThemeManager.applyTheme(...)` 立即刷新 `CurrentColors` 与系统栏。彩虹模式仍是纯显示效果，可继续在动态颜色上旋转色相。未改核心与协议。
++  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`、`common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt`、`common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt`、`common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`；修改 `.../model/SimpleXAPI.kt`、`.../ui/theme/ThemeManager.kt`、`.../ui/theme/Theme.kt`、`.../views/usersettings/Appearance.kt`、`moko-resources/{base,zh-rCN}/strings.xml`。
++  - 文档：新增 `plans/2026-12-25-material-you.md`；更新 `spec/services/theme.md`（Material You 小节与源文件表）、`spec/state.md`（`materialYou`）、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC53）、`product/rules.md`（RULE-37）、`product/views/settings.md`、`product/README.md`。
++  - 测试：新增 `MaterialYouTest`（3 个用例：浅/深色角色与气泡色、表面来自中性变体调色板、引用色由气泡派生且不相同）；`:common:desktopTest` 与桌面/安卓编译通过。
 +
 +- [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
 +  - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -2329,6 +2337,85 @@ index 000000000..42254446d
 +  }
 +  return out.toString("UTF-8")
 +}
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt
+new file mode 100644
+index 000000000..13588e76d
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt
+@@ -0,0 +1,73 @@
++package chat.simplex.common.ui.theme
++
++import android.os.Build
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.platform.Log
++import chat.simplex.common.platform.TAG
++import chat.simplex.common.platform.androidAppContext
++
++actual val materialYouSupported: Boolean
++  get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
++
++actual fun systemMaterialYouColors(dark: Boolean): MaterialYouColors? {
++  if (!materialYouSupported) return null
++  return try {
++    val resources = androidAppContext.resources
++    val theme = androidAppContext.theme
++    fun palette(ids: IntArray): Map<Int, Color> =
++      materialYouTones.zip(ids.toList()).associate { (tone, colorRes) ->
++        tone to Color(resources.getColor(colorRes, theme))
++      }
++    val palette = MaterialYouTonalPalette(
++      neutral1 = palette(intArrayOf(
++        android.R.color.system_neutral1_0, android.R.color.system_neutral1_10,
++        android.R.color.system_neutral1_50, android.R.color.system_neutral1_100,
++        android.R.color.system_neutral1_200, android.R.color.system_neutral1_300,
++        android.R.color.system_neutral1_400, android.R.color.system_neutral1_500,
++        android.R.color.system_neutral1_600, android.R.color.system_neutral1_700,
++        android.R.color.system_neutral1_800, android.R.color.system_neutral1_900,
++        android.R.color.system_neutral1_1000,
++      )),
++      neutral2 = palette(intArrayOf(
++        android.R.color.system_neutral2_0, android.R.color.system_neutral2_10,
++        android.R.color.system_neutral2_50, android.R.color.system_neutral2_100,
++        android.R.color.system_neutral2_200, android.R.color.system_neutral2_300,
++        android.R.color.system_neutral2_400, android.R.color.system_neutral2_500,
++        android.R.color.system_neutral2_600, android.R.color.system_neutral2_700,
++        android.R.color.system_neutral2_800, android.R.color.system_neutral2_900,
++        android.R.color.system_neutral2_1000,
++      )),
++      accent1 = palette(intArrayOf(
++        android.R.color.system_accent1_0, android.R.color.system_accent1_10,
++        android.R.color.system_accent1_50, android.R.color.system_accent1_100,
++        android.R.color.system_accent1_200, android.R.color.system_accent1_300,
++        android.R.color.system_accent1_400, android.R.color.system_accent1_500,
++        android.R.color.system_accent1_600, android.R.color.system_accent1_700,
++        android.R.color.system_accent1_800, android.R.color.system_accent1_900,
++        android.R.color.system_accent1_1000,
++      )),
++      accent2 = palette(intArrayOf(
++        android.R.color.system_accent2_0, android.R.color.system_accent2_10,
++        android.R.color.system_accent2_50, android.R.color.system_accent2_100,
++        android.R.color.system_accent2_200, android.R.color.system_accent2_300,
++        android.R.color.system_accent2_400, android.R.color.system_accent2_500,
++        android.R.color.system_accent2_600, android.R.color.system_accent2_700,
++        android.R.color.system_accent2_800, android.R.color.system_accent2_900,
++        android.R.color.system_accent2_1000,
++      )),
++      accent3 = palette(intArrayOf(
++        android.R.color.system_accent3_0, android.R.color.system_accent3_10,
++        android.R.color.system_accent3_50, android.R.color.system_accent3_100,
++        android.R.color.system_accent3_200, android.R.color.system_accent3_300,
++        android.R.color.system_accent3_400, android.R.color.system_accent3_500,
++        android.R.color.system_accent3_600, android.R.color.system_accent3_700,
++        android.R.color.system_accent3_800, android.R.color.system_accent3_900,
++        android.R.color.system_accent3_1000,
++      )),
++    )
++    materialYouColors(palette, dark)
++  } catch (e: Exception) {
++    Log.e(TAG, "Unable to read Material You colors: ${e.stackTraceToString()}")
++    null
++  }
++}
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
 index e16f99bf5..d73488af7 100644
 --- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.android.kt
@@ -3006,7 +3093,7 @@ index 424448972..2d3cd86e4 100644
  sealed class CIStatus {
    @Serializable @SerialName("sndNew") class SndNew: CIStatus()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 46378e0e6..7f4eafd71 100644
+index 46378e0e6..b6db1073c 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 @@ -41,6 +41,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
@@ -3116,7 +3203,7 @@ index 46378e0e6..7f4eafd71 100644
    val notificationPreviewMode = mkStrPreference(SHARED_PREFS_NOTIFICATION_PREVIEW_MODE, NotificationPreviewMode.default.name)
    val canAskToEnableNotifications = mkBoolPreference(SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS, true)
    val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
-@@ -250,11 +336,22 @@ class AppPreferences {
+@@ -250,11 +336,25 @@ class AppPreferences {
      jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
    }, settingsThemes)
    val themeOverrides = mkThemeOverridesPreference()
@@ -3136,10 +3223,13 @@ index 46378e0e6..7f4eafd71 100644
 +  // Kept out of `AppSettings`: the bundled `Inter` is always present, while a system family depends on
 +  // the device, so exporting it would impose a look the other machine may not be able to match.
 +  val interfaceFont: SharedPreference<AppFont> = mkSafeEnumPreference(SHARED_PREFS_INTERFACE_FONT, AppFont.default)
++  // Material You colors come from the device wallpaper, so this stays out of `AppSettings` and is only
++  // offered on Android 12+; enabled means the dynamic scheme replaces every theme color.
++  val materialYou = mkBoolPreference(SHARED_PREFS_MATERIAL_YOU, false)
    val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
    val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
  
-@@ -270,6 +367,10 @@ class AppPreferences {
+@@ -270,6 +370,10 @@ class AppPreferences {
  
    val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
  
@@ -3150,7 +3240,7 @@ index 46378e0e6..7f4eafd71 100644
    val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
    val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
    val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
-@@ -285,6 +386,36 @@ class AppPreferences {
+@@ -285,6 +389,36 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -3187,7 +3277,7 @@ index 46378e0e6..7f4eafd71 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -507,6 +638,17 @@ class AppPreferences {
+@@ -507,6 +641,17 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -3205,15 +3295,16 @@ index 46378e0e6..7f4eafd71 100644
      private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
      private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
      private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
-@@ -519,6 +661,7 @@ class AppPreferences {
+@@ -519,6 +664,8 @@ class AppPreferences {
      private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
      private const val SHARED_PREFS_FONT_SCALE = "FontScale"
      private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
 +    private const val SHARED_PREFS_INTERFACE_FONT = "InterfaceFont"
++    private const val SHARED_PREFS_MATERIAL_YOU = "MaterialYou"
      private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
      private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
      private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"
-@@ -529,7 +672,12 @@ class AppPreferences {
+@@ -529,7 +676,12 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -3226,7 +3317,7 @@ index 46378e0e6..7f4eafd71 100644
      private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
      private const val SHARED_PREFS_SHOW_SENT_VIA_RPOXY = "showSentViaProxy"
-@@ -3066,6 +3214,7 @@ object ChatController {
+@@ -3066,6 +3218,7 @@ object ChatController {
          if (active(r.user)) {
            withContext(Dispatchers.Main) {
              chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.toMember)
@@ -3234,7 +3325,7 @@ index 46378e0e6..7f4eafd71 100644
            }
            withContext(Dispatchers.Main) {
              chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.toMember)
-@@ -3074,8 +3223,11 @@ object ChatController {
+@@ -3074,8 +3227,11 @@ object ChatController {
        }
        is CR.SubscriptionStatusEvt -> {
          val chatAgentConnId = chatModel.chatAgentConnId.value
@@ -3248,7 +3339,7 @@ index 46378e0e6..7f4eafd71 100644
              chatModel.chatSubStatus.value = r.subscriptionStatus
            }
          }
-@@ -5136,6 +5288,24 @@ data class GroupShortLinkInfo(
+@@ -5136,6 +5292,24 @@ data class GroupShortLinkInfo(
    val publicGroupId: String? = null
  )
  
@@ -4322,6 +4413,120 @@ index 000000000..4475ec216
 +    "收到的消息会固定翻译成界面语言（$languageName）；如需更改，请在「外观 → 语言」中调整。",
 +  )
 +}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt
+new file mode 100644
+index 000000000..9b62b3931
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt
+@@ -0,0 +1,108 @@
++package chat.simplex.common.ui.theme
++
++import androidx.compose.material.*
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.colorspace.ColorSpaces
++import chat.simplex.common.views.helpers.mixWith
++
++// Spec: spec/services/theme.md#material-you
++data class MaterialYouTonalPalette(
++  val neutral1: Map<Int, Color>,
++  val neutral2: Map<Int, Color>,
++  val accent1: Map<Int, Color>,
++  val accent2: Map<Int, Color>,
++  val accent3: Map<Int, Color>,
++)
++
++data class MaterialYouColors(
++  val colors: Colors,
++  val appColors: AppColors,
++)
++
++// Tones exposed by Android's system_accent* / system_neutral* resources (API 31+).
++internal val materialYouTones: List<Int> = listOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
++
++expect val materialYouSupported: Boolean
++
++/** The wallpaper-derived scheme of the device, or null when Material You is unavailable. */
++expect fun systemMaterialYouColors(dark: Boolean): MaterialYouColors?
++
++/**
++ * Builds the Material 3 role colors from the device's tonal palettes, using the same role mapping
++ * as Material 3's dynamic scheme for Android 12 (API 31) so missing tones are derived by luminance.
++ */
++fun materialYouColors(palette: MaterialYouTonalPalette, dark: Boolean): MaterialYouColors {
++  fun Map<Int, Color>.tone(tone: Int): Color =
++    this[tone] ?: getValue(600).withTone(tone.toFloat())
++
++  val accent1 = palette.accent1
++  val accent2 = palette.accent2
++  val accent3 = palette.accent3
++  // API 31-33 neutral palettes have low chroma; Material 3 uses the neutral variant palette for
++  // surfaces there, so use neutral2 for all surface roles as well.
++  val neutral = palette.neutral2
++
++  val primary = accent1.tone(if (dark) 80 else 40)
++  val onPrimary = accent1.tone(if (dark) 20 else 100)
++  val primaryContainer = accent1.tone(if (dark) 30 else 90)
++  val onPrimaryContainer = accent1.tone(if (dark) 90 else 10)
++  val secondary = accent2.tone(if (dark) 80 else 40)
++  val onSecondary = accent2.tone(if (dark) 20 else 100)
++  val secondaryContainer = accent2.tone(if (dark) 30 else 90)
++  val tertiary = accent3.tone(if (dark) 80 else 40)
++  val onBackground = neutral.tone(if (dark) 90 else 10)
++  val surfaceVariant = neutral.tone(if (dark) 30 else 90)
++  val onSurface = neutral.tone(if (dark) 90 else 10)
++  val surface = neutral.tone(if (dark) 6 else 98)
++  val surfaceContainer = neutral.tone(if (dark) 12 else 94)
++  val background = surface
++  val error = if (dark) Color(0xFFF2B8B5) else Color(0xFFB3261E)
++  val onError = if (dark) Color(0xFF601410) else Color.White
++
++  val colors = if (dark) {
++    darkColors(
++      primary = primary,
++      primaryVariant = primary,
++      secondary = secondary,
++      secondaryVariant = surfaceVariant,
++      background = background,
++      surface = surface,
++      error = error,
++      onPrimary = onPrimary,
++      onSecondary = onSecondary,
++      onBackground = onBackground,
++      onSurface = onSurface,
++      onError = onError,
++    )
++  } else {
++    lightColors(
++      primary = primary,
++      primaryVariant = primary,
++      secondary = secondary,
++      secondaryVariant = surfaceVariant,
++      background = background,
++      surface = surface,
++      error = error,
++      onPrimary = onPrimary,
++      onSecondary = onSecondary,
++      onBackground = onBackground,
++      onSurface = onSurface,
++      onError = onError,
++    )
++  }
++
++  val appColors = AppColors(
++    title = primary,
++    primaryVariant2 = primaryContainer,
++    sentMessage = primaryContainer,
++    sentQuote = primaryContainer.mixWith(primary, 0.85f),
++    receivedMessage = surfaceContainer,
++    receivedQuote = surfaceContainer.mixWith(onBackground, 0.93f),
++  )
++  return MaterialYouColors(colors, appColors)
++}
++
++private fun Color.withTone(tone: Float): Color {
++  val lab = convert(ColorSpaces.CieLab)
++  return Color(tone, lab.component2(), lab.component3(), colorSpace = ColorSpaces.CieLab).convert(ColorSpaces.Srgb)
++}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt
 new file mode 100644
 index 000000000..a420481e1
@@ -4531,10 +4736,24 @@ index 000000000..a420481e1
 +  return rainbowTextColor(phase, dark = !MaterialTheme.colors.isLight)
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
-index aade56f30..51beea292 100644
+index aade56f30..99cf10889 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Theme.kt
-@@ -823,6 +823,14 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+@@ -625,8 +625,11 @@ fun canvasColorForCurrentTheme(): Color {
+ // above palette bg using onBackground tint).
+ fun sectionCardColor(): Color {
+   val theme = CurrentColors.value
+-  return if (theme.base == DefaultTheme.LIGHT) Color.White
+-  else theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
++  return when {
++    theme.base != DefaultTheme.LIGHT -> theme.colors.background.mixWith(theme.colors.onBackground, 0.95f)
++    appPrefs.materialYou.get() && materialYouSupported -> theme.colors.surface
++    else -> Color.White
++  }
+ }
+ 
+ fun Modifier.themedBackground(baseTheme: DefaultTheme = CurrentColors.value.base, bgLayerSize: MutableState<IntSize>?, bgLayer: GraphicsLayer?, overrideColor: Color? = null): Modifier {
+@@ -823,6 +826,14 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
        }
    }
    val theme by CurrentColors.collectAsState()
@@ -4549,7 +4768,7 @@ index aade56f30..51beea292 100644
    LaunchedEffect(Unit) {
      // snapshotFlow vs LaunchedEffect reduce number of recomposes when user is changed or it's themes
      snapshotFlow { chatModel.currentUser.value?.uiThemes }
-@@ -831,16 +839,16 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+@@ -831,16 +842,16 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
        }
    }
    MaterialTheme(
@@ -4570,7 +4789,7 @@ index aade56f30..51beea292 100644
        val rememberedWallpaper = remember {
          // Explicitly creating a new object here so we don't mutate the initial [wallpaper]
          // provided, and overwrite the values set in it.
-@@ -850,6 +858,7 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+@@ -850,6 +861,7 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
          LocalContentColor provides MaterialTheme.colors.onBackground,
          LocalAppColors provides rememberedAppColors,
          LocalAppWallpaper provides rememberedWallpaper,
@@ -4578,7 +4797,7 @@ index aade56f30..51beea292 100644
          LocalDensity provides density,
          content = content
        )
-@@ -859,16 +868,24 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
+@@ -859,16 +871,24 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit) {
  
  @Composable
  fun SimpleXThemeOverride(theme: ThemeManager.ActiveTheme, content: @Composable () -> Unit) {
@@ -4607,6 +4826,24 @@ index aade56f30..51beea292 100644
        val rememberedWallpaper = remember {
          // Explicitly creating a new object here so we don't mutate the initial [wallpaper]
          // provided, and overwrite the values set in it.
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
+index 7d8c79b4a..2ee0b2157 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt
+@@ -57,6 +57,13 @@ object ThemeManager {
+   fun currentColors(themeOverridesForType: WallpaperType?, perChatTheme: ThemeModeOverride?, perUserTheme: ThemeModeOverrides?, appSettingsTheme: List<ThemeOverrides>): ActiveTheme {
+     val themeName = appPrefs.currentTheme.get()!!
+     val nonSystemThemeName = nonSystemThemeName()
++    if (appPrefs.materialYou.get()) {
++      val dark = nonSystemThemeName != DefaultTheme.LIGHT.themeName
++      systemMaterialYouColors(dark)?.let { materialYou ->
++        val base = if (dark) DefaultTheme.DARK else DefaultTheme.LIGHT
++        return ActiveTheme(themeName, base, materialYou.colors, materialYou.appColors, AppWallpaper())
++      }
++    }
+     val defaultTheme = defaultActiveTheme(appSettingsTheme)
+ 
+     val baseTheme = when (nonSystemThemeName) {
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt
 index 9b0f89c36..9f7a8cde1 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Type.kt
@@ -6860,7 +7097,7 @@ index 000000000..0953b55b6
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
-index 94dc2998a..531a52600 100644
+index 94dc2998a..2a3250c57 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt
 @@ -8,6 +8,7 @@ import SectionItemView
@@ -6893,7 +7130,33 @@ index 94dc2998a..531a52600 100644
    @Composable
    fun ChatThemePreview(
      theme: DefaultTheme,
-@@ -1037,47 +1053,94 @@ object AppearanceScope {
+@@ -654,6 +670,25 @@ object AppearanceScope {
+         Text(stringResource(MR.strings.customize_theme_title))
+       }
+     }
++    if (materialYouSupported) {
++      SectionDividerSpaced()
++      MaterialYouSection()
++    }
++  }
++
++  @Composable
++  fun MaterialYouSection() {
++    if (!materialYouSupported) return
++    SectionView(stringResource(MR.strings.appearance_material_you)) {
++      SettingsPreferenceItem(
++        icon = null,
++        text = stringResource(MR.strings.material_you_use_wallpaper_colors),
++        pref = appPrefs.materialYou,
++      ) {
++        ThemeManager.applyTheme(appPrefs.currentTheme.get() ?: DefaultTheme.SYSTEM_THEME_NAME)
++      }
++    }
++    SectionTextFooter(stringResource(MR.strings.material_you_footer))
+   }
+ 
+   @Composable
+@@ -1037,47 +1072,94 @@ object AppearanceScope {
  
    @Composable
    fun CustomizeThemeColorsSection(currentTheme: ThemeManager.ActiveTheme, editColor: (ThemeColor) -> Unit) {
@@ -8395,7 +8658,7 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 82d17d0ae..68cd1fbfb 100644
+index 82d17d0ae..c7e4e0e30 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,12 @@
@@ -8533,10 +8796,12 @@ index 82d17d0ae..68cd1fbfb 100644
    <string name="appearance_zoom">Zoom</string>
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
-@@ -3372,4 +3436,67 @@
+@@ -3372,4 +3436,70 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
+-</resources>
+\ No newline at end of file
 +  <string name="settings_chat_list">Chat list</string>
 +  <string name="favorites_as_pinned">Treat favorites as pinned</string>
 +  <string name="favorites_as_pinned_footer">Favorite contacts and groups will always be shown at the top of the chat list, above the other chats.</string>
@@ -8600,10 +8865,12 @@ index 82d17d0ae..68cd1fbfb 100644
 +  <string name="save_without_asking">Save without asking</string>
 +  <string name="save_without_asking_footer">Attachments are saved into the download folder without a confirmation dialog. Existing files are never overwritten.</string>
 +  <string name="file_saved_to">Saved to %s</string>
- </resources>
-\ No newline at end of file
++  <string name="appearance_material_you">Material You</string>
++  <string name="material_you_use_wallpaper_colors">Use wallpaper colors</string>
++  <string name="material_you_footer">Colors the whole interface from your wallpaper (Android 12 and above). Custom theme colors and wallpapers are ignored while this is on; light or dark follows the current theme.</string>
++</resources>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 3d0674809..ae8f44af3 100644
+index 3d0674809..006b68f69 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -314,6 +314,10 @@
@@ -8745,7 +9012,7 @@ index 3d0674809..ae8f44af3 100644
      <string name="no_media_servers_configured_for_private_routing">无文件接收服务器。</string>
      <string name="v6_2_improved_chat_navigation_descr">- 在第一条未读消息上打开聊天.\n- 跳转到引用的消息.</string>
      <string name="operator_review_conditions">审阅条款</string>
-@@ -3013,4 +3075,67 @@
+@@ -3013,4 +3075,70 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
@@ -8812,6 +9079,9 @@ index 3d0674809..ae8f44af3 100644
 +    <string name="save_without_asking">保存时不再询问</string>
 +    <string name="save_without_asking_footer">附件会直接保存到下载文件夹，不再弹出对话框。已存在的文件永远不会被覆盖。</string>
 +    <string name="file_saved_to">已保存到 %s</string>
++    <string name="appearance_material_you">Material You</string>
++    <string name="material_you_use_wallpaper_colors">使用壁纸颜色</string>
++    <string name="material_you_footer">根据壁纸为整个界面取色（Android 12 及以上）。开启时会忽略自定义主题颜色和壁纸；浅色或深色跟随当前主题。</string>
  </resources>
 diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/BatchServersTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/BatchServersTest.kt
 new file mode 100644
@@ -10009,6 +10279,61 @@ index 000000000..8434bd9aa
 +    // collapsing can't reveal a list that is not shown anyway
 +    assertFalse(groupMembersRowsVisible(nextConnectPrepared = false, useRelays = true, collapsed = false))
 +    assertFalse(groupMembersRowsVisible(nextConnectPrepared = true, useRelays = false, collapsed = false))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt
+new file mode 100644
+index 000000000..0ac169507
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt
+@@ -0,0 +1,49 @@
++package chat.simplex.app
++
++import androidx.compose.ui.graphics.Color
++import chat.simplex.common.ui.theme.MaterialYouTonalPalette
++import chat.simplex.common.ui.theme.materialYouColors
++import chat.simplex.common.ui.theme.materialYouTones
++import kotlin.test.*
++
++class MaterialYouTest {
++  private fun palette(base: Float): MaterialYouTonalPalette {
++    fun map(offset: Float) = ((0..100).toList() + materialYouTones).associateWith { tone ->
++      val v = (base + offset + tone / 2000f).coerceIn(0f, 1f)
++      Color(v, v, v)
++    }
++    return MaterialYouTonalPalette(map(0f), map(0.02f), map(0.04f), map(0.06f), map(0.08f))
++  }
++
++  @Test
++  fun lightAndDarkPickTheirRoles() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    val dark = materialYouColors(p, dark = true)
++    assertEquals(p.accent1.getValue(40), light.colors.primary)
++    assertEquals(p.accent1.getValue(80), dark.colors.primary)
++    assertEquals(p.accent1.getValue(90), light.appColors.sentMessage)
++    assertEquals(p.accent1.getValue(30), dark.appColors.sentMessage)
++    assertTrue(light.colors.isLight)
++    assertFalse(dark.colors.isLight)
++  }
++
++  @Test
++  fun surfacesComeFromTheNeutralVariantPalette() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    assertEquals(p.neutral2.getValue(98), light.colors.background)
++    assertEquals(p.neutral2.getValue(6), materialYouColors(p, dark = true).colors.background)
++  }
++
++  @Test
++  fun quotesAreDerivedFromTheBubblesButStayDistinct() {
++    val p = palette(0.2f)
++    val light = materialYouColors(p, dark = false)
++    assertNotEquals(light.appColors.sentMessage, light.appColors.sentQuote)
++    assertNotEquals(light.appColors.receivedMessage, light.appColors.receivedQuote)
++    val dark = materialYouColors(p, dark = true)
++    assertNotEquals(dark.appColors.sentMessage, dark.appColors.sentQuote)
++    assertNotEquals(dark.appColors.receivedMessage, dark.appColors.receivedQuote)
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MessagePreviewTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MessagePreviewTest.kt
@@ -11892,6 +12217,17 @@ index 000000000..124dfc5c8
 +    HttpResult.fail(e.message ?: e.toString())
 +  }
 +}
+diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt
+new file mode 100644
+index 000000000..e12d9021c
+--- /dev/null
++++ b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt
+@@ -0,0 +1,5 @@
++package chat.simplex.common.ui.theme
++
++actual val materialYouSupported: Boolean = false
++
++actual fun systemMaterialYouColors(dark: Boolean): MaterialYouColors? = null
 diff --git a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt b/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
 index 997100246..19b577ea5 100644
 --- a/apps/multiplatform/common/src/desktopMain/kotlin/chat/simplex/common/views/chat/item/ChatItemView.desktop.kt
@@ -13694,6 +14030,72 @@ index 000000000..57d758c0e
 +- The export is a snapshot: it does not download files or media, and an event row exports as the copy
 +  renders it.
 +- Native core is untouched, and no `AppSettings` field is added.
+diff --git a/apps/multiplatform/plans/2026-12-25-material-you.md b/apps/multiplatform/plans/2026-12-25-material-you.md
+new file mode 100644
+index 000000000..ebe1791c6
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-material-you.md
+@@ -0,0 +1,60 @@
++# Material You dynamic colors
++
++## Goal
++
++Add a Material You switch to Appearance settings. When turned on (Android 12+), the app uses the
++wallpaper-derived system palette for every color instead of the selected theme, custom colors and
++wallpapers.
++
++## Decisions taken with the user
++
++- **Material You fully takes over all colors.** While enabled, the saved theme colors, per-user and
++  per-chat overrides and wallpaper preset colors are ignored; the light/dark mode still follows the
++  current theme setting. Turning the switch off restores them (nothing is deleted).
++- **Switch only on Android 12+.** Desktop and older Android devices do not show it.
++- The preference is local to the device (like rainbow mode) and is not exported in `AppSettings`.
++
++## Implementation
++
++1. `common/.../ui/theme/MaterialYou.kt` — `MaterialYouTonalPalette` (tone -> color maps for the five
++   system tonal palettes), `MaterialYouColors(colors, appColors)`, the pure `materialYouColors(palette,
++   dark)` mapper implementing the Material 3 dynamic scheme role mapping (missing tones derived by
++   CieLab luminance), and the `expect` platform contract.
++   - `MaterialYou.android.kt` reads `android.R.color.system_accent1/2/3_*` and
++     `system_neutral1/2_*` (API 31+), guarded by `Build.VERSION.SDK_INT >= S`; returns null on error.
++   - `MaterialYou.desktop.kt` reports unsupported.
++2. `model/SimpleXAPI.kt` — `AppPreferences.materialYou` (`"MaterialYou"`, default false), kept out of
++   `AppSettings`.
++3. `ui/theme/ThemeManager.kt` — `currentColors()` returns an `ActiveTheme` built from
++   `systemMaterialYouColors(dark)` before the normal cascade when the switch is on and colors are
++   available: base is `LIGHT`/`DARK` (chosen from the current theme/system mode), `AppWallpaper()` is
++   empty (wallpaper color/image overrides ignored while on).
++4. `ui/theme/Theme.kt` — light theme cards use the dynamic `surface` instead of hard-coded white while
++   Material You is active.
++5. `views/usersettings/Appearance.kt` — `MaterialYouSection()` inside `ThemesSection` (only rendered
++   when `materialYouSupported`): section title "Material You", "Use wallpaper colors" switch bound to
++   `appPrefs.materialYou`, footer explaining ignored custom colors; toggling calls
++   `ThemeManager.applyTheme(...)` so `CurrentColors` and the system bars update immediately.
++6. Strings `appearance_material_you`, `material_you_use_wallpaper_colors`, `material_you_footer` in
++   base and zh-rCN. Test: `MaterialYouTest`.
++
++## Test plan
++
++- `MaterialYouTest`: light/dark primary and sent-bubble tones; surfaces come from `neutral2`; quotes
++  are derived from the bubbles but distinct.
++- `./gradlew :common:desktopTest` (desktop tests), `:common:compileKotlinDesktop`,
++  `:common:compileDebugKotlinAndroid`, `:android:compileFossDebugKotlin`.
++
++## Limits
++
++- Material You requires Android 12+ (API 31); the palette is read from the system tonal resources and
++  follows the device wallpaper when the app (re)applies the theme.
++- Rainbow mode still applies its display-only hue rotation on top of the dynamic colors.
++- `AppSettings` import/export and the core are unchanged.
++
++## Affected documentation
++
++- `spec/services/theme.md` (Material You section and source rows), `spec/state.md` (`materialYou`),
++  `spec/architecture.md` if needed, `spec/impact.md` (PC53 and new rows),
++  `product/concepts.md` (PC53), `product/rules.md` (RULE-37),
++  `product/views/settings.md` (Appearance table), `product/README.md` (Customization row), `TODO.md`.
 diff --git a/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md b/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md
 new file mode 100644
 index 000000000..728865fec
@@ -13772,7 +14174,7 @@ index 000000000..728865fec
 +  `product/rules.md` (RULE-36), `product/README.md` (Data Management row),
 +  `product/views/chat-list.md` (Destroy All Data note), `TODO.md`.
 diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
-index 3dff97436..ab7147931 100644
+index 3dff97436..15ddba253 100644
 --- a/apps/multiplatform/product/README.md
 +++ b/apps/multiplatform/product/README.md
 @@ -69,6 +69,14 @@ Core message composition, delivery, and interaction features.
@@ -13813,7 +14215,15 @@ index 3dff97436..ab7147931 100644
  | Network & servers hub | Central network configuration entry point | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt` |
  
  ### 8. Customization
-@@ -192,6 +208,8 @@ Import, export, encryption, and storage management.
+@@ -178,6 +194,7 @@ Visual appearance and UI preferences.
+ | One-handed UI mode | Compact layout for single-hand use (Android) | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
+ | Language selection | In-app language override | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
+ | Theme mode editor | Interactive theme color and mode customization | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ThemeModeEditor.kt` |
++| Material You | Appearance switch (Android 12+ only): the wallpaper-derived dynamic palette replaces every theme color and wallpaper color while on; the saved colors are kept and return when it is turned off | `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt` |
+ 
+ ### 9. Data Management
+ 
+@@ -192,6 +209,8 @@ Import, export, encryption, and storage management.
  | Device-to-device migration | Migrate full profile between devices | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateFromDevice.kt` |
  | Receive migration | Accept incoming device migration transfer | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateToDevice.kt` |
  | Database utilities | Key storage, password management, helper functions | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt` |
@@ -13822,7 +14232,7 @@ index 3dff97436..ab7147931 100644
  
  ### 10. Desktop Features
  
-@@ -209,6 +227,8 @@ Desktop-specific functionality not present on Android.
+@@ -209,6 +228,8 @@ Desktop-specific functionality not present on Android.
  | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
  | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
  | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
@@ -13832,10 +14242,10 @@ index 3dff97436..ab7147931 100644
  ---
  
 diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
-index c08774ed5..0af0b904b 100644
+index c08774ed5..11c36aaba 100644
 --- a/apps/multiplatform/product/concepts.md
 +++ b/apps/multiplatform/product/concepts.md
-@@ -51,8 +51,29 @@ This document provides a structured mapping between product-level concepts, thei
+@@ -51,8 +51,30 @@ This document provides a structured mapping between product-level concepts, thei
  | PC30 | Member Support Chat | [README.md](README.md) (Groups) | [spec/api.md](../spec/api.md) | `common/.../views/chat/group/MemberSupportView.kt`, `MemberSupportChatView.kt`, `MemberAdmission.kt` | `Messages.hs` (`GroupChatScope`), `Controller.hs` |
  | PC31 | Channels (Relays) | [views/group-info.md](views/group-info.md) | [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/state.md](../spec/state.md) | `common/.../model/ChatModel.kt` (`RelayStatus` incl. `RsRejected`, `GroupRelay`, `GroupMemberRole.Relay`, `GroupMemberStatus.MemRejected`), `common/.../views/chat/group/ChannelRelaysView.kt`, `GroupMemberInfoView.kt` (rejected-status row), `common/.../views/newchat/AddChannelView.kt` (`RelayStatusIndicator` rejected branch), `common/.../views/chat/group/AddGroupRelayView.kt` | `Controller.hs` (`APIAddGroupRelays`, `APIAllowRelayGroup`, `XGrpRelayReject` CONF handler) |
  | PC32 | Terminal Chat Layout | [views/chat.md](views/chat.md) (Terminal Layout) | [spec/client/chat-view.md](../spec/client/chat-view.md#TerminalLayout), [spec/state.md](../spec/state.md), [spec/services/theme.md](../spec/services/theme.md#ThemeModeOverrides) | `common/.../views/chat/item/TerminalItemView.kt`, `common/.../views/chat/ChatView.kt` (`LocalTerminalLayout` provider, terminal row branch), `common/.../views/chat/item/ChatItemView.kt` (`alignEnd`, `chatItemTailEnabled`), `FramedItemView.kt` (text edge, meta), `CIEventView.kt` (`chatEventPadding`, `chatEventTextStyle`, `ChatEventWithMeta`), `CIMetaView.kt` (`metaReserveCopy`), `MarkdownBlocks.kt` (terminal block gaps, `headingBox`), `TextItemView.kt` (copy of the meta), `common/.../model/ChatModel.kt` (`ChatLayoutMode`, `activeChatLayout`), `common/.../ui/theme/Theme.kt` (`ThemeModeOverrides.chatLayout`), `common/.../views/usersettings/Appearance.kt` (`ChatLayoutRow`, theme previews), `common/.../views/chat/ChatInfoView.kt` (`ChatLayoutSection`); tests: `common/src/commonTest/kotlin/chat/simplex/app/TerminalItemViewTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaCopyTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalChatItemRowTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMarkdownGapsTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/PriorityLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/ChatEventTextTest.kt` | `Types/UITheme.hs` (`ChatLayout`, `UIThemeEntityOverrides`), `Types.hs` (`GroupProfile`), `Controller.hs` (`SetGroupChatLayout`, `SetAddressSettings`) |
@@ -13859,13 +14269,14 @@ index c08774ed5..0af0b904b 100644
 +| PC50 | Interface Font | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppFont`, `AppPreferences.interfaceFont`), `common/.../ui/theme/Type.kt` (`AppFont.fontFamily`, `typographyFor`, `appTypography`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme`, `SimpleXThemeOverride`), `common/.../views/usersettings/Appearance.kt` (`InterfaceFontSection`), `common/.../views/chatlist/ChatPreviewView.kt`, `ContactRequestView.kt`, `ContactConnectionView.kt`, `common/.../platform/PlatformTextField.android.kt` (`interfaceTypeface`) | `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt` |
 +| PC51 | Chat History Export | [views/settings.md](views/settings.md), [README.md](README.md) | [spec/services/chat-export.md](../spec/services/chat-export.md) | `common/.../model/ChatExport.kt` (`ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate`), `common/.../views/chat/ChatHistoryExport.kt` (`loadFullChatHistory`, `buildChatExportFiles`), `common/.../views/usersettings/ChatExportView.kt` (the page), `common/.../platform/Files.kt` (`ExportDir`, `ExportDirLauncher`, `rememberExportDirLauncher`), `desktopMain`/`androidMain` `Files.*.kt` (folder writing), `common/.../views/usersettings/SettingsView.kt` (entry) | `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt` |
 +| PC52 | Ripple / PanicKit Responder | [views/chat-list.md](views/chat-list.md) | [spec/services/panic-responder.md](../spec/services/panic-responder.md) | `android/.../PanicResponderActivity.kt` (CONNECT/DISCONNECT/TRIGGER), `common/.../views/helpers/DataDestruction.kt` (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`), `android/src/main/AndroidManifest.xml` (exported responder and queries) | N/A (client-only) |
++| PC53 | Material You | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md#material-you), [spec/state.md](../spec/state.md) | `common/.../ui/theme/MaterialYou.kt` (`MaterialYouTonalPalette`, `MaterialYouColors`, `materialYouColors`, `materialYouSupported`, `systemMaterialYouColors`), `MaterialYou.android.kt`, `MaterialYou.desktop.kt`, `common/.../model/SimpleXAPI.kt` (`AppPreferences.materialYou`), `common/.../ui/theme/ThemeManager.kt` (`currentColors` short-circuit), `common/.../ui/theme/Theme.kt` (`sectionCardColor`), `common/.../views/usersettings/Appearance.kt` (`MaterialYouSection`) | `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt` |
  
  **Legend for abbreviated paths:**
 +
  - `common/.../` expands to `common/src/commonMain/kotlin/chat/simplex/common/`
  - `android/.../` expands to `android/src/main/java/chat/simplex/app/`
  - Haskell files are in `../../src/Simplex/Chat/` (relative to `apps/multiplatform/`)
-@@ -107,6 +128,7 @@ Key files that exist only on one platform, grouped by concern.
+@@ -107,6 +129,7 @@ Key files that exist only on one platform, grouped by concern.
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Videos.desktop.kt` | VLC-based video detection |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/VideoPlayer.desktop.kt` | VLC video player implementation |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Platform.desktop.kt` | Desktop platform detection (Linux/macOS/Windows) |
@@ -13928,10 +14339,10 @@ index 2caf213e0..1ded9739d 100644
 +strings in per-group classes; until then, an extensible lookup table loaded from a bundled per-language
 +resource would be the alternative, at the cost of hand-authored translations.
 diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
-index 90a2dadad..aa67f3182 100644
+index 90a2dadad..b5479a946 100644
 --- a/apps/multiplatform/product/rules.md
 +++ b/apps/multiplatform/product/rules.md
-@@ -12,6 +12,24 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -12,6 +12,25 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  4. [File Transfer (RULE-14 through RULE-15)](#4-file-transfer)
  5. [Notification Delivery (RULE-16 through RULE-17)](#5-notification-delivery)
  6. [Call Integrity (RULE-18)](#6-call-integrity)
@@ -13953,10 +14364,11 @@ index 90a2dadad..aa67f3182 100644
 +22. [Interface Font (RULE-34)](#22-interface-font)
 +23. [Chat History Export (RULE-35)](#23-chat-history-export)
 +24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
++25. [Material You (RULE-37)](#25-material-you)
  
  ---
  
-@@ -251,3 +269,758 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -251,3 +270,794 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
  - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
  - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
@@ -14715,6 +15127,42 @@ index 90a2dadad..aa67f3182 100644
 +  (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`)
 +- `android/src/main/AndroidManifest.xml`
 +- Test: `common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`
++
++---
++
++## 25. Material You
++
++### RULE-37: Material You Takes Over Every Color, Only on Android 12+
++
++1. **The switch exists only where the platform can honor it.** `materialYouSupported` is true on
++   Android 12+ (API 31+) and false on Desktop; `MaterialYouSection` in the Appearance screen is
++   rendered only when supported.
++2. **Enabled means the dynamic scheme replaces the whole cascade.** `ThemeManager.currentColors()`
++   returns the wallpaper-derived `Colors` and `AppColors` (with an empty `AppWallpaper()`) before
++   applying any per-chat, per-user or global override; the saved colors and wallpapers are ignored
++   without being deleted, and turning the switch off restores them. Light/dark follows the current
++   theme/system mode.
++3. **The palette comes from the system tonal resources.** `MaterialYou.android.kt` reads
++   `system_accent1/2/3_*` and `system_neutral1/2_*`; `materialYouColors()` maps them with the
++   Material 3 dynamic roles (missing tones derived by luminance) into `Colors` and `AppColors`
++   (sent bubbles from `primaryContainer`, received bubbles from the surface container, quotes derived
++   from their bubble).
++4. **The preference is device-local and display-only.** `AppPreferences.materialYou`
++   (`"MaterialYou"`, default false) is not part of `AppSettings`; toggling calls
++   `ThemeManager.applyTheme(...)` so the change is immediate. Rainbow mode may still rotate the
++   displayed dynamic colors.
++
++Enforcement:
++- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`
++- `common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt`,
++  `common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt`
++- `common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt`
++  (`currentColors`), `Theme.kt` (`sectionCardColor`)
++- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt`
++  (`MaterialYouSection`)
++- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
++  (`AppPreferences.materialYou`)
++- Test: `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`
 diff --git a/apps/multiplatform/product/views/chat-list.md b/apps/multiplatform/product/views/chat-list.md
 index a09994d1e..3b904d335 100644
 --- a/apps/multiplatform/product/views/chat-list.md
@@ -14922,7 +15370,7 @@ index 2335de717..5d4e30d86 100644
  | Security code | Verification code for the member connection |
  | Role change | Change member role (admin+ only) |
 diff --git a/apps/multiplatform/product/views/settings.md b/apps/multiplatform/product/views/settings.md
-index 563fa09d5..f38f69e55 100644
+index 563fa09d5..81742b929 100644
 --- a/apps/multiplatform/product/views/settings.md
 +++ b/apps/multiplatform/product/views/settings.md
 @@ -19,6 +19,8 @@ Configure all aspects of app behavior including notifications, network/servers,
@@ -14998,7 +15446,11 @@ index 563fa09d5..f38f69e55 100644
  
  #### Audio & Video Calls (`CallSettingsView`)
  
-@@ -101,8 +158,14 @@ Platform-specific composable (`expect fun AppearanceView`):
+@@ -98,11 +155,18 @@ Platform-specific composable (`expect fun AppearanceView`):
+ |---|---|
+ | Profile images | `ProfileImageSection` -- slider for profile image corner radius |
+ | Theme selection | Color scheme / theme picker |
++| Material You | `materialYou` -- Android 12+ only: switch in the Themes section that replaces every theme color, custom color and wallpaper with the wallpaper-derived dynamic palette; light/dark follows the current theme, and turning it off restores the saved look (RULE-37) |
  | Language | App language selection |
  | Chat wallpaper | Background image settings |
  | Chat bubbles | Message bubble appearance configuration |
@@ -15013,7 +15465,7 @@ index 563fa09d5..f38f69e55 100644
  
  ### Chat Database Section
  
-@@ -146,11 +209,106 @@ Platform-specific section (expect/actual composable):
+@@ -146,11 +210,106 @@ Platform-specific section (expect/actual composable):
  | Reset all hints | Reset dismissed hint/card preferences |
  | App version | Version string with build info; taps open `VersionInfoView` |
  
@@ -15120,14 +15572,14 @@ index 563fa09d5..f38f69e55 100644
  | `Appearance.kt` | `views/usersettings/Appearance.kt` |
  | `PrivacySettings.kt` | `views/usersettings/PrivacySettings.kt` |
  | `NetworkAndServers.kt` | `views/usersettings/networkAndServers/NetworkAndServers.kt` |
-@@ -158,3 +316,5 @@ Platform-specific section (expect/actual composable):
+@@ -158,3 +317,5 @@ Platform-specific section (expect/actual composable):
  | `OperatorView.kt` | `views/usersettings/networkAndServers/OperatorView.kt` |
  | `ProtocolServersView.kt` | `views/usersettings/networkAndServers/ProtocolServersView.kt` |
  | `NewServerView.kt` | `views/usersettings/networkAndServers/NewServerView.kt` |
 +| `ServersBackup.kt` | `views/usersettings/networkAndServers/ServersBackup.kt` (custom-server JSON backup and merge logic) |
 +| `PlatformTextField.desktop.kt` | `platform/PlatformTextField.desktop.kt` (Enter key handling for send / newline) |
 diff --git a/apps/multiplatform/spec/README.md b/apps/multiplatform/spec/README.md
-index b29a44075..38bbeeefa 100644
+index b29a44075..f137fd92f 100644
 --- a/apps/multiplatform/spec/README.md
 +++ b/apps/multiplatform/spec/README.md
 @@ -91,9 +91,12 @@ Common Module (commonMain)
@@ -15148,7 +15600,7 @@ index b29a44075..38bbeeefa 100644
  |---|---|---|
  | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
 -| Concepts | [product/concepts.md](../product/concepts.md) | 32 product concepts (PC1-PC32) mapped to docs + source |
-+| Concepts | [product/concepts.md](../product/concepts.md) | 52 product concepts (PC1-PC52) mapped to docs + source |
++| Concepts | [product/concepts.md](../product/concepts.md) | 53 product concepts (PC1-PC53) mapped to docs + source |
  | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
  | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
  | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |
@@ -15288,7 +15740,7 @@ index ec7cedb71..02d6f294e 100644
  | Command | Parameters | Description | Line |
  |---------|-----------|-------------|------|
 diff --git a/apps/multiplatform/spec/architecture.md b/apps/multiplatform/spec/architecture.md
-index e0d74bba2..aac690a59 100644
+index e0d74bba2..f69ca6825 100644
 --- a/apps/multiplatform/spec/architecture.md
 +++ b/apps/multiplatform/spec/architecture.md
 @@ -110,8 +110,23 @@ Build file: [`desktop/build.gradle.kts`](../desktop/build.gradle.kts)
@@ -15352,6 +15804,11 @@ index e0d74bba2..aac690a59 100644
  | Main.kt | [`desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`](../desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt) | Desktop `main()` |
  | DesktopApp.kt | [`common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt`](../common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt) | `showApp()`, `SimplexWindowState` |
  | SingleInstance.kt | [`common/src/desktopMain/kotlin/chat/simplex/common/SingleInstance.kt`](../common/src/desktopMain/kotlin/chat/simplex/common/SingleInstance.kt) | `acquireSingleInstance()`, `startShowFileWatcher()`, signal file hand-over |
+@@ -440,3 +459,4 @@ var platform: PlatformInterface = object : PlatformInterface {}
+ | File | Path | Key Contents |
+ |---|---|---|
+ | ThemeManager.kt | [`common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt`](../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt) | Theme resolution, system/light/dark/custom, per-user overrides |
++| MaterialYou.kt | [`common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`](../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt) | Material You tonal-palette mapping and platform contract (`.android.kt` reads API 31+ system colors, `.desktop.kt` reports unsupported) |
 diff --git a/apps/multiplatform/spec/client/chat-list.md b/apps/multiplatform/spec/client/chat-list.md
 index e1b847af4..64c6f5da0 100644
 --- a/apps/multiplatform/spec/client/chat-list.md
@@ -16083,10 +16540,10 @@ index 000000000..89bd49a5c
 +| `views/usersettings/TranslationSettingsView.kt` | Chat-translation settings page |
 +| `model/SimpleXAPI.kt` | `AppPreferences.translationConfig` / `translationSecrets` / `translationSecretsIv` / `translationAutoTranslate` |
 diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
-index 8c5b474df..dd99752fb 100644
+index 8c5b474df..66fd7f687 100644
 --- a/apps/multiplatform/spec/impact.md
 +++ b/apps/multiplatform/spec/impact.md
-@@ -42,6 +42,26 @@
+@@ -42,6 +42,27 @@
  | PC30 | Member Support Chat |
  | PC31 | Channels (Relays) |
  | PC32 | Terminal Chat Layout |
@@ -16110,10 +16567,11 @@ index 8c5b474df..dd99752fb 100644
 +| PC50 | Interface Font |
 +| PC51 | Chat History Export |
 +| PC52 | Ripple / PanicKit Responder |
++| PC53 | Material You |
  
  ---
  
-@@ -53,14 +73,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -53,14 +74,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16134,7 +16592,7 @@ index 8c5b474df..dd99752fb 100644
  | `platform/NtfManager.kt` | PC18 | High | Notification manager expect declarations |
  | `platform/Notifications.kt` | PC18 | Medium | Notification channel and permission abstractions |
  | `platform/SimplexService.kt` | PC18 | Medium | Background service expect declarations |
-@@ -68,9 +88,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -68,9 +89,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.kt` | PC10, PC17 | Low | Video playback abstractions |
  | `platform/Cryptor.kt` | PC23 | Medium | Keystore encryption expect declarations |
  | `platform/Share.kt` | PC10, PC12 | Low | Share sheet abstractions |
@@ -16150,12 +16608,15 @@ index 8c5b474df..dd99752fb 100644
  | `platform/Back.kt` | PC1 | Low | Back navigation handling |
  | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
  | `platform/ScrollableColumn.kt` | PC1 | Low | Scrollable list abstractions |
-@@ -83,42 +106,45 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -82,43 +106,47 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ 
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
- | `ui/theme/ThemeManager.kt` | PC24 | Medium | Theme resolution engine — all color and wallpaper logic |
+-| `ui/theme/ThemeManager.kt` | PC24 | Medium | Theme resolution engine — all color and wallpaper logic |
 -| `ui/theme/Theme.kt` | PC24, PC32 | Medium | Theme composables and `SimpleXTheme` |
-+| `ui/theme/Theme.kt` | PC24, PC32, PC45, PC50 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette |
++| `ui/theme/ThemeManager.kt` | PC24, PC53 | Medium | Theme resolution engine — all color and wallpaper logic; short-circuits to Material You dynamic colors when `materialYou` is on |
++| `ui/theme/Theme.kt` | PC24, PC32, PC45, PC50, PC53 | Medium | Theme composables and `SimpleXTheme`; `SimpleXTheme` runs the single rainbow timer, publishes `LocalRainbowPhase` and feeds the shifted colors to `MaterialTheme` / `LocalAppColors`, and `SimpleXThemeOverride` (which wraps a conversation) applies the same phase to the per-chat palette; light cards use the dynamic surface under Material You |
++| `ui/theme/MaterialYou.kt` | PC53 | Medium | `MaterialYouTonalPalette`, `MaterialYouColors`, `materialYouColors(palette, dark)` role mapping, `materialYouSupported`/`systemMaterialYouColors` expect |
 +| `ui/theme/Rainbow.kt` | PC45 | Low | Rainbow mode: `shiftHue`, `rainbowColors`, `rainbowAppColors`, `rememberRainbowPhaseTimer`, `LocalRainbowPhase` (pure hue rotation, no saved state) |
  | `ui/theme/Color.kt` | PC24 | Low | Color palette definitions |
  | `ui/theme/Shape.kt` | PC24 | Low | Shape token definitions |
@@ -16206,7 +16667,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/chat/ContactPreferences.kt` | PC2, PC8 | Medium | Per-contact feature preferences |
  | `views/chat/ChatItemInfoView.kt` | PC2, PC3 | Low | Message delivery detail |
  | `views/chat/ChatItemsLoader.kt` | PC2, PC3 | Medium | Pagination and message loading logic |
-@@ -135,10 +161,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -135,10 +163,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16220,7 +16681,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/chat/item/TerminalItemView.kt` | PC2, PC3, PC32 | Medium | Terminal layout rows, sender rows, time placement |
  | `views/chat/item/CIImageView.kt` | PC10 | Medium | Image message rendering |
  | `views/chat/item/CIVideoView.kt` | PC10 | Medium | Video message rendering |
-@@ -164,9 +190,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -164,9 +192,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16232,7 +16693,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/chat/group/ChannelRelaysView.kt` | PC31 | Medium | Channel relay list, add/remove entries |
  | `views/chat/group/AddGroupRelayView.kt` | PC31 | Low | Add relay sheet |
  | `views/chat/group/GroupProfileView.kt` | PC3, PC14 | Medium | Group profile editing |
-@@ -209,8 +235,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -209,8 +237,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16244,11 +16705,11 @@ index 8c5b474df..dd99752fb 100644
 +| `views/usersettings/ChatExportView.kt` | PC51 | Medium | The export page: chat multi-select, message filters, folder choice and progress |
 +| `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 +| `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
-+| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches |
++| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50, PC53 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches, and `MaterialYouSection` (Android 12+ only) holds the Material You switch |
  | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
  | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
  | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
-@@ -228,12 +259,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -228,12 +261,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/usersettings/HelpView.kt` | — | Low | Help and support links |
  | `views/usersettings/MarkdownHelpView.kt` | PC4 | Low | Markdown formatting guide |
  | `views/usersettings/VersionInfoView.kt` | — | Low | Version display |
@@ -16266,7 +16727,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/usersettings/networkAndServers/ScanProtocolServer.kt` | PC25 | Low | QR scan for server address |
  
  ### 1.10 Views — Database & Migration
-@@ -274,14 +306,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -274,14 +308,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16286,7 +16747,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/helpers/ThemeModeEditor.kt` | PC24, PC32 | Low | Theme mode toggle |
  | `views/helpers/ChooseAttachmentView.kt` | PC10 | Low | Attachment picker |
  | `views/helpers/GetImageView.kt` | PC10, PC19 | Low | Image capture and crop |
-@@ -293,7 +326,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -293,7 +328,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/helpers/AnimationUtils.kt` | PC24 | Low | Animation helpers |
  | `views/helpers/DefaultDialog.kt` | — | Low | Dialog composable primitives |
  | `views/helpers/DefaultDropdownMenu.kt` | — | Low | Dropdown menu composable |
@@ -16296,7 +16757,7 @@ index 8c5b474df..dd99752fb 100644
  | `views/helpers/SimpleButton.kt` | — | Low | Button composable |
  | `views/helpers/DefaultTopAppBar.kt` | — | Low | App bar composable |
  | `views/helpers/DefaultBasicTextField.kt` | PC4 | Low | Text field composable |
-@@ -319,6 +353,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -319,6 +355,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/WelcomeView.kt` | PC1 | Low | Empty-state welcome |
  | `views/Preview.kt` | — | Low | Compose preview utilities |
  
@@ -16316,7 +16777,7 @@ index 8c5b474df..dd99752fb 100644
  ---
  
  ## 2. Android Sources
-@@ -329,8 +376,9 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+@@ -329,8 +378,9 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16328,7 +16789,7 @@ index 8c5b474df..dd99752fb 100644
  | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
  | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
  | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
-@@ -344,16 +392,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+@@ -344,16 +394,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16349,7 +16810,15 @@ index 8c5b474df..dd99752fb 100644
  | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
  | `platform/UI.android.kt` | PC24 | Low | Android density and locale |
  | `platform/ScrollableColumn.android.kt` | PC1 | Low | Android lazy list actual implementation |
-@@ -411,7 +460,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+@@ -399,6 +450,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+ | `views/usersettings/networkAndServers/OperatorView.android.kt` | PC25 | Low | Android operator view extensions |
+ | `views/usersettings/networkAndServers/ScanProtocolServer.android.kt` | PC25 | Low | Android server QR scan |
+ | `ui/theme/Theme.android.kt` | PC24 | Low | Android dynamic color / system theme |
++| `ui/theme/MaterialYou.android.kt` | PC53 | Low | Reads the Android 12+ system accent/neutral tonal palettes |
+ | `ui/theme/Type.android.kt` | PC24 | Low | Android typography |
+ 
+ ---
+@@ -411,7 +463,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16358,7 +16827,7 @@ index 8c5b474df..dd99752fb 100644
  
  ### 3.2 Desktop Platform Implementations (desktopMain)
  
-@@ -426,7 +475,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -426,7 +478,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
  | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
  | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
@@ -16367,7 +16836,7 @@ index 8c5b474df..dd99752fb 100644
  | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
  | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
  | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
-@@ -434,10 +483,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -434,10 +486,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.desktop.kt` | PC10 | Low | Desktop VLC-based video player |
  | `platform/Videos.desktop.kt` | PC10 | Low | Desktop video utilities |
  | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
@@ -16381,7 +16850,15 @@ index 8c5b474df..dd99752fb 100644
  | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |
  | `platform/UI.desktop.kt` | PC24 | Low | Desktop density and locale |
  | `platform/ScrollableColumn.desktop.kt` | PC1 | Low | Desktop lazy list |
-@@ -490,13 +540,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -479,6 +532,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+ | `views/usersettings/networkAndServers/OperatorView.desktop.kt` | PC25 | Low | Desktop operator view extensions |
+ | `views/usersettings/networkAndServers/ScanProtocolServer.desktop.kt` | PC25 | Low | Desktop server address scan |
+ | `ui/theme/Theme.desktop.kt` | PC24 | Low | Desktop system theme detection |
++| `ui/theme/MaterialYou.desktop.kt` | PC53 | Low | Desktop reports Material You unsupported |
+ | `ui/theme/Type.desktop.kt` | PC24 | Low | Desktop typography |
+ | `other/videoplayer/SkiaBitmapVideoSurface.kt` | PC10 | Low | Desktop Skia video surface for VLC |
+ 
+@@ -490,13 +544,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16402,7 +16879,7 @@ index 8c5b474df..dd99752fb 100644
  | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
  | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
  | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
-@@ -506,8 +556,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -506,8 +560,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
  | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
  | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
@@ -16413,7 +16890,7 @@ index 8c5b474df..dd99752fb 100644
  | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
  | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
  | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
-@@ -536,11 +586,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -536,11 +590,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
  | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
  | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
@@ -16694,10 +17171,20 @@ index 000000000..f754d6d87
 +| `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` | `panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, shared `destroyAllDataSuspend` |
 +| `android/src/main/AndroidManifest.xml` | Responder declaration, intent filters, `<queries>` |
 diff --git a/apps/multiplatform/spec/services/theme.md b/apps/multiplatform/spec/services/theme.md
-index c22303228..fabc3f89b 100644
+index c22303228..3fb8d2d0d 100644
 --- a/apps/multiplatform/spec/services/theme.md
 +++ b/apps/multiplatform/spec/services/theme.md
-@@ -354,7 +354,7 @@ Four built-in color palettes, each consisting of a Material `Colors` and an `App
+@@ -10,7 +10,8 @@
+ 6. [SimpleXTheme Composable](#6-simplextheme-composable)
+ 7. [Platform Theme](#7-platform-theme)
+ 8. [YAML Import/Export](#8-yaml-importexport)
+-9. [Source Files](#9-source-files)
++9. [Material You](#material-you)
++10. [Source Files](#10-source-files)
+ 
+ ## Executive Summary
+ 
+@@ -354,7 +355,7 @@ Four built-in color palettes, each consisting of a Material `Colors` and an `App
  
  ## 6. SimpleXTheme Composable
  
@@ -16706,7 +17193,7 @@ index c22303228..fabc3f89b 100644
  
  ```kotlin
  @Composable
-@@ -363,17 +363,58 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit)
+@@ -363,17 +364,58 @@ fun SimpleXTheme(darkTheme: Boolean? = null, content: @Composable () -> Unit)
  
  The root theme composable that wraps all app content:
  
@@ -16769,7 +17256,7 @@ index c22303228..fabc3f89b 100644
  
  ### CompositionLocal access
  
-@@ -386,9 +427,68 @@ val MaterialTheme.wallpaper: AppWallpaper // via LocalAppWallpaper
+@@ -386,9 +428,68 @@ val MaterialTheme.wallpaper: AppWallpaper // via LocalAppWallpaper
  
  <a id="CurrentColors"></a>
  
@@ -16840,7 +17327,7 @@ index c22303228..fabc3f89b 100644
  
  ---
  
-@@ -425,7 +525,7 @@ Uses the [jSystemThemeDetector](https://github.com/Dansoftowner/jSystemThemeDete
+@@ -425,7 +526,7 @@ Uses the [jSystemThemeDetector](https://github.com/Dansoftowner/jSystemThemeDete
  
  ### reactOnDarkThemeChanges
  
@@ -16849,7 +17336,40 @@ index c22303228..fabc3f89b 100644
  
  ```kotlin
  fun reactOnDarkThemeChanges(isDark: Boolean) {
-@@ -498,7 +598,9 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
+@@ -493,12 +594,44 @@ Uses the [kaml](https://github.com/charleskorn/kaml) YAML library for serializat
+ 
+ ---
+ 
+-## 9. Source Files
++<a id="material-you"></a>
++## 9. Material You
++
++An Android 12+ (API 31+) switch in the Appearance settings replaces every theme color with the
++wallpaper-derived system palette. The preference is `AppPreferences.materialYou` (`"MaterialYou"`,
++default `false`); it is device-local and not part of `AppSettings`, and the switch is not shown on
++Desktop or older Android versions (`materialYouSupported`).
++
++- `MaterialYou.kt` defines `MaterialYouTonalPalette` (the five system palettes keyed by tone),
++  `MaterialYouColors(colors, appColors)` and `materialYouColors(palette, dark)`. The mapper follows
++  Material 3's dynamic scheme for Android 12: light uses primary tones 40/90, dark uses 80/30, and
++  surfaces use the neutral-variant palette (tone 98 light / 6 dark), with missing tones derived by
++  CieLab luminance.
++- `MaterialYou.android.kt` reads `android.R.color.system_accent1/2/3_*` and
++  `system_neutral1/2_*` (API 31+); `MaterialYou.desktop.kt` reports unsupported.
++- `ThemeManager.currentColors()` checks the switch before the normal cascade. When enabled and a
++  scheme is available it returns `ActiveTheme(themeName, base = LIGHT or DARK, dynamic colors,
++  dynamic appColors, AppWallpaper())`, where `base` follows the current light/dark mode. The
++  per-chat/per-user/global overrides and wallpaper preset colors are therefore ignored (nothing is
++  deleted); turning the switch off restores them. Light cards use the dynamic `surface` instead of
++  plain white while Material You is active (`sectionCardColor`).
++- `AppearanceScope.MaterialYouSection()` sits inside `ThemesSection`: section title "Material You",
++  the "Use wallpaper colors" switch and a footer explaining that custom colors and wallpapers are
++  ignored; toggling calls `ThemeManager.applyTheme(...)` so `CurrentColors` and the system bars
++  update immediately.
++- Rainbow mode stays display-only and still rotates the hues of the displayed dynamic colors.
++
++## 10. Source Files
+ 
  | File | Path | Lines | Description |
  |---|---|---|---|
  | `ThemeManager.kt` | [`common/src/commonMain/.../ui/theme/ThemeManager.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/ThemeManager.kt) | 241 | Theme resolution, persistence, color/wallpaper management |
@@ -16859,9 +17379,12 @@ index c22303228..fabc3f89b 100644
 +| `Rainbow.kt` | [`common/src/commonMain/.../ui/theme/Rainbow.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/Rainbow.kt) | 202 | Rainbow mode: hue rotation of `Colors` and `AppColors`, `LocalRainbowPhase`, `rememberRainbowPhase()` |
  | `Theme.android.kt` | [`common/src/androidMain/.../ui/theme/Theme.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/Theme.android.kt) | 6 | Android `isSystemInDarkTheme` |
  | `Theme.desktop.kt` | [`common/src/desktopMain/.../ui/theme/Theme.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/Theme.desktop.kt) | 25 | Desktop `isSystemInDarkTheme` via OsThemeDetector |
++| `MaterialYou.kt` | [`common/src/commonMain/.../ui/theme/MaterialYou.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt) | 108 | Tonal palette data, Material 3 dynamic role mapping, `materialYouSupported`/`systemMaterialYouColors` expect |
++| `MaterialYou.android.kt` | [`common/src/androidMain/.../ui/theme/MaterialYou.android.kt`](../../common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt) | 80 | Reads the Android 12+ system accent/neutral palettes |
++| `MaterialYou.desktop.kt` | [`common/src/desktopMain/.../ui/theme/MaterialYou.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt) | 5 | Desktop reports unsupported |
  | `Files.kt` | [`common/src/commonMain/.../platform/Files.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt) | 191 | `readThemeOverrides()` (L125), `writeThemeOverrides()` (L151) |
 diff --git a/apps/multiplatform/spec/state.md b/apps/multiplatform/spec/state.md
-index 87acb6407..b91d39feb 100644
+index 87acb6407..3af84739f 100644
 --- a/apps/multiplatform/spec/state.md
 +++ b/apps/multiplatform/spec/state.md
 @@ -80,6 +80,8 @@ Defined at [`ChatModel.kt line 86`](../common/src/commonMain/kotlin/chat/simplex
@@ -16911,7 +17434,7 @@ index 87acb6407..b91d39feb 100644
  | `densityScale` | `Float` | `1f` | UI density scale |
  | `inAppBarsAlpha` | `Float` | varies | Bar transparency |
  | `appearanceBarsBlurRadius` | `Int` | 50 or 0 | Bar blur radius (device-dependent) |
-@@ -456,13 +465,95 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
+@@ -456,13 +465,101 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
  | `selfDestruct` | `Boolean` | `false` | Self-destruct enabled |
  | `selfDestructDisplayName` | `String?` | null | Display name for self-destruct profile |
  
@@ -16930,6 +17453,7 @@ index 87acb6407..b91d39feb 100644
 +| `rainbowChatColors` | `Boolean` | `true` | Let the chat bubble colors take part in the cycle (`rainbowAppColors(..., chatColors)`); forced off while `rainbowMessageText` is on |
 +| `rainbowMessageText` | `Boolean` | `false` | Render the message text itself in rainbow colors (`rainbowTextColor` via `MarkdownText`); exclusive with `rainbowChatColors` |
 +| `rainbowLowPerformance` | `Boolean` | `false` | Fewer hue updates per second (250 ms instead of 50 ms), which eases the load on slower phones |
++| `materialYou` | `Boolean` | `false` | Use Material You wallpaper colors for the whole interface on Android 12+ (`systemMaterialYouColors`, [theme.md](../services/theme.md#material-you)); display-only, device-local, not in `AppSettings`, ignored on unsupported platforms |
 +
 +`TimeFormat` (SimpleXAPI.kt line 127) models the 12/24-hour convention: `SYSTEM`, `HOUR_12`, `HOUR_24`.
 +`uses24HourFormat(format, systemUses24Hour)` in `ChatModel.kt` resolves it (an explicit choice wins,
@@ -16947,6 +17471,11 @@ index 87acb6407..b91d39feb 100644
 +interface palette), `rainbowMessageText` (`"RainbowMessageText"`) and `rainbowLowPerformance`
 +(`"RainbowLowPerformance"`). `rainbowChatColors` and `rainbowMessageText` are mutually exclusive —
 +`rainbowChatColorsActive` gives the text priority, and the settings rows clear the other preference.
++
++`materialYou` (`"MaterialYou"`) is the Material You switch shown only on Android 12+. While it is on
++and `systemMaterialYouColors()` returns a scheme, `ThemeManager.currentColors()` short-circuits the
++normal theme cascade and returns the dynamic palette with an empty `AppWallpaper()`, so saved custom
++colors, per-user/per-chat overrides and wallpapers are ignored without being deleted.
 +
 +#### Desktop Chat Input (lines 153-154)
 +
@@ -17008,7 +17537,7 @@ index 87acb6407..b91d39feb 100644
  
  #### Remote Access (lines 238-243)
  
-@@ -501,6 +592,8 @@ The `SharedPreference<T>` wrapper (defined in SimpleXAPI.kt) provides:
+@@ -501,6 +598,8 @@ The `SharedPreference<T>` wrapper (defined in SimpleXAPI.kt) provides:
  
  Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkFloatPreference`, `mkStrPreference`, `mkEnumPreference`, `mkSafeEnumPreference`, `mkDatePreference`, `mkMapPreference`, `mkTimeoutPreference`.
  
@@ -17017,7 +17546,7 @@ index 87acb6407..b91d39feb 100644
  ---
  
  ## 6. Source Files
-@@ -508,7 +601,7 @@ Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkF
+@@ -508,7 +607,7 @@ Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkF
  | File | Path | Key Contents |
  |---|---|---|
  | ChatModel.kt | [`common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`](../common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt) | `ChatModel` singleton (line 86), `ChatsContext` (line 339), `Chat` (line 1328), `ChatInfo` (line 1391), `ChatStats` (line 1370), helper methods |

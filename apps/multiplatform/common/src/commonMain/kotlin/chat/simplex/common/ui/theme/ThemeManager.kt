@@ -57,6 +57,13 @@ object ThemeManager {
   fun currentColors(themeOverridesForType: WallpaperType?, perChatTheme: ThemeModeOverride?, perUserTheme: ThemeModeOverrides?, appSettingsTheme: List<ThemeOverrides>): ActiveTheme {
     val themeName = appPrefs.currentTheme.get()!!
     val nonSystemThemeName = nonSystemThemeName()
+    if (appPrefs.materialYou.get()) {
+      val dark = nonSystemThemeName != DefaultTheme.LIGHT.themeName
+      systemMaterialYouColors(dark)?.let { materialYou ->
+        val base = if (dark) DefaultTheme.DARK else DefaultTheme.LIGHT
+        return ActiveTheme(themeName, base, materialYou.colors, materialYou.appColors, AppWallpaper())
+      }
+    }
     val defaultTheme = defaultActiveTheme(appSettingsTheme)
 
     val baseTheme = when (nonSystemThemeName) {

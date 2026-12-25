@@ -193,6 +193,14 @@
   - 文档：新增 `spec/services/panic-responder.md`、`plans/2026-12-25-ripple-panic-responder.md`；更新 `spec/README.md`、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC52）、`product/rules.md`（RULE-36）、`product/README.md`、`product/views/chat-list.md`。
   - 测试：`PanicResponderTest`（4 个用例：已连接包名接受、其他包名拒绝、无连接拒绝、空/无调用方拒绝）；桌面 `:common:desktopTest` 与安卓编译通过。
 
+- [x] 支持 Material You，并在外观设置中添加开关
+  - **已实现（基于 7.1.10）**：外观设置的「主题」区块下新增「Material You」小节与「使用壁纸颜色」开关（仅 Android 12+ 显示，桌面与旧版安卓隐藏）。开启后由系统壁纸取色**完全接管所有颜色**：`ThemeManager.currentColors()` 在任何自定义层级之前直接返回动态调色板，忽略全局/单用户/单聊自定义颜色与壁纸预设色（保存的主题、自定义颜色和壁纸仍保留，关闭开关即恢复）；浅色/深色跟随当前主题或系统模式；浅色卡片底色改用动态 `surface` 而非固定纯白。
+  - 动态调色板读取 Android 12+ 的 `system_accent1/2/3_*` 与 `system_neutral1/2_*` 资源，按 Material 3 的动态方案角色映射（浅色 primary 40 / container 90，深色 80 / 30，表面使用 neutral-variant 98 / 6，缺失色调按 CieLab 亮度推导）生成 Material2 `Colors` 与聊天用 `AppColors`（发出的气泡用 `primaryContainer`，收到的气泡用 surface container，引用行由气泡色混合得到）；桌面端 actual 报告不支持、返回 null。
+  - 偏好 `AppPreferences.materialYou`（键名 `MaterialYou`，默认关闭，属于设备本地显示偏好，不进入 `AppSettings` 导入/导出）；切换开关调用 `ThemeManager.applyTheme(...)` 立即刷新 `CurrentColors` 与系统栏。彩虹模式仍是纯显示效果，可继续在动态颜色上旋转色相。未改核心与协议。
+  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`、`common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt`、`common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt`、`common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`；修改 `.../model/SimpleXAPI.kt`、`.../ui/theme/ThemeManager.kt`、`.../ui/theme/Theme.kt`、`.../views/usersettings/Appearance.kt`、`moko-resources/{base,zh-rCN}/strings.xml`。
+  - 文档：新增 `plans/2026-12-25-material-you.md`；更新 `spec/services/theme.md`（Material You 小节与源文件表）、`spec/state.md`（`materialYou`）、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC53）、`product/rules.md`（RULE-37）、`product/views/settings.md`、`product/README.md`。
+  - 测试：新增 `MaterialYouTest`（3 个用例：浅/深色角色与气泡色、表面来自中性变体调色板、引用色由气泡派生且不相同）；`:common:desktopTest` 与桌面/安卓编译通过。
+
 - [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
   - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
   - 「跟随系统」通过新增的 `expect fun systemUses24HourFormat()` 读取真实系统设置：Android 用 `android.text.format.DateFormat.is24HourFormat(androidAppContext)`（这是独立于语言的系统开关），桌面端读取默认语言短时间格式中的 `H`/`k`（24 小时）与 `h`（12 小时）。解析统一走纯函数 `uses24HourFormat(format, systemUses24Hour)`：显式选择优先，`SYSTEM` 才看系统。

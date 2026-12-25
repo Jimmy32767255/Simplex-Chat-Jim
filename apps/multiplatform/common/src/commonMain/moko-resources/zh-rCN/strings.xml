@@ -3138,4 +3138,7 @@
     <string name="save_without_asking">保存时不再询问</string>
     <string name="save_without_asking_footer">附件会直接保存到下载文件夹，不再弹出对话框。已存在的文件永远不会被覆盖。</string>
     <string name="file_saved_to">已保存到 %s</string>
+    <string name="appearance_material_you">Material You</string>
+    <string name="material_you_use_wallpaper_colors">使用壁纸颜色</string>
+    <string name="material_you_footer">根据壁纸为整个界面取色（Android 12 及以上）。开启时会忽略自定义主题颜色和壁纸；浅色或深色跟随当前主题。</string>
 </resources>

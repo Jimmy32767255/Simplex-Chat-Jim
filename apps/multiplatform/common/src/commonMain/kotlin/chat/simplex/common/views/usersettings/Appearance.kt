@@ -670,6 +670,25 @@ object AppearanceScope {
         Text(stringResource(MR.strings.customize_theme_title))
       }
     }
+    if (materialYouSupported) {
+      SectionDividerSpaced()
+      MaterialYouSection()
+    }
+  }
+
+  @Composable
+  fun MaterialYouSection() {
+    if (!materialYouSupported) return
+    SectionView(stringResource(MR.strings.appearance_material_you)) {
+      SettingsPreferenceItem(
+        icon = null,
+        text = stringResource(MR.strings.material_you_use_wallpaper_colors),
+        pref = appPrefs.materialYou,
+      ) {
+        ThemeManager.applyTheme(appPrefs.currentTheme.get() ?: DefaultTheme.SYSTEM_THEME_NAME)
+      }
+    }
+    SectionTextFooter(stringResource(MR.strings.material_you_footer))
   }
 
   @Composable
