@@ -56,6 +56,7 @@ git apply /path/to/diff/network-status-dot.patch
 | [`desktop-data-and-download-folders.patch`](desktop-data-and-download-folders.patch) | PC 端自定义数据目录与下载目录（含启动参数可见性修复） |
 | [`destroy-all-data.patch`](destroy-all-data.patch) | 主页工具栏销毁按钮：清空全部本机数据并回到引导页 |
 | [`interface-font.patch`](interface-font.patch) | 外观设置里选择界面字体 |
+| [`ripple-responder.patch`](ripple-responder.patch) | Android 注册为 Ripple（PanicKit）响应者：已连接触发应用的信号立即销毁全部数据（独立补丁包含其依赖的 `destroy-all-data` 销毁逻辑） |
 
 `project-bookkeeping.patch` 不属于功能：它包含本分支的跟踪文档（`TODO.md`、`apps/multiplatform/product/`、`apps/multiplatform/spec/`、`plans/`、`apps/multiplatform/plans/`、`apps/multiplatform/README.md`、`.gitignore`）。这些文档在官方仓库里也存在且上游会持续改动，因此从功能补丁中剥离，单独维护。
 

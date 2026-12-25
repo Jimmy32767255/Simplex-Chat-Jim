@@ -1,0 +1,552 @@
+diff --git a/apps/multiplatform/android/src/main/AndroidManifest.xml b/apps/multiplatform/android/src/main/AndroidManifest.xml
+index 1cce1126a..8a7c01a75 100644
+--- a/apps/multiplatform/android/src/main/AndroidManifest.xml
++++ b/apps/multiplatform/android/src/main/AndroidManifest.xml
+@@ -33,6 +33,12 @@
+       <action android:name="android.intent.action.VIEW" />
+       <data android:mimeType="*/*" />
+     </intent>
++    <intent>
++      <action android:name="info.guardianproject.panic.action.CONNECT" />
++    </intent>
++    <intent>
++      <action android:name="info.guardianproject.panic.action.DISCONNECT" />
++    </intent>
+   </queries>
+ 
+   <!-- enableOnBackInvokedCallback="false": Activity.onBackPressed() overrides are not called on Android 16+ without it.
+@@ -139,6 +145,23 @@
+       </intent-filter>
+     </activity>
+ 
++    <!-- PanicKit / Ripple responder: CONNECT/DISCONNECT bind the trigger app, TRIGGER wipes all data -->
++    <activity
++        android:name=".PanicResponderActivity"
++        android:exported="true"
++        android:excludeFromRecents="true"
++        android:theme="@android:style/Theme.Translucent.NoTitleBar">
++      <intent-filter>
++        <action android:name="info.guardianproject.panic.action.CONNECT" />
++        <action android:name="info.guardianproject.panic.action.DISCONNECT" />
++        <category android:name="android.intent.category.DEFAULT" />
++      </intent-filter>
++      <intent-filter>
++        <action android:name="info.guardianproject.panic.action.TRIGGER" />
++        <category android:name="android.intent.category.DEFAULT" />
++      </intent-filter>
++    </activity>
++
+     <activity-alias
+         android:name=".MainActivity_default"
+         android:exported="true"
+diff --git a/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt b/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt
+new file mode 100644
+index 000000000..685b28448
+--- /dev/null
++++ b/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt
+@@ -0,0 +1,106 @@
++package chat.simplex.app
++
++import android.app.Activity
++import android.content.Context
++import android.content.Intent
++import android.os.Bundle
++import chat.simplex.common.platform.Log
++import chat.simplex.common.views.helpers.destroyAllDataFromPanicSignal
++import chat.simplex.common.views.helpers.panicTriggerAllowed
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
++
++/**
++ * PanicKit (Ripple) responder. CONNECT/DISCONNECT remember the trigger app the user connected, and
++ * TRIGGER from that connected app wipes all local data immediately without a confirmation, using
++ * the same destruction path as the home toolbar button.
++ * Spec: spec/services/panic-responder.md
++ */
++class PanicResponderActivity : Activity() {
++  companion object {
++    const val ACTION_CONNECT = "info.guardianproject.panic.action.CONNECT"
++    const val ACTION_DISCONNECT = "info.guardianproject.panic.action.DISCONNECT"
++    const val ACTION_TRIGGER = "info.guardianproject.panic.action.TRIGGER"
++    private const val PREFS = "panic_responder"
++    private const val KEY_TRIGGER_PACKAGE = "trigger_package"
++    private const val TAG = "PanicResponder"
++  }
++
++  private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
++
++  override fun onCreate(savedInstanceState: Bundle?) {
++    super.onCreate(savedInstanceState)
++    if (savedInstanceState != null) {
++      finish()
++      return
++    }
++    when (intent?.action) {
++      ACTION_CONNECT -> handleConnect()
++      ACTION_DISCONNECT -> handleDisconnect()
++      ACTION_TRIGGER -> handleTrigger()
++      else -> finish()
++    }
++  }
++
++  private fun handleConnect() {
++    val callingPackage = callingActivity?.packageName
++    if (callingPackage.isNullOrEmpty()) {
++      Log.w(TAG, "Ignoring CONNECT without a calling trigger package")
++      finish()
++      return
++    }
++    val previous = connectedTriggerPackage()
++    if (previous != callingPackage) {
++      sendToTrigger(previous, ACTION_DISCONNECT)
++      prefs.edit().putString(KEY_TRIGGER_PACKAGE, callingPackage).apply()
++      sendToTrigger(callingPackage, ACTION_CONNECT)
++    }
++    setResult(RESULT_OK)
++    finish()
++  }
++
++  private fun handleDisconnect() {
++    val callingPackage = callingActivity?.packageName
++    if (!callingPackage.isNullOrEmpty() && callingPackage == connectedTriggerPackage()) {
++      prefs.edit().remove(KEY_TRIGGER_PACKAGE).apply()
++    }
++    setResult(RESULT_OK)
++    finish()
++  }
++
++  private fun handleTrigger() {
++    val callingPackage = callingActivity?.packageName
++    val connected = connectedTriggerPackage()
++    if (!panicTriggerAllowed(callingPackage, connected)) {
++      Log.w(TAG, "Ignoring TRIGGER from ${callingPackage ?: "unknown"}; connected trigger is ${connected ?: "none"}")
++      finish()
++      return
++    }
++    Log.i(TAG, "Received TRIGGER from connected app $callingPackage, destroying all data")
++    setResult(RESULT_OK)
++    CoroutineScope(Dispatchers.Default).launch {
++      try {
++        destroyAllDataFromPanicSignal()
++      } catch (e: Exception) {
++        Log.e(TAG, "Panic response failed: ${e.stackTraceToString()}")
++      } finally {
++        runOnUiThread { finish() }
++      }
++    }
++  }
++
++  private fun connectedTriggerPackage(): String? = prefs.getString(KEY_TRIGGER_PACKAGE, null)
++
++  private fun sendToTrigger(packageName: String?, action: String) {
++    if (packageName.isNullOrEmpty()) return
++    val intent = Intent(action).setPackage(packageName)
++    if (packageManager.queryIntentActivities(intent, 0).isNotEmpty()) {
++      try {
++        startActivityForResult(intent, 0)
++      } catch (e: Exception) {
++        Log.w(TAG, "Unable to send $action to $packageName: ${e.stackTraceToString()}")
++      }
++    }
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+index 35310a183..4d0f94c11 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatListView.kt
+@@ -628,6 +628,19 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
+         }
+       }
+     }
++
++    if (destroyDataAvailable(chatModel)) {
++      barButtons.add {
++        IconButton(onClick = { showDestroyAllDataAlert() }) {
++          Icon(
++            painterResource(MR.images.ic_delete_forever),
++            stringResource(MR.strings.destroy_all_data),
++            tint = MaterialTheme.colors.error,
++            modifier = Modifier.size(22.dp * fontSizeSqrtMultiplier)
++          )
++        }
++      }
++    }
+   }
+ 
+   val clipboard = LocalClipboardManager.current
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
+new file mode 100644
+index 000000000..51c46f1d1
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
+@@ -0,0 +1,108 @@
++package chat.simplex.common.views.helpers
++
++import chat.simplex.common.model.*
++import chat.simplex.common.platform.*
++import chat.simplex.common.views.database.deleteChatAsync
++import chat.simplex.common.views.database.deleteChatDatabaseFilesAndState
++import chat.simplex.common.views.localauth.reinitChatController
++import chat.simplex.common.views.onboarding.OnboardingStage
++import chat.simplex.res.*
++import kotlinx.coroutines.delay
++
++/** The action needs a running chat engine and a profile to destroy. */
++fun canDestroyData(chatRunning: Boolean?, profileCreated: Boolean?): Boolean =
++  chatRunning == true && profileCreated == true
++
++fun destroyDataAvailable(m: ChatModel): Boolean =
++  canDestroyData(m.chatRunning.value, m.localUserCreated.value)
++
++/**
++ * A destructive PanicKit response is only allowed for the trigger app the user connected to this
++ * responder; any other app sending a TRIGGER intent is ignored.
++ * Spec: spec/services/panic-responder.md#triggerCheck
++ */
++fun panicTriggerAllowed(callingPackage: String?, connectedPackage: String?): Boolean =
++  !callingPackage.isNullOrEmpty() && callingPackage == connectedPackage
++
++fun showDestroyAllDataAlert() {
++  AlertManager.shared.showAlertDialog(
++    title = generalGetString(MR.strings.destroy_all_data_question),
++    text = generalGetString(MR.strings.destroy_all_data_desc),
++    confirmText = generalGetString(MR.strings.destroy_all_data_confirm),
++    onConfirm = { destroyAllData() },
++    destructive = true,
++  )
++}
++
++/**
++ * Deletes the databases and all locally stored files through the core, then returns the app to
++ * onboarding. Unlike the self-destruct passcode flow, nothing is carried over: the app passcode and
++ * the self-destruct passcode are both removed, so the new profile and the new passcode are created
++ * from scratch.
++ */
++fun destroyAllData() {
++  withLongRunningApi { destroyAllDataSuspend() }
++}
++
++/**
++ * PanicKit response: wipe the same data as the toolbar button without a confirmation, also when the
++ * trigger started the process from scratch (wait for or start the chat controller first).
++ * Spec: spec/services/panic-responder.md#destruction
++ */
++suspend fun destroyAllDataFromPanicSignal() {
++  val m = chatModel
++  while (m.ctrlInitInProgress.value) {
++    delay(50)
++  }
++  if (m.controller.getChatCtrl() == -1L || m.chatDbStatus.value == null) {
++    try {
++      initChatController()
++    } catch (e: Exception) {
++      Log.e(TAG, "Unable to initialize chat controller for panic response: ${e.stackTraceToString()}")
++    }
++  }
++  destroyAllDataSuspend()
++}
++
++private suspend fun destroyAllDataSuspend() {
++  val m = chatModel
++  try {
++    while (m.ctrlInitInProgress.value) {
++      delay(50)
++    }
++    if (m.chatRunning.value == true) {
++      try {
++        m.controller.apiStopChat()
++      } catch (e: Exception) {
++        Log.e(TAG, "Unable to stop chat before destroying data: ${e.stackTraceToString()}")
++      }
++      m.chatRunning.value = false
++    }
++    try {
++      deleteChatAsync(m)
++    } catch (e: Exception) {
++      Log.e(TAG, "Unable to delete storage through the core, deleting local files: ${e.stackTraceToString()}")
++      DatabaseUtils.ksDatabasePassword.remove()
++      m.controller.appPrefs.storeDBPassphrase.set(true)
++      deleteChatDatabaseFilesAndState()
++    }
++    DatabaseUtils.ksAppPassword.remove()
++    DatabaseUtils.ksSelfDestructPassword.remove()
++    m.controller.appPrefs.selfDestruct.set(false)
++    m.controller.appPrefs.selfDestructDisplayName.set(null)
++    m.controller.appPrefs.performLA.set(false)
++    m.controller.appPrefs.chatStopped.set(false)
++    m.currentUser.value = null
++    m.localUserCreated.value = false
++    m.users.clear()
++    // set before the reinit: with no user, reinit keeps this stage instead of restoring the old one
++    m.controller.appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
++    ModalManager.closeAllModalsEverywhere()
++    AlertManager.shared.hideAllAlerts()
++    AlertManager.privacySensitive.hideAllAlerts()
++    reinitChatController()
++  } catch (e: Exception) {
++    Log.e(TAG, "Unable to destroy data: ${e.stackTraceToString()}")
++    AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_destroying_data), e.stackTraceToString())
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 82d17d0ae..21b5f34cb 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1635,6 +1635,11 @@
+   <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
+   <string name="chat_database_deleted">Chat database deleted</string>
+   <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
++  <string name="destroy_all_data">Destroy all data</string>
++  <string name="destroy_all_data_question">Destroy all data?</string>
++  <string name="destroy_all_data_desc">This action cannot be undone - your profile, contacts, messages, files and both passcodes will be permanently deleted, and the app will return to onboarding.</string>
++  <string name="destroy_all_data_confirm">Destroy</string>
++  <string name="error_destroying_data">Error destroying data</string>
+   <string name="you_must_use_the_most_recent_version_of_database">You must use the most recent version of your chat database on one device ONLY, otherwise you may stop receiving the messages from some contacts.</string>
+   <string name="files_and_media_section">Files &amp; media</string>
+   <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 3d0674809..2ff2eb57b 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -586,6 +586,11 @@
+     <string name="profile_is_only_shared_with_your_contacts">该资料仅与你的联系人共享。</string>
+     <string name="chat_preferences_on">开启</string>
+     <string name="delete_chat_profile_action_cannot_be_undone_warning">此操作无法撤消——你的个人资料、联系人、消息和文件将不可逆地丢失。</string>
++    <string name="destroy_all_data">销毁所有数据</string>
++    <string name="destroy_all_data_question">销毁所有数据？</string>
++    <string name="destroy_all_data_desc">此操作无法撤消——你的个人资料、联系人、消息、文件以及两个密码都将被永久删除，应用将返回引导页。</string>
++    <string name="destroy_all_data_confirm">销毁</string>
++    <string name="error_destroying_data">销毁数据出错</string>
+     <string name="messages_section_description">此设置适用于你当前聊天资料中的消息</string>
+     <string name="database_restore_error">恢复数据库错误</string>
+     <string name="restore_database_alert_confirm">恢复</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt
+new file mode 100644
+index 000000000..7884e970f
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/DestroyDataTest.kt
+@@ -0,0 +1,30 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.helpers.canDestroyData
++import kotlin.test.*
++
++// use this command for testing:
++// ./gradlew desktopTest
++class DestroyDataTest {
++  @Test
++  fun testNeedsRunningChatAndProfile() {
++    assertTrue(canDestroyData(chatRunning = true, profileCreated = true))
++  }
++
++  @Test
++  fun testUnavailableWhileChatIsStopped() {
++    assertFalse(canDestroyData(chatRunning = false, profileCreated = true))
++  }
++
++  @Test
++  fun testUnavailableBeforeProfileIsCreated() {
++    assertFalse(canDestroyData(chatRunning = true, profileCreated = false))
++  }
++
++  @Test
++  fun testUnavailableWhileStateIsLoading() {
++    assertFalse(canDestroyData(chatRunning = null, profileCreated = null))
++    assertFalse(canDestroyData(chatRunning = null, profileCreated = true))
++    assertFalse(canDestroyData(chatRunning = true, profileCreated = null))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt
+new file mode 100644
+index 000000000..ca07695b2
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt
+@@ -0,0 +1,29 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.helpers.panicTriggerAllowed
++import kotlin.test.*
++
++class PanicResponderTest {
++  @Test
++  fun acceptsTriggerFromConnectedPackage() {
++    assertTrue(panicTriggerAllowed("info.guardianproject.ripple", "info.guardianproject.ripple"))
++  }
++
++  @Test
++  fun rejectsTriggerFromOtherPackage() {
++    assertFalse(panicTriggerAllowed("com.example.other", "info.guardianproject.ripple"))
++  }
++
++  @Test
++  fun rejectsTriggerWhenNoTriggerIsConnected() {
++    assertFalse(panicTriggerAllowed("info.guardianproject.ripple", null))
++    assertFalse(panicTriggerAllowed("info.guardianproject.ripple", ""))
++  }
++
++  @Test
++  fun rejectsTriggerWithoutCallingPackage() {
++    assertFalse(panicTriggerAllowed(null, "info.guardianproject.ripple"))
++    assertFalse(panicTriggerAllowed("", "info.guardianproject.ripple"))
++    assertFalse(panicTriggerAllowed(null, null))
++  }
++}
+diff --git a/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md b/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md
+new file mode 100644
+index 000000000..728865fec
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md
+@@ -0,0 +1,71 @@
++# Ripple (PanicKit) panic responder
++
++## Goal
++
++Let SimpleX Chat on Android register as a PanicKit responder so Ripple (or another PanicKit trigger
++app) can trigger it in a panic situation. A trigger from the connected trigger app destroys all local
++data immediately, with the same result as the home toolbar's destroy-all-data button after its
++confirmation: databases and files are deleted, both passcodes removed, and the app returns to
++onboarding.
++
++## Decisions taken with the user
++
++- **Immediate destruction, no confirmation.** The trigger must work without anyone operating the app;
++  only the trigger app connection is the opt-in gate.
++- **Only a connected trigger app may destroy data.** The destructiveness is gated by the PanicKit
++  connection (the user connects the trigger app to SimpleX; the calling package is verified against
++  the stored one), so other apps cannot forge a trigger.
++- No confirmation dialog is shown for the panic signal; the confirmation stays only on the toolbar
++  button.
++
++## Implementation
++
++1. `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt` — an exported, invisible
++   responder `Activity` (it cannot be `MainActivity`, which is `singleTask` and could not see the
++   calling package):
++   - `CONNECT`: stores the calling trigger package in private prefs (`panic_responder` /
++     `trigger_package`), sends `DISCONNECT` to the previous trigger and `CONNECT` to the new one (the
++     same handshake Ripple expects), returns `RESULT_OK`.
++   - `DISCONNECT`: clears the trigger package when the sender matches.
++   - `TRIGGER`: accepts only when the calling package equals the stored connected package
++     (`panicTriggerAllowed`); then calls `destroyAllDataFromPanicSignal()` on a background coroutine
++     and keeps the activity alive until the wipe finishes.
++2. `common/.../views/helpers/DataDestruction.kt`:
++   - `panicTriggerAllowed(callingPackage, connectedPackage)` — pure predicate.
++   - `destroyAllDataFromPanicSignal()` — waits out `ctrlInitInProgress`, initializes the chat
++     controller if the trigger cold-started the process and the controller is not ready yet, then runs
++     the shared destruction body.
++   - `destroyAllData()` and the panic path share `destroyAllDataSuspend()`. If deleting through the
++     core fails, local database/files are still removed before the passcodes and state are cleared,
++     so a broken core cannot leave data behind.
++3. `android/src/main/AndroidManifest.xml` — declares the exported `PanicResponderActivity` with the
++   `TRIGGER` filter (and `CONNECT`/`DISCONNECT`), a translucent no-title theme and
++   `excludeFromRecents`; adds `<queries>` for CONNECT/DISCONNECT so the handshake can resolve Ripple.
++4. Strings are not needed (the responder has no UI). No core, protocol or `AppSettings` change.
++5. Test: `PanicResponderTest` covers the trigger-source predicate.
++
++## Test plan
++
++- `PanicResponderTest`: connected package accepted; other package rejected; no connected package
++  rejected; empty/null caller rejected.
++- `./gradlew :common:desktopTest` (desktop tests include the new predicate).
++- `./gradlew :common:compileKotlinDesktop`, `:common:compileDebugKotlinAndroid` and
++  `:android:compileFossDebugKotlin` pass.
++
++## Limits / security notes
++
++- PanicKit identifies the sender by package name (its own library has the same limitation: a fake app
++  occupying the same package name is not detected). Only an app the user explicitly connected in
++  the trigger app's UI can trigger destruction.
++- The trigger is destructive only; an unconnected sender is ignored without destroying anything.
++- The invisible activity uses a translucent theme (not `Theme.NoDisplay`) because it stays alive
++  until the asynchronous wipe completes.
++- The dedicated `panic_responder` preferences are Android-only and are not part of `AppSettings`.
++
++## Affected documentation
++
++- New `spec/services/panic-responder.md`; index entry in `spec/README.md`.
++- `spec/architecture.md` source table (Android responder activity).
++- `spec/impact.md` (PC52 and new source rows), `product/concepts.md` (PC52),
++  `product/rules.md` (RULE-36), `product/README.md` (Data Management row),
++  `product/views/chat-list.md` (Destroy All Data note), `TODO.md`.
+diff --git a/apps/multiplatform/spec/services/panic-responder.md b/apps/multiplatform/spec/services/panic-responder.md
+new file mode 100644
+index 000000000..f754d6d87
+--- /dev/null
++++ b/apps/multiplatform/spec/services/panic-responder.md
+@@ -0,0 +1,75 @@
++# PanicKit (Ripple) Responder
++
++## Overview
++
++On Android, SimpleX Chat registers as a [PanicKit](https://github.com/guardianproject/PanicKit)
++responder so a trigger app such as Ripple can wipe all local data in a panic situation. The responder
++is an exported, invisible `Activity` (`PanicResponderActivity`) declared in the Android manifest
++with intent filters for the three PanicKit actions:
++
++| Action | Meaning |
++|---|---|
++| `info.guardianproject.panic.action.CONNECT` | Bind the calling trigger app to this responder |
++| `info.guardianproject.panic.action.DISCONNECT` | Remove the connected trigger app |
++| `info.guardianproject.panic.action.TRIGGER` | Wipe all local data (only from the connected trigger app) |
++
++`MainActivity` is `singleTask`, which prevents an activity from learning the package of its caller;
++the responder is therefore a separate activity whose default `standard` launch mode keeps
++`getCallingActivity()` available.
++
++## Connection
++
++The connected trigger package is kept in the Android-private preferences `panic_responder` under
++`trigger_package`. It is not part of `AppPreferences`/`AppSettings`.
++
++- On `CONNECT`, the calling package (`callingActivity?.packageName`) is required. The responder stores
++  it, returns `RESULT_OK`, and performs the PanicKit handshake: `DISCONNECT` to the previously stored
++  trigger and `CONNECT` back to the new trigger, so the trigger app also records this responder as
++  connected. Ripple's `onActivityResult` expects `RESULT_OK`.
++- On `DISCONNECT`, the stored package is cleared only when the sender matches it.
++- Resolution of the trigger app's `CONNECT`/`DISCONNECT` activities uses `<queries>` in the manifest
++  (`info.guardianproject.panic.action.CONNECT` and `...DISCONNECT`).
++
++<a id="triggerCheck"></a>
++## Trigger check
++
++`panicTriggerAllowed(callingPackage, connectedPackage)` in `DataDestruction.kt` is the pure check:
++the caller package must be non-empty and equal to the connected package. A `TRIGGER` from any other
++app (or when no trigger app is connected) is ignored and the activity finishes without touching
++data. This mirrors PanicKit's rule that only connected trigger apps may request a destructive
++response. As with PanicKit itself, the check is by package name (no signing-certificate pinning).
++
++<a id="destruction"></a>
++## Destruction
++
++A valid trigger calls `destroyAllDataFromPanicSignal()` in `DataDestruction.kt`. It uses the same
++destruction body as the home toolbar button (after that button's confirmation), with no dialog and
++no delay:
++
++1. Wait for `ctrlInitInProgress`; if the trigger cold-started the process and the controller is not
++   initialized (`getChatCtrl() == -1L` or `chatDbStatus == null`), start `initChatController()` and
++   wait for it.
++2. Stop the chat engine if running, then call `deleteChatAsync()` (core `apiDeleteStorage` plus
++   local cleanup). If the core call throws, the local databases/files and database key are still
++   removed so a broken core cannot leave data behind.
++3. Remove both passcodes (`ksAppPassword`, `ksSelfDestructPassword`), reset `selfDestruct`,
++   `selfDestructDisplayName`, `performLA` and `chatStopped`, clear the current user/profile state,
++   set `onboardingStage = Step1_SimpleXInfo`, close modals and alerts, and call
++   `reinitChatController()`.
++
++The activity uses a translucent no-title theme and stays alive until the wipe completes, then
++finishes. Its `result` is `RESULT_OK`. Errors are logged; the toolbar button's error alert remains
++the only UI feedback.
++
++## Tests
++
++`common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt` covers `panicTriggerAllowed`
++(connected package accepted; other package, no connected package and empty/null caller rejected).
++
++## Source Files
++
++| File | Purpose |
++|---|---|
++| `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt` | Manifest-declared responder activity: connection handshake and trigger handling |
++| `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` | `panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, shared `destroyAllDataSuspend` |
++| `android/src/main/AndroidManifest.xml` | Responder declaration, intent filters, `<queries>` |

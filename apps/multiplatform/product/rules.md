@@ -29,6 +29,7 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 21. [Destroy All Data (RULE-33)](#21-destroy-all-data)
 22. [Interface Font (RULE-34)](#22-interface-font)
 23. [Chat History Export (RULE-35)](#23-chat-history-export)
+24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
 
 ---
 
@@ -990,3 +991,36 @@ Enforcement:
   `ExportDirLauncher`, `rememberExportDirLauncher`) and its `desktopMain`/`androidMain` actuals
 - `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt` (entry)
 - Test: `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt`
+
+---
+
+## 24. Ripple / PanicKit Responder
+
+### RULE-36: Only a Connected Trigger App Can Destroy Data, and It Destroys Immediately
+
+The Android app registers as a PanicKit responder so Ripple can wipe it in a panic situation:
+
+1. **The responder is a separate exported activity.** `PanicResponderActivity` declares the
+   `TRIGGER`, `CONNECT` and `DISCONNECT` filters with the `DEFAULT` category; it must not use
+   `singleTask`/`singleInstance`, because the connected trigger's package comes from
+   `getCallingActivity()`.
+2. **Only the connected trigger package may trigger.** `CONNECT` stores the calling package and
+   completes the PanicKit handshake (`DISCONNECT` to the old trigger, `CONNECT` to the new one) and
+   returns `RESULT_OK`; `DISCONNECT` clears it when sent by the same package. A `TRIGGER` is accepted
+   only when `panicTriggerAllowed(callingPackage, connectedPackage)` is true; any other sender is
+   ignored.
+3. **The trigger destroys immediately with no confirmation.** `destroyAllDataFromPanicSignal()`
+   waits for or initializes the chat controller when the trigger cold-started the process, then runs
+   the same shared destruction body as the toolbar button (RULE-33): core storage deletion plus local
+   file cleanup, both passcodes removed, state reset, back to onboarding. No dialog is shown.
+4. **A core failure cannot leave data behind.** If `deleteChatAsync()` throws, the local databases,
+   files and database key are still removed, then the remaining state is cleared.
+5. **Nothing new is exported.** The connected trigger package lives only in Android-private
+   `panic_responder` preferences; the core, protocol and `AppSettings` are unchanged.
+
+Enforcement:
+- `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`
+- `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`
+  (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`)
+- `android/src/main/AndroidManifest.xml`
+- Test: `common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`

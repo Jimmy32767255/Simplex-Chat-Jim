@@ -185,6 +185,14 @@
   - 文档：新增 `spec/services/chat-export.md`、`plans/2026-12-21-chat-history-export.md`；更新 `spec/README.md`（索引）、`spec/impact.md`（PC51 与三个源文件行）、`product/README.md`（能力表）、`product/views/settings.md`（Chat List Section 行）、`product/concepts.md`（PC51）、`product/rules.md`（新增第 23 节 RULE-35，含目录项与续号）。
   - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt`（22 个用例：消息分类、每个筛选维度及其组合、日期区间含首尾、已删除项、文件名（分隔符/Windows 字符/空名/重名）、日期解析、头部字段、欢迎消息、整体格式、筛选作用于正文、空选择），`:common:desktopTest` 中该测试类全部通过；`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均编译通过。
 
+- [x] 注册为 Ripple（PanicKit）响应者，收到已连接触发应用的信号时立即销毁全部数据
+  - **已实现（基于 7.1.10）**：Android 新增导出的无界面 `PanicResponderActivity`（`TRIGGER` / `CONNECT` / `DISCONNECT`）；`CONNECT` 记录调用方包名为已连接触发应用并完成 PanicKit 握手（通知旧触发方 `DISCONNECT`、新触发方 `CONNECT`，返回 `RESULT_OK`，Ripple 才会把本应用记为已连接），`DISCONNECT` 校验调用方后清除；`TRIGGER` 仅在 `panicTriggerAllowed(callingPackage, connectedPackage)` 为真（调用方正是已连接触发应用）时处理，其他应用发来的信号直接忽略。
+  - 收到有效信号时**不弹确认框**，立即销毁：`destroyAllDataFromPanicSignal()` 等待/必要时先 `initChatController()`（冷启动也能工作），随后复用主页销毁按钮的同一套销毁逻辑（`deleteChatAsync` 清核心存储与本地文件、移除两个密码、重置状态并回到引导页）；核心删除失败时仍会删除本地数据库、文件和数据库密钥后再清理其余状态，避免失败时残留数据。
+  - 响应者 Activity 使用半透明主题并在销毁完成前保持存活；`MainActivity` 是 `singleTask` 无法取到调用方包名，因此必须使用独立 Activity。清单新增 `CONNECT`/`DISCONNECT` 的 `<queries>` 以便握手解析触发应用。连接的触发应用包名只保存在 Android 私有的 `panic_responder` 偏好中，未改核心/协议/`AppSettings`。
+  - 改动文件：新增 `apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`；修改 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`（新增 `panicTriggerAllowed`、`destroyAllDataFromPanicSignal`，抽出共享 `destroyAllDataSuspend`）、`apps/multiplatform/android/src/main/AndroidManifest.xml`。
+  - 文档：新增 `spec/services/panic-responder.md`、`plans/2026-12-25-ripple-panic-responder.md`；更新 `spec/README.md`、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC52）、`product/rules.md`（RULE-36）、`product/README.md`、`product/views/chat-list.md`。
+  - 测试：`PanicResponderTest`（4 个用例：已连接包名接受、其他包名拒绝、无连接拒绝、空/无调用方拒绝）；桌面 `:common:desktopTest` 与安卓编译通过。
+
 - [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
   - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
   - 「跟随系统」通过新增的 `expect fun systemUses24HourFormat()` 读取真实系统设置：Android 用 `android.text.format.DateFormat.is24HourFormat(androidAppContext)`（这是独立于语言的系统开关），桌面端读取默认语言短时间格式中的 `H`/`k`（24 小时）与 `h`（12 小时）。解析统一走纯函数 `uses24HourFormat(format, systemUses24Hour)`：显式选择优先，`SYSTEM` 才看系统。

@@ -180,10 +180,10 @@ index 7d312cf5a..73281ccc2 100644
  
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..5798b226e
+index 000000000..271a1dd32
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,431 @@
+@@ -0,0 +1,439 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
 +目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
@@ -370,6 +370,14 @@ index 000000000..5798b226e
 +  - 未改核心（Haskell）、网络协议与 `AppSettings`，未新增偏好或持久化状态；纯客户端读取已加载/可加载的消息。
 +  - 文档：新增 `spec/services/chat-export.md`、`plans/2026-12-21-chat-history-export.md`；更新 `spec/README.md`（索引）、`spec/impact.md`（PC51 与三个源文件行）、`product/README.md`（能力表）、`product/views/settings.md`（Chat List Section 行）、`product/concepts.md`（PC51）、`product/rules.md`（新增第 23 节 RULE-35，含目录项与续号）。
 +  - 测试：新增 `apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/ChatExportTest.kt`（22 个用例：消息分类、每个筛选维度及其组合、日期区间含首尾、已删除项、文件名（分隔符/Windows 字符/空名/重名）、日期解析、头部字段、欢迎消息、整体格式、筛选作用于正文、空选择），`:common:desktopTest` 中该测试类全部通过；`:common:compileKotlinDesktop` 与 `:common:compileDebugKotlinAndroid` 均编译通过。
++
++- [x] 注册为 Ripple（PanicKit）响应者，收到已连接触发应用的信号时立即销毁全部数据
++  - **已实现（基于 7.1.10）**：Android 新增导出的无界面 `PanicResponderActivity`（`TRIGGER` / `CONNECT` / `DISCONNECT`）；`CONNECT` 记录调用方包名为已连接触发应用并完成 PanicKit 握手（通知旧触发方 `DISCONNECT`、新触发方 `CONNECT`，返回 `RESULT_OK`，Ripple 才会把本应用记为已连接），`DISCONNECT` 校验调用方后清除；`TRIGGER` 仅在 `panicTriggerAllowed(callingPackage, connectedPackage)` 为真（调用方正是已连接触发应用）时处理，其他应用发来的信号直接忽略。
++  - 收到有效信号时**不弹确认框**，立即销毁：`destroyAllDataFromPanicSignal()` 等待/必要时先 `initChatController()`（冷启动也能工作），随后复用主页销毁按钮的同一套销毁逻辑（`deleteChatAsync` 清核心存储与本地文件、移除两个密码、重置状态并回到引导页）；核心删除失败时仍会删除本地数据库、文件和数据库密钥后再清理其余状态，避免失败时残留数据。
++  - 响应者 Activity 使用半透明主题并在销毁完成前保持存活；`MainActivity` 是 `singleTask` 无法取到调用方包名，因此必须使用独立 Activity。清单新增 `CONNECT`/`DISCONNECT` 的 `<queries>` 以便握手解析触发应用。连接的触发应用包名只保存在 Android 私有的 `panic_responder` 偏好中，未改核心/协议/`AppSettings`。
++  - 改动文件：新增 `apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`；修改 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`（新增 `panicTriggerAllowed`、`destroyAllDataFromPanicSignal`，抽出共享 `destroyAllDataSuspend`）、`apps/multiplatform/android/src/main/AndroidManifest.xml`。
++  - 文档：新增 `spec/services/panic-responder.md`、`plans/2026-12-25-ripple-panic-responder.md`；更新 `spec/README.md`、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC52）、`product/rules.md`（RULE-36）、`product/README.md`、`product/views/chat-list.md`。
++  - 测试：`PanicResponderTest`（4 个用例：已连接包名接受、其他包名拒绝、无连接拒绝、空/无调用方拒绝）；桌面 `:common:desktopTest` 与安卓编译通过。
 +
 +- [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
 +  - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -1832,6 +1840,159 @@ index 8fc0f701f..460c3d6fa 100644
  
  # Run desktop/JVM tests
  ./gradlew desktopTest
+diff --git a/apps/multiplatform/android/src/main/AndroidManifest.xml b/apps/multiplatform/android/src/main/AndroidManifest.xml
+index 1cce1126a..8a7c01a75 100644
+--- a/apps/multiplatform/android/src/main/AndroidManifest.xml
++++ b/apps/multiplatform/android/src/main/AndroidManifest.xml
+@@ -33,6 +33,12 @@
+       <action android:name="android.intent.action.VIEW" />
+       <data android:mimeType="*/*" />
+     </intent>
++    <intent>
++      <action android:name="info.guardianproject.panic.action.CONNECT" />
++    </intent>
++    <intent>
++      <action android:name="info.guardianproject.panic.action.DISCONNECT" />
++    </intent>
+   </queries>
+ 
+   <!-- enableOnBackInvokedCallback="false": Activity.onBackPressed() overrides are not called on Android 16+ without it.
+@@ -139,6 +145,23 @@
+       </intent-filter>
+     </activity>
+ 
++    <!-- PanicKit / Ripple responder: CONNECT/DISCONNECT bind the trigger app, TRIGGER wipes all data -->
++    <activity
++        android:name=".PanicResponderActivity"
++        android:exported="true"
++        android:excludeFromRecents="true"
++        android:theme="@android:style/Theme.Translucent.NoTitleBar">
++      <intent-filter>
++        <action android:name="info.guardianproject.panic.action.CONNECT" />
++        <action android:name="info.guardianproject.panic.action.DISCONNECT" />
++        <category android:name="android.intent.category.DEFAULT" />
++      </intent-filter>
++      <intent-filter>
++        <action android:name="info.guardianproject.panic.action.TRIGGER" />
++        <category android:name="android.intent.category.DEFAULT" />
++      </intent-filter>
++    </activity>
++
+     <activity-alias
+         android:name=".MainActivity_default"
+         android:exported="true"
+diff --git a/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt b/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt
+new file mode 100644
+index 000000000..685b28448
+--- /dev/null
++++ b/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt
+@@ -0,0 +1,106 @@
++package chat.simplex.app
++
++import android.app.Activity
++import android.content.Context
++import android.content.Intent
++import android.os.Bundle
++import chat.simplex.common.platform.Log
++import chat.simplex.common.views.helpers.destroyAllDataFromPanicSignal
++import chat.simplex.common.views.helpers.panicTriggerAllowed
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
++
++/**
++ * PanicKit (Ripple) responder. CONNECT/DISCONNECT remember the trigger app the user connected, and
++ * TRIGGER from that connected app wipes all local data immediately without a confirmation, using
++ * the same destruction path as the home toolbar button.
++ * Spec: spec/services/panic-responder.md
++ */
++class PanicResponderActivity : Activity() {
++  companion object {
++    const val ACTION_CONNECT = "info.guardianproject.panic.action.CONNECT"
++    const val ACTION_DISCONNECT = "info.guardianproject.panic.action.DISCONNECT"
++    const val ACTION_TRIGGER = "info.guardianproject.panic.action.TRIGGER"
++    private const val PREFS = "panic_responder"
++    private const val KEY_TRIGGER_PACKAGE = "trigger_package"
++    private const val TAG = "PanicResponder"
++  }
++
++  private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
++
++  override fun onCreate(savedInstanceState: Bundle?) {
++    super.onCreate(savedInstanceState)
++    if (savedInstanceState != null) {
++      finish()
++      return
++    }
++    when (intent?.action) {
++      ACTION_CONNECT -> handleConnect()
++      ACTION_DISCONNECT -> handleDisconnect()
++      ACTION_TRIGGER -> handleTrigger()
++      else -> finish()
++    }
++  }
++
++  private fun handleConnect() {
++    val callingPackage = callingActivity?.packageName
++    if (callingPackage.isNullOrEmpty()) {
++      Log.w(TAG, "Ignoring CONNECT without a calling trigger package")
++      finish()
++      return
++    }
++    val previous = connectedTriggerPackage()
++    if (previous != callingPackage) {
++      sendToTrigger(previous, ACTION_DISCONNECT)
++      prefs.edit().putString(KEY_TRIGGER_PACKAGE, callingPackage).apply()
++      sendToTrigger(callingPackage, ACTION_CONNECT)
++    }
++    setResult(RESULT_OK)
++    finish()
++  }
++
++  private fun handleDisconnect() {
++    val callingPackage = callingActivity?.packageName
++    if (!callingPackage.isNullOrEmpty() && callingPackage == connectedTriggerPackage()) {
++      prefs.edit().remove(KEY_TRIGGER_PACKAGE).apply()
++    }
++    setResult(RESULT_OK)
++    finish()
++  }
++
++  private fun handleTrigger() {
++    val callingPackage = callingActivity?.packageName
++    val connected = connectedTriggerPackage()
++    if (!panicTriggerAllowed(callingPackage, connected)) {
++      Log.w(TAG, "Ignoring TRIGGER from ${callingPackage ?: "unknown"}; connected trigger is ${connected ?: "none"}")
++      finish()
++      return
++    }
++    Log.i(TAG, "Received TRIGGER from connected app $callingPackage, destroying all data")
++    setResult(RESULT_OK)
++    CoroutineScope(Dispatchers.Default).launch {
++      try {
++        destroyAllDataFromPanicSignal()
++      } catch (e: Exception) {
++        Log.e(TAG, "Panic response failed: ${e.stackTraceToString()}")
++      } finally {
++        runOnUiThread { finish() }
++      }
++    }
++  }
++
++  private fun connectedTriggerPackage(): String? = prefs.getString(KEY_TRIGGER_PACKAGE, null)
++
++  private fun sendToTrigger(packageName: String?, action: String) {
++    if (packageName.isNullOrEmpty()) return
++    val intent = Intent(action).setPackage(packageName)
++    if (packageManager.queryIntentActivities(intent, 0).isNotEmpty()) {
++      try {
++        startActivityForResult(intent, 0)
++      } catch (e: Exception) {
++        Log.w(TAG, "Unable to send $action to $packageName: ${e.stackTraceToString()}")
++      }
++    }
++  }
++}
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt
 index f192b4da3..984fa79fd 100644
 --- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/AppCommon.android.kt
@@ -6495,15 +6656,16 @@ index 0e0f790dc..7232e345f 100644
          MR.images.ic_account_circle_filled -> AccountCircleFilled
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
 new file mode 100644
-index 000000000..2a7720d0c
+index 000000000..51c46f1d1
 --- /dev/null
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,108 @@
 +package chat.simplex.common.views.helpers
 +
 +import chat.simplex.common.model.*
 +import chat.simplex.common.platform.*
 +import chat.simplex.common.views.database.deleteChatAsync
++import chat.simplex.common.views.database.deleteChatDatabaseFilesAndState
 +import chat.simplex.common.views.localauth.reinitChatController
 +import chat.simplex.common.views.onboarding.OnboardingStage
 +import chat.simplex.res.*
@@ -6515,6 +6677,14 @@ index 000000000..2a7720d0c
 +
 +fun destroyDataAvailable(m: ChatModel): Boolean =
 +  canDestroyData(m.chatRunning.value, m.localUserCreated.value)
++
++/**
++ * A destructive PanicKit response is only allowed for the trigger app the user connected to this
++ * responder; any other app sending a TRIGGER intent is ignored.
++ * Spec: spec/services/panic-responder.md#triggerCheck
++ */
++fun panicTriggerAllowed(callingPackage: String?, connectedPackage: String?): Boolean =
++  !callingPackage.isNullOrEmpty() && callingPackage == connectedPackage
 +
 +fun showDestroyAllDataAlert() {
 +  AlertManager.shared.showAlertDialog(
@@ -6533,36 +6703,69 @@ index 000000000..2a7720d0c
 + * from scratch.
 + */
 +fun destroyAllData() {
++  withLongRunningApi { destroyAllDataSuspend() }
++}
++
++/**
++ * PanicKit response: wipe the same data as the toolbar button without a confirmation, also when the
++ * trigger started the process from scratch (wait for or start the chat controller first).
++ * Spec: spec/services/panic-responder.md#destruction
++ */
++suspend fun destroyAllDataFromPanicSignal() {
 +  val m = chatModel
-+  withLongRunningApi {
++  while (m.ctrlInitInProgress.value) {
++    delay(50)
++  }
++  if (m.controller.getChatCtrl() == -1L || m.chatDbStatus.value == null) {
 +    try {
-+      while (m.ctrlInitInProgress.value) {
-+        delay(50)
-+      }
-+      if (m.chatRunning.value == true) {
-+        m.controller.apiStopChat()
-+        m.chatRunning.value = false
-+      }
-+      deleteChatAsync(m)
-+      DatabaseUtils.ksAppPassword.remove()
-+      DatabaseUtils.ksSelfDestructPassword.remove()
-+      m.controller.appPrefs.selfDestruct.set(false)
-+      m.controller.appPrefs.selfDestructDisplayName.set(null)
-+      m.controller.appPrefs.performLA.set(false)
-+      m.controller.appPrefs.chatStopped.set(false)
-+      m.currentUser.value = null
-+      m.localUserCreated.value = false
-+      m.users.clear()
-+      // set before the reinit: with no user, reinit keeps this stage instead of restoring the old one
-+      m.controller.appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
-+      ModalManager.closeAllModalsEverywhere()
-+      AlertManager.shared.hideAllAlerts()
-+      AlertManager.privacySensitive.hideAllAlerts()
-+      reinitChatController()
++      initChatController()
 +    } catch (e: Exception) {
-+      Log.e(TAG, "Unable to destroy data: ${e.stackTraceToString()}")
-+      AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_destroying_data), e.stackTraceToString())
++      Log.e(TAG, "Unable to initialize chat controller for panic response: ${e.stackTraceToString()}")
 +    }
++  }
++  destroyAllDataSuspend()
++}
++
++private suspend fun destroyAllDataSuspend() {
++  val m = chatModel
++  try {
++    while (m.ctrlInitInProgress.value) {
++      delay(50)
++    }
++    if (m.chatRunning.value == true) {
++      try {
++        m.controller.apiStopChat()
++      } catch (e: Exception) {
++        Log.e(TAG, "Unable to stop chat before destroying data: ${e.stackTraceToString()}")
++      }
++      m.chatRunning.value = false
++    }
++    try {
++      deleteChatAsync(m)
++    } catch (e: Exception) {
++      Log.e(TAG, "Unable to delete storage through the core, deleting local files: ${e.stackTraceToString()}")
++      DatabaseUtils.ksDatabasePassword.remove()
++      m.controller.appPrefs.storeDBPassphrase.set(true)
++      deleteChatDatabaseFilesAndState()
++    }
++    DatabaseUtils.ksAppPassword.remove()
++    DatabaseUtils.ksSelfDestructPassword.remove()
++    m.controller.appPrefs.selfDestruct.set(false)
++    m.controller.appPrefs.selfDestructDisplayName.set(null)
++    m.controller.appPrefs.performLA.set(false)
++    m.controller.appPrefs.chatStopped.set(false)
++    m.currentUser.value = null
++    m.localUserCreated.value = false
++    m.users.clear()
++    // set before the reinit: with no user, reinit keeps this stage instead of restoring the old one
++    m.controller.appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
++    ModalManager.closeAllModalsEverywhere()
++    AlertManager.shared.hideAllAlerts()
++    AlertManager.privacySensitive.hideAllAlerts()
++    reinitChatController()
++  } catch (e: Exception) {
++    Log.e(TAG, "Unable to destroy data: ${e.stackTraceToString()}")
++    AlertManager.shared.showAlertMsg(generalGetString(MR.strings.error_destroying_data), e.stackTraceToString())
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt
@@ -9840,6 +10043,41 @@ index 000000000..4c0a4df3d
 +  @Test
 +  fun testMarkdownIsPreviewable() {
 +    assertTrue(messagePreviewAvailable("**bold** and `code`", inProgress = false))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt
+new file mode 100644
+index 000000000..ca07695b2
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt
+@@ -0,0 +1,29 @@
++package chat.simplex.app
++
++import chat.simplex.common.views.helpers.panicTriggerAllowed
++import kotlin.test.*
++
++class PanicResponderTest {
++  @Test
++  fun acceptsTriggerFromConnectedPackage() {
++    assertTrue(panicTriggerAllowed("info.guardianproject.ripple", "info.guardianproject.ripple"))
++  }
++
++  @Test
++  fun rejectsTriggerFromOtherPackage() {
++    assertFalse(panicTriggerAllowed("com.example.other", "info.guardianproject.ripple"))
++  }
++
++  @Test
++  fun rejectsTriggerWhenNoTriggerIsConnected() {
++    assertFalse(panicTriggerAllowed("info.guardianproject.ripple", null))
++    assertFalse(panicTriggerAllowed("info.guardianproject.ripple", ""))
++  }
++
++  @Test
++  fun rejectsTriggerWithoutCallingPackage() {
++    assertFalse(panicTriggerAllowed(null, "info.guardianproject.ripple"))
++    assertFalse(panicTriggerAllowed("", "info.guardianproject.ripple"))
++    assertFalse(panicTriggerAllowed(null, null))
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/RainbowTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/RainbowTest.kt
@@ -13456,8 +13694,85 @@ index 000000000..57d758c0e
 +- The export is a snapshot: it does not download files or media, and an event row exports as the copy
 +  renders it.
 +- Native core is untouched, and no `AppSettings` field is added.
+diff --git a/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md b/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md
+new file mode 100644
+index 000000000..728865fec
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-ripple-panic-responder.md
+@@ -0,0 +1,71 @@
++# Ripple (PanicKit) panic responder
++
++## Goal
++
++Let SimpleX Chat on Android register as a PanicKit responder so Ripple (or another PanicKit trigger
++app) can trigger it in a panic situation. A trigger from the connected trigger app destroys all local
++data immediately, with the same result as the home toolbar's destroy-all-data button after its
++confirmation: databases and files are deleted, both passcodes removed, and the app returns to
++onboarding.
++
++## Decisions taken with the user
++
++- **Immediate destruction, no confirmation.** The trigger must work without anyone operating the app;
++  only the trigger app connection is the opt-in gate.
++- **Only a connected trigger app may destroy data.** The destructiveness is gated by the PanicKit
++  connection (the user connects the trigger app to SimpleX; the calling package is verified against
++  the stored one), so other apps cannot forge a trigger.
++- No confirmation dialog is shown for the panic signal; the confirmation stays only on the toolbar
++  button.
++
++## Implementation
++
++1. `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt` — an exported, invisible
++   responder `Activity` (it cannot be `MainActivity`, which is `singleTask` and could not see the
++   calling package):
++   - `CONNECT`: stores the calling trigger package in private prefs (`panic_responder` /
++     `trigger_package`), sends `DISCONNECT` to the previous trigger and `CONNECT` to the new one (the
++     same handshake Ripple expects), returns `RESULT_OK`.
++   - `DISCONNECT`: clears the trigger package when the sender matches.
++   - `TRIGGER`: accepts only when the calling package equals the stored connected package
++     (`panicTriggerAllowed`); then calls `destroyAllDataFromPanicSignal()` on a background coroutine
++     and keeps the activity alive until the wipe finishes.
++2. `common/.../views/helpers/DataDestruction.kt`:
++   - `panicTriggerAllowed(callingPackage, connectedPackage)` — pure predicate.
++   - `destroyAllDataFromPanicSignal()` — waits out `ctrlInitInProgress`, initializes the chat
++     controller if the trigger cold-started the process and the controller is not ready yet, then runs
++     the shared destruction body.
++   - `destroyAllData()` and the panic path share `destroyAllDataSuspend()`. If deleting through the
++     core fails, local database/files are still removed before the passcodes and state are cleared,
++     so a broken core cannot leave data behind.
++3. `android/src/main/AndroidManifest.xml` — declares the exported `PanicResponderActivity` with the
++   `TRIGGER` filter (and `CONNECT`/`DISCONNECT`), a translucent no-title theme and
++   `excludeFromRecents`; adds `<queries>` for CONNECT/DISCONNECT so the handshake can resolve Ripple.
++4. Strings are not needed (the responder has no UI). No core, protocol or `AppSettings` change.
++5. Test: `PanicResponderTest` covers the trigger-source predicate.
++
++## Test plan
++
++- `PanicResponderTest`: connected package accepted; other package rejected; no connected package
++  rejected; empty/null caller rejected.
++- `./gradlew :common:desktopTest` (desktop tests include the new predicate).
++- `./gradlew :common:compileKotlinDesktop`, `:common:compileDebugKotlinAndroid` and
++  `:android:compileFossDebugKotlin` pass.
++
++## Limits / security notes
++
++- PanicKit identifies the sender by package name (its own library has the same limitation: a fake app
++  occupying the same package name is not detected). Only an app the user explicitly connected in
++  the trigger app's UI can trigger destruction.
++- The trigger is destructive only; an unconnected sender is ignored without destroying anything.
++- The invisible activity uses a translucent theme (not `Theme.NoDisplay`) because it stays alive
++  until the asynchronous wipe completes.
++- The dedicated `panic_responder` preferences are Android-only and are not part of `AppSettings`.
++
++## Affected documentation
++
++- New `spec/services/panic-responder.md`; index entry in `spec/README.md`.
++- `spec/architecture.md` source table (Android responder activity).
++- `spec/impact.md` (PC52 and new source rows), `product/concepts.md` (PC52),
++  `product/rules.md` (RULE-36), `product/README.md` (Data Management row),
++  `product/views/chat-list.md` (Destroy All Data note), `TODO.md`.
 diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
-index 3dff97436..067a23cc4 100644
+index 3dff97436..ab7147931 100644
 --- a/apps/multiplatform/product/README.md
 +++ b/apps/multiplatform/product/README.md
 @@ -69,6 +69,14 @@ Core message composition, delivery, and interaction features.
@@ -13498,15 +13813,16 @@ index 3dff97436..067a23cc4 100644
  | Network & servers hub | Central network configuration entry point | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt` |
  
  ### 8. Customization
-@@ -192,6 +208,7 @@ Import, export, encryption, and storage management.
+@@ -192,6 +208,8 @@ Import, export, encryption, and storage management.
  | Device-to-device migration | Migrate full profile between devices | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateFromDevice.kt` |
  | Receive migration | Accept incoming device migration transfer | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateToDevice.kt` |
  | Database utilities | Key storage, password management, helper functions | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt` |
 +| Destroy all data | Toolbar button that wipes every local database, file and passcode after one confirmation, then returns the app to onboarding | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` |
++| Ripple / PanicKit response | Android PanicKit responder: a trigger from the connected trigger app (Ripple) wipes all local data immediately with the same result as the destroy button, no confirmation | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` |
  
  ### 10. Desktop Features
  
-@@ -209,6 +226,8 @@ Desktop-specific functionality not present on Android.
+@@ -209,6 +227,8 @@ Desktop-specific functionality not present on Android.
  | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
  | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
  | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
@@ -13516,10 +13832,10 @@ index 3dff97436..067a23cc4 100644
  ---
  
 diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
-index c08774ed5..dfd23b302 100644
+index c08774ed5..0af0b904b 100644
 --- a/apps/multiplatform/product/concepts.md
 +++ b/apps/multiplatform/product/concepts.md
-@@ -51,8 +51,28 @@ This document provides a structured mapping between product-level concepts, thei
+@@ -51,8 +51,29 @@ This document provides a structured mapping between product-level concepts, thei
  | PC30 | Member Support Chat | [README.md](README.md) (Groups) | [spec/api.md](../spec/api.md) | `common/.../views/chat/group/MemberSupportView.kt`, `MemberSupportChatView.kt`, `MemberAdmission.kt` | `Messages.hs` (`GroupChatScope`), `Controller.hs` |
  | PC31 | Channels (Relays) | [views/group-info.md](views/group-info.md) | [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/state.md](../spec/state.md) | `common/.../model/ChatModel.kt` (`RelayStatus` incl. `RsRejected`, `GroupRelay`, `GroupMemberRole.Relay`, `GroupMemberStatus.MemRejected`), `common/.../views/chat/group/ChannelRelaysView.kt`, `GroupMemberInfoView.kt` (rejected-status row), `common/.../views/newchat/AddChannelView.kt` (`RelayStatusIndicator` rejected branch), `common/.../views/chat/group/AddGroupRelayView.kt` | `Controller.hs` (`APIAddGroupRelays`, `APIAllowRelayGroup`, `XGrpRelayReject` CONF handler) |
  | PC32 | Terminal Chat Layout | [views/chat.md](views/chat.md) (Terminal Layout) | [spec/client/chat-view.md](../spec/client/chat-view.md#TerminalLayout), [spec/state.md](../spec/state.md), [spec/services/theme.md](../spec/services/theme.md#ThemeModeOverrides) | `common/.../views/chat/item/TerminalItemView.kt`, `common/.../views/chat/ChatView.kt` (`LocalTerminalLayout` provider, terminal row branch), `common/.../views/chat/item/ChatItemView.kt` (`alignEnd`, `chatItemTailEnabled`), `FramedItemView.kt` (text edge, meta), `CIEventView.kt` (`chatEventPadding`, `chatEventTextStyle`, `ChatEventWithMeta`), `CIMetaView.kt` (`metaReserveCopy`), `MarkdownBlocks.kt` (terminal block gaps, `headingBox`), `TextItemView.kt` (copy of the meta), `common/.../model/ChatModel.kt` (`ChatLayoutMode`, `activeChatLayout`), `common/.../ui/theme/Theme.kt` (`ThemeModeOverrides.chatLayout`), `common/.../views/usersettings/Appearance.kt` (`ChatLayoutRow`, theme previews), `common/.../views/chat/ChatInfoView.kt` (`ChatLayoutSection`); tests: `common/src/commonTest/kotlin/chat/simplex/app/TerminalItemViewTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaCopyTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalChatItemRowTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMarkdownGapsTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/PriorityLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/ChatEventTextTest.kt` | `Types/UITheme.hs` (`ChatLayout`, `UIThemeEntityOverrides`), `Types.hs` (`GroupProfile`), `Controller.hs` (`SetGroupChatLayout`, `SetAddressSettings`) |
@@ -13542,13 +13858,14 @@ index c08774ed5..dfd23b302 100644
 +| PC49 | Destroy All Data | [views/chat-list.md](views/chat-list.md) | [spec/client/chat-list.md](../spec/client/chat-list.md) | `common/.../views/helpers/DataDestruction.kt` (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`), `common/.../views/chatlist/ChatListView.kt` (toolbar button), `common/.../views/database/DatabaseView.kt` (`deleteChatAsync` reuse) | N/A (client-only) |
 +| PC50 | Interface Font | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppFont`, `AppPreferences.interfaceFont`), `common/.../ui/theme/Type.kt` (`AppFont.fontFamily`, `typographyFor`, `appTypography`), `common/.../ui/theme/Theme.kt` (`SimpleXTheme`, `SimpleXThemeOverride`), `common/.../views/usersettings/Appearance.kt` (`InterfaceFontSection`), `common/.../views/chatlist/ChatPreviewView.kt`, `ContactRequestView.kt`, `ContactConnectionView.kt`, `common/.../platform/PlatformTextField.android.kt` (`interfaceTypeface`) | `common/src/desktopTest/kotlin/chat/simplex/app/InterfaceFontTest.kt` |
 +| PC51 | Chat History Export | [views/settings.md](views/settings.md), [README.md](README.md) | [spec/services/chat-export.md](../spec/services/chat-export.md) | `common/.../model/ChatExport.kt` (`ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate`), `common/.../views/chat/ChatHistoryExport.kt` (`loadFullChatHistory`, `buildChatExportFiles`), `common/.../views/usersettings/ChatExportView.kt` (the page), `common/.../platform/Files.kt` (`ExportDir`, `ExportDirLauncher`, `rememberExportDirLauncher`), `desktopMain`/`androidMain` `Files.*.kt` (folder writing), `common/.../views/usersettings/SettingsView.kt` (entry) | `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt` |
++| PC52 | Ripple / PanicKit Responder | [views/chat-list.md](views/chat-list.md) | [spec/services/panic-responder.md](../spec/services/panic-responder.md) | `android/.../PanicResponderActivity.kt` (CONNECT/DISCONNECT/TRIGGER), `common/.../views/helpers/DataDestruction.kt` (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`), `android/src/main/AndroidManifest.xml` (exported responder and queries) | N/A (client-only) |
  
  **Legend for abbreviated paths:**
 +
  - `common/.../` expands to `common/src/commonMain/kotlin/chat/simplex/common/`
  - `android/.../` expands to `android/src/main/java/chat/simplex/app/`
  - Haskell files are in `../../src/Simplex/Chat/` (relative to `apps/multiplatform/`)
-@@ -107,6 +127,7 @@ Key files that exist only on one platform, grouped by concern.
+@@ -107,6 +128,7 @@ Key files that exist only on one platform, grouped by concern.
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Videos.desktop.kt` | VLC-based video detection |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/VideoPlayer.desktop.kt` | VLC video player implementation |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Platform.desktop.kt` | Desktop platform detection (Linux/macOS/Windows) |
@@ -13611,10 +13928,10 @@ index 2caf213e0..1ded9739d 100644
 +strings in per-group classes; until then, an extensible lookup table loaded from a bundled per-language
 +resource would be the alternative, at the cost of hand-authored translations.
 diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
-index 90a2dadad..7031d0c13 100644
+index 90a2dadad..aa67f3182 100644
 --- a/apps/multiplatform/product/rules.md
 +++ b/apps/multiplatform/product/rules.md
-@@ -12,6 +12,23 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -12,6 +12,24 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  4. [File Transfer (RULE-14 through RULE-15)](#4-file-transfer)
  5. [Notification Delivery (RULE-16 through RULE-17)](#5-notification-delivery)
  6. [Call Integrity (RULE-18)](#6-call-integrity)
@@ -13635,10 +13952,11 @@ index 90a2dadad..7031d0c13 100644
 +21. [Destroy All Data (RULE-33)](#21-destroy-all-data)
 +22. [Interface Font (RULE-34)](#22-interface-font)
 +23. [Chat History Export (RULE-35)](#23-chat-history-export)
++24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
  
  ---
  
-@@ -251,3 +268,725 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -251,3 +269,758 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
  - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
  - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
@@ -14364,11 +14682,44 @@ index 90a2dadad..7031d0c13 100644
 +  `ExportDirLauncher`, `rememberExportDirLauncher`) and its `desktopMain`/`androidMain` actuals
 +- `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.kt` (entry)
 +- Test: `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt`
++
++---
++
++## 24. Ripple / PanicKit Responder
++
++### RULE-36: Only a Connected Trigger App Can Destroy Data, and It Destroys Immediately
++
++The Android app registers as a PanicKit responder so Ripple can wipe it in a panic situation:
++
++1. **The responder is a separate exported activity.** `PanicResponderActivity` declares the
++   `TRIGGER`, `CONNECT` and `DISCONNECT` filters with the `DEFAULT` category; it must not use
++   `singleTask`/`singleInstance`, because the connected trigger's package comes from
++   `getCallingActivity()`.
++2. **Only the connected trigger package may trigger.** `CONNECT` stores the calling package and
++   completes the PanicKit handshake (`DISCONNECT` to the old trigger, `CONNECT` to the new one) and
++   returns `RESULT_OK`; `DISCONNECT` clears it when sent by the same package. A `TRIGGER` is accepted
++   only when `panicTriggerAllowed(callingPackage, connectedPackage)` is true; any other sender is
++   ignored.
++3. **The trigger destroys immediately with no confirmation.** `destroyAllDataFromPanicSignal()`
++   waits for or initializes the chat controller when the trigger cold-started the process, then runs
++   the same shared destruction body as the toolbar button (RULE-33): core storage deletion plus local
++   file cleanup, both passcodes removed, state reset, back to onboarding. No dialog is shown.
++4. **A core failure cannot leave data behind.** If `deleteChatAsync()` throws, the local databases,
++   files and database key are still removed, then the remaining state is cleared.
++5. **Nothing new is exported.** The connected trigger package lives only in Android-private
++   `panic_responder` preferences; the core, protocol and `AppSettings` are unchanged.
++
++Enforcement:
++- `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`
++- `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt`
++  (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`)
++- `android/src/main/AndroidManifest.xml`
++- Test: `common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt`
 diff --git a/apps/multiplatform/product/views/chat-list.md b/apps/multiplatform/product/views/chat-list.md
-index a09994d1e..683c961c8 100644
+index a09994d1e..3b904d335 100644
 --- a/apps/multiplatform/product/views/chat-list.md
 +++ b/apps/multiplatform/product/views/chat-list.md
-@@ -33,11 +33,23 @@ Main screen of the SimpleX Chat Android and Desktop apps. Displays all conversat
+@@ -33,11 +33,29 @@ Main screen of the SimpleX Chat Android and Desktop apps. Displays all conversat
  | Active call indicator | Trailing (Desktop, one-hand UI) | `ActiveCallInteractiveArea` shown when a call is active |
  | Updating progress | Trailing | Shows progress circle/indicator during database updates |
  | Stopped indicator | Trailing | Red warning icon when chat engine is stopped |
@@ -14389,10 +14740,16 @@ index a09994d1e..683c961c8 100644
 +
 +The button is hidden while the app is starting, on the onboarding screens, and when the chat engine is stopped, because there is no profile to destroy in those states. If deleting fails, an error alert is shown and the app keeps running with its data.
 +
++The same destruction also runs without the confirmation when a connected PanicKit trigger app
++(Ripple) sends its `TRIGGER` signal: the Android responder `PanicResponderActivity` verifies the
++connected trigger package, then calls `destroyAllDataFromPanicSignal()` (RULE-36). The button is
++the only path that shows the confirmation dialog; the panic signal destroys immediately and the app
++returns to onboarding.
++
  ### Search Bar (`ChatListSearchBar`)
  
  | Element | Description |
-@@ -80,7 +92,7 @@ Each row rendered by `ChatPreviewView` inside `ChatListNavLinkView`:
+@@ -80,7 +98,7 @@ Each row rendered by `ChatPreviewView` inside `ChatListNavLinkView`:
  | Element | Description |
  |---|---|
  | Avatar | `ProfileImage` with overlay icons (inactive contact, left/removed group member) |
@@ -14401,7 +14758,7 @@ index a09994d1e..683c961c8 100644
  | Last message preview | Truncated text of most recent message; draft indicator with edit icon; attachment icons |
  | Timestamp | Relative time of last activity |
  | Unread badge | Numeric count badge; distinct styling for mentions |
-@@ -96,6 +108,35 @@ Chat types handled by `ChatListNavLinkView`:
+@@ -96,6 +114,35 @@ Chat types handled by `ChatListNavLinkView`:
  - `ChatInfo.ContactRequest` -- incoming contact request (tap shows accept/reject alert)
  - `ChatInfo.ContactConnection` -- pending connection (tap opens `ContactConnectionView`)
  
@@ -14770,10 +15127,10 @@ index 563fa09d5..f38f69e55 100644
 +| `ServersBackup.kt` | `views/usersettings/networkAndServers/ServersBackup.kt` (custom-server JSON backup and merge logic) |
 +| `PlatformTextField.desktop.kt` | `platform/PlatformTextField.desktop.kt` (Enter key handling for send / newline) |
 diff --git a/apps/multiplatform/spec/README.md b/apps/multiplatform/spec/README.md
-index b29a44075..1d31fca5d 100644
+index b29a44075..38bbeeefa 100644
 --- a/apps/multiplatform/spec/README.md
 +++ b/apps/multiplatform/spec/README.md
-@@ -91,9 +91,11 @@ Common Module (commonMain)
+@@ -91,9 +91,12 @@ Common Module (commonMain)
  | Chat View | [spec/client/chat-view.md](client/chat-view.md) | ChatView, ChatItemView, message rendering, item interactions, terminal layout (TerminalItemView) |
  | Chat List | [spec/client/chat-list.md](client/chat-list.md) | ChatListView, ChatPreviewView, filtering, search, tags |
  | Compose | [spec/client/compose.md](client/compose.md) | ComposeView, SendMsgView, ComposeState, attachments, mentions |
@@ -14782,15 +15139,16 @@ index b29a44075..1d31fca5d 100644
  | Calls | [spec/services/calls.md](services/calls.md) | WebRTC call lifecycle, signaling, platform-specific call views |
  | Files | [spec/services/files.md](services/files.md) | File transfer (SMP inline / XFTP), CryptoFile encryption, platform file paths |
 +| Chat export | [spec/services/chat-export.md](services/chat-export.md) | Chat history export to one TXT file per chat: filters, full-history pagination, file format and naming, platform folder writing |
++| Panic responder | [spec/services/panic-responder.md](services/panic-responder.md) | PanicKit (Ripple) responder: CONNECT/DISCONNECT handshake, connected-trigger check, immediate data destruction |
  | Notifications | [spec/services/notifications.md](services/notifications.md) | NtfManager, SimplexService, notification channels, background delivery |
  | Theme | [spec/services/theme.md](services/theme.md) | ThemeManager, color system, wallpapers, per-user overrides |
  
-@@ -104,7 +106,7 @@ Common Module (commonMain)
+@@ -104,7 +107,7 @@ Common Module (commonMain)
  | Category | Path | Topic |
  |---|---|---|
  | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
 -| Concepts | [product/concepts.md](../product/concepts.md) | 32 product concepts (PC1-PC32) mapped to docs + source |
-+| Concepts | [product/concepts.md](../product/concepts.md) | 51 product concepts (PC1-PC51) mapped to docs + source |
++| Concepts | [product/concepts.md](../product/concepts.md) | 52 product concepts (PC1-PC52) mapped to docs + source |
  | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
  | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
  | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |
@@ -14930,7 +15288,7 @@ index ec7cedb71..02d6f294e 100644
  | Command | Parameters | Description | Line |
  |---------|-----------|-------------|------|
 diff --git a/apps/multiplatform/spec/architecture.md b/apps/multiplatform/spec/architecture.md
-index e0d74bba2..efb1cee50 100644
+index e0d74bba2..aac690a59 100644
 --- a/apps/multiplatform/spec/architecture.md
 +++ b/apps/multiplatform/spec/architecture.md
 @@ -110,8 +110,23 @@ Build file: [`desktop/build.gradle.kts`](../desktop/build.gradle.kts)
@@ -14986,6 +15344,14 @@ index e0d74bba2..efb1cee50 100644
  
  ### PlatformInterface Callback Object
  
+@@ -430,6 +448,7 @@ var platform: PlatformInterface = object : PlatformInterface {}
+ | SimplexApp.kt | [`android/src/main/java/chat/simplex/app/SimplexApp.kt`](../android/src/main/java/chat/simplex/app/SimplexApp.kt) | Android Application class, lifecycle observer |
+ | MainActivity.kt | [`android/src/main/java/chat/simplex/app/MainActivity.kt`](../android/src/main/java/chat/simplex/app/MainActivity.kt) | Android main activity |
+ | SimplexService.kt | [`android/src/main/java/chat/simplex/app/SimplexService.kt`](../android/src/main/java/chat/simplex/app/SimplexService.kt) | Android foreground service |
++| PanicResponderActivity.kt | [`android/src/main/java/chat/simplex/app/PanicResponderActivity.kt`](../android/src/main/java/chat/simplex/app/PanicResponderActivity.kt) | Invisible PanicKit/Ripple responder activity (CONNECT/DISCONNECT/TRIGGER) |
+ | Main.kt | [`desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt`](../desktop/src/jvmMain/kotlin/chat/simplex/desktop/Main.kt) | Desktop `main()` |
+ | DesktopApp.kt | [`common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt`](../common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt) | `showApp()`, `SimplexWindowState` |
+ | SingleInstance.kt | [`common/src/desktopMain/kotlin/chat/simplex/common/SingleInstance.kt`](../common/src/desktopMain/kotlin/chat/simplex/common/SingleInstance.kt) | `acquireSingleInstance()`, `startShowFileWatcher()`, signal file hand-over |
 diff --git a/apps/multiplatform/spec/client/chat-list.md b/apps/multiplatform/spec/client/chat-list.md
 index e1b847af4..64c6f5da0 100644
 --- a/apps/multiplatform/spec/client/chat-list.md
@@ -15717,10 +16083,10 @@ index 000000000..89bd49a5c
 +| `views/usersettings/TranslationSettingsView.kt` | Chat-translation settings page |
 +| `model/SimpleXAPI.kt` | `AppPreferences.translationConfig` / `translationSecrets` / `translationSecretsIv` / `translationAutoTranslate` |
 diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
-index 8c5b474df..f1eb1e191 100644
+index 8c5b474df..dd99752fb 100644
 --- a/apps/multiplatform/spec/impact.md
 +++ b/apps/multiplatform/spec/impact.md
-@@ -42,6 +42,24 @@
+@@ -42,6 +42,26 @@
  | PC30 | Member Support Chat |
  | PC31 | Channels (Relays) |
  | PC32 | Terminal Chat Layout |
@@ -15742,10 +16108,12 @@ index 8c5b474df..f1eb1e191 100644
 +| PC48 | Desktop Storage Folders |
 +| PC49 | Destroy All Data |
 +| PC50 | Interface Font |
++| PC51 | Chat History Export |
++| PC52 | Ripple / PanicKit Responder |
  
  ---
  
-@@ -53,14 +71,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -53,14 +73,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15766,7 +16134,7 @@ index 8c5b474df..f1eb1e191 100644
  | `platform/NtfManager.kt` | PC18 | High | Notification manager expect declarations |
  | `platform/Notifications.kt` | PC18 | Medium | Notification channel and permission abstractions |
  | `platform/SimplexService.kt` | PC18 | Medium | Background service expect declarations |
-@@ -68,9 +86,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -68,9 +88,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.kt` | PC10, PC17 | Low | Video playback abstractions |
  | `platform/Cryptor.kt` | PC23 | Medium | Keystore encryption expect declarations |
  | `platform/Share.kt` | PC10, PC12 | Low | Share sheet abstractions |
@@ -15782,7 +16150,7 @@ index 8c5b474df..f1eb1e191 100644
  | `platform/Back.kt` | PC1 | Low | Back navigation handling |
  | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
  | `platform/ScrollableColumn.kt` | PC1 | Low | Scrollable list abstractions |
-@@ -83,42 +104,45 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -83,42 +106,45 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
  | `ui/theme/ThemeManager.kt` | PC24 | Medium | Theme resolution engine — all color and wallpaper logic |
@@ -15838,7 +16206,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/chat/ContactPreferences.kt` | PC2, PC8 | Medium | Per-contact feature preferences |
  | `views/chat/ChatItemInfoView.kt` | PC2, PC3 | Low | Message delivery detail |
  | `views/chat/ChatItemsLoader.kt` | PC2, PC3 | Medium | Pagination and message loading logic |
-@@ -135,10 +159,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -135,10 +161,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15852,7 +16220,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/chat/item/TerminalItemView.kt` | PC2, PC3, PC32 | Medium | Terminal layout rows, sender rows, time placement |
  | `views/chat/item/CIImageView.kt` | PC10 | Medium | Image message rendering |
  | `views/chat/item/CIVideoView.kt` | PC10 | Medium | Video message rendering |
-@@ -164,9 +188,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -164,9 +190,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15864,7 +16232,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/chat/group/ChannelRelaysView.kt` | PC31 | Medium | Channel relay list, add/remove entries |
  | `views/chat/group/AddGroupRelayView.kt` | PC31 | Low | Add relay sheet |
  | `views/chat/group/GroupProfileView.kt` | PC3, PC14 | Medium | Group profile editing |
-@@ -209,8 +233,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -209,8 +235,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15880,7 +16248,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
  | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
  | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
-@@ -228,12 +257,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -228,12 +259,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/usersettings/HelpView.kt` | — | Low | Help and support links |
  | `views/usersettings/MarkdownHelpView.kt` | PC4 | Low | Markdown formatting guide |
  | `views/usersettings/VersionInfoView.kt` | — | Low | Version display |
@@ -15898,7 +16266,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/usersettings/networkAndServers/ScanProtocolServer.kt` | PC25 | Low | QR scan for server address |
  
  ### 1.10 Views — Database & Migration
-@@ -274,14 +304,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -274,14 +306,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15906,7 +16274,7 @@ index 8c5b474df..f1eb1e191 100644
 -| `views/helpers/ModalView.kt` | PC1 through PC32 | Medium | Modal navigation stack |
 -| `views/helpers/Utils.kt` | PC1 through PC32 | Low | Shared formatting, clipboard, and utility functions |
 +| `views/helpers/AlertManager.kt` | PC1 through PC48 | Medium | Modal alert system used across all features |
-+| `views/helpers/DataDestruction.kt` | PC49 | High | Destroy-all-data confirmation and wipe: stops the engine, deletes storage and files through the core, clears both passcodes and returns to onboarding (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`) |
++| `views/helpers/DataDestruction.kt` | PC49, PC52 | High | Destroy-all-data confirmation and wipe: stops the engine, deletes storage and files through the core, clears both passcodes and returns to onboarding (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`, shared `destroyAllDataSuspend`); PanicKit trigger check and immediate wipe (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`) |
 +| `views/helpers/ModalView.kt` | PC1 through PC48 | Medium | Modal navigation stack |
 +| `views/helpers/Utils.kt` | PC1 through PC48 | Low | Shared formatting, clipboard, and utility functions |
  | `views/helpers/DatabaseUtils.kt` | PC23 | Medium | Keystore passphrase and database helpers |
@@ -15918,7 +16286,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/helpers/ThemeModeEditor.kt` | PC24, PC32 | Low | Theme mode toggle |
  | `views/helpers/ChooseAttachmentView.kt` | PC10 | Low | Attachment picker |
  | `views/helpers/GetImageView.kt` | PC10, PC19 | Low | Image capture and crop |
-@@ -293,7 +324,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -293,7 +326,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/helpers/AnimationUtils.kt` | PC24 | Low | Animation helpers |
  | `views/helpers/DefaultDialog.kt` | — | Low | Dialog composable primitives |
  | `views/helpers/DefaultDropdownMenu.kt` | — | Low | Dropdown menu composable |
@@ -15928,7 +16296,7 @@ index 8c5b474df..f1eb1e191 100644
  | `views/helpers/SimpleButton.kt` | — | Low | Button composable |
  | `views/helpers/DefaultTopAppBar.kt` | — | Low | App bar composable |
  | `views/helpers/DefaultBasicTextField.kt` | PC4 | Low | Text field composable |
-@@ -319,6 +351,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -319,6 +353,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/WelcomeView.kt` | PC1 | Low | Empty-state welcome |
  | `views/Preview.kt` | — | Low | Compose preview utilities |
  
@@ -15948,7 +16316,7 @@ index 8c5b474df..f1eb1e191 100644
  ---
  
  ## 2. Android Sources
-@@ -329,8 +374,8 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+@@ -329,8 +376,9 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15956,10 +16324,11 @@ index 8c5b474df..f1eb1e191 100644
 -| `MainActivity.kt` | PC1 through PC32 | High | Single-activity host — intent handling, lifecycle, deep links |
 +| `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
 +| `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
++| `PanicResponderActivity.kt` | PC52 | High | Exported invisible PanicKit/Ripple responder: CONNECT/DISCONNECT handshake and trigger-gated destruction |
  | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
  | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
  | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
-@@ -344,16 +389,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+@@ -344,16 +392,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15980,7 +16349,7 @@ index 8c5b474df..f1eb1e191 100644
  | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
  | `platform/UI.android.kt` | PC24 | Low | Android density and locale |
  | `platform/ScrollableColumn.android.kt` | PC1 | Low | Android lazy list actual implementation |
-@@ -411,7 +457,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+@@ -411,7 +460,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -15989,7 +16358,7 @@ index 8c5b474df..f1eb1e191 100644
  
  ### 3.2 Desktop Platform Implementations (desktopMain)
  
-@@ -426,7 +472,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -426,7 +475,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
  | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
  | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
@@ -15998,7 +16367,7 @@ index 8c5b474df..f1eb1e191 100644
  | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
  | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
  | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
-@@ -434,10 +480,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -434,10 +483,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.desktop.kt` | PC10 | Low | Desktop VLC-based video player |
  | `platform/Videos.desktop.kt` | PC10 | Low | Desktop video utilities |
  | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
@@ -16012,7 +16381,7 @@ index 8c5b474df..f1eb1e191 100644
  | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |
  | `platform/UI.desktop.kt` | PC24 | Low | Desktop density and locale |
  | `platform/ScrollableColumn.desktop.kt` | PC1 | Low | Desktop lazy list |
-@@ -490,13 +537,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -490,13 +540,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16033,7 +16402,7 @@ index 8c5b474df..f1eb1e191 100644
  | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
  | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
  | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
-@@ -506,8 +553,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -506,8 +556,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
  | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
  | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
@@ -16044,7 +16413,7 @@ index 8c5b474df..f1eb1e191 100644
  | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
  | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
  | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
-@@ -536,11 +583,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -536,11 +586,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
  | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
  | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
@@ -16243,6 +16612,87 @@ index 68550ca01..ce7398d6d 100644
  ### Helper functions (common)
  
  | Function | Line | Description |
+diff --git a/apps/multiplatform/spec/services/panic-responder.md b/apps/multiplatform/spec/services/panic-responder.md
+new file mode 100644
+index 000000000..f754d6d87
+--- /dev/null
++++ b/apps/multiplatform/spec/services/panic-responder.md
+@@ -0,0 +1,75 @@
++# PanicKit (Ripple) Responder
++
++## Overview
++
++On Android, SimpleX Chat registers as a [PanicKit](https://github.com/guardianproject/PanicKit)
++responder so a trigger app such as Ripple can wipe all local data in a panic situation. The responder
++is an exported, invisible `Activity` (`PanicResponderActivity`) declared in the Android manifest
++with intent filters for the three PanicKit actions:
++
++| Action | Meaning |
++|---|---|
++| `info.guardianproject.panic.action.CONNECT` | Bind the calling trigger app to this responder |
++| `info.guardianproject.panic.action.DISCONNECT` | Remove the connected trigger app |
++| `info.guardianproject.panic.action.TRIGGER` | Wipe all local data (only from the connected trigger app) |
++
++`MainActivity` is `singleTask`, which prevents an activity from learning the package of its caller;
++the responder is therefore a separate activity whose default `standard` launch mode keeps
++`getCallingActivity()` available.
++
++## Connection
++
++The connected trigger package is kept in the Android-private preferences `panic_responder` under
++`trigger_package`. It is not part of `AppPreferences`/`AppSettings`.
++
++- On `CONNECT`, the calling package (`callingActivity?.packageName`) is required. The responder stores
++  it, returns `RESULT_OK`, and performs the PanicKit handshake: `DISCONNECT` to the previously stored
++  trigger and `CONNECT` back to the new trigger, so the trigger app also records this responder as
++  connected. Ripple's `onActivityResult` expects `RESULT_OK`.
++- On `DISCONNECT`, the stored package is cleared only when the sender matches it.
++- Resolution of the trigger app's `CONNECT`/`DISCONNECT` activities uses `<queries>` in the manifest
++  (`info.guardianproject.panic.action.CONNECT` and `...DISCONNECT`).
++
++<a id="triggerCheck"></a>
++## Trigger check
++
++`panicTriggerAllowed(callingPackage, connectedPackage)` in `DataDestruction.kt` is the pure check:
++the caller package must be non-empty and equal to the connected package. A `TRIGGER` from any other
++app (or when no trigger app is connected) is ignored and the activity finishes without touching
++data. This mirrors PanicKit's rule that only connected trigger apps may request a destructive
++response. As with PanicKit itself, the check is by package name (no signing-certificate pinning).
++
++<a id="destruction"></a>
++## Destruction
++
++A valid trigger calls `destroyAllDataFromPanicSignal()` in `DataDestruction.kt`. It uses the same
++destruction body as the home toolbar button (after that button's confirmation), with no dialog and
++no delay:
++
++1. Wait for `ctrlInitInProgress`; if the trigger cold-started the process and the controller is not
++   initialized (`getChatCtrl() == -1L` or `chatDbStatus == null`), start `initChatController()` and
++   wait for it.
++2. Stop the chat engine if running, then call `deleteChatAsync()` (core `apiDeleteStorage` plus
++   local cleanup). If the core call throws, the local databases/files and database key are still
++   removed so a broken core cannot leave data behind.
++3. Remove both passcodes (`ksAppPassword`, `ksSelfDestructPassword`), reset `selfDestruct`,
++   `selfDestructDisplayName`, `performLA` and `chatStopped`, clear the current user/profile state,
++   set `onboardingStage = Step1_SimpleXInfo`, close modals and alerts, and call
++   `reinitChatController()`.
++
++The activity uses a translucent no-title theme and stays alive until the wipe completes, then
++finishes. Its `result` is `RESULT_OK`. Errors are logged; the toolbar button's error alert remains
++the only UI feedback.
++
++## Tests
++
++`common/src/commonTest/kotlin/chat/simplex/app/PanicResponderTest.kt` covers `panicTriggerAllowed`
++(connected package accepted; other package, no connected package and empty/null caller rejected).
++
++## Source Files
++
++| File | Purpose |
++|---|---|
++| `android/src/main/java/chat/simplex/app/PanicResponderActivity.kt` | Manifest-declared responder activity: connection handshake and trigger handling |
++| `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DataDestruction.kt` | `panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, shared `destroyAllDataSuspend` |
++| `android/src/main/AndroidManifest.xml` | Responder declaration, intent filters, `<queries>` |
 diff --git a/apps/multiplatform/spec/services/theme.md b/apps/multiplatform/spec/services/theme.md
 index c22303228..fabc3f89b 100644
 --- a/apps/multiplatform/spec/services/theme.md

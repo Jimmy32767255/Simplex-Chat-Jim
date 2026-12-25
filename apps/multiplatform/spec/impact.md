@@ -60,6 +60,8 @@
 | PC48 | Desktop Storage Folders |
 | PC49 | Destroy All Data |
 | PC50 | Interface Font |
+| PC51 | Chat History Export |
+| PC52 | Ripple / PanicKit Responder |
 
 ---
 
@@ -305,7 +307,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
 | `views/helpers/AlertManager.kt` | PC1 through PC48 | Medium | Modal alert system used across all features |
-| `views/helpers/DataDestruction.kt` | PC49 | High | Destroy-all-data confirmation and wipe: stops the engine, deletes storage and files through the core, clears both passcodes and returns to onboarding (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`) |
+| `views/helpers/DataDestruction.kt` | PC49, PC52 | High | Destroy-all-data confirmation and wipe: stops the engine, deletes storage and files through the core, clears both passcodes and returns to onboarding (`canDestroyData`, `destroyDataAvailable`, `showDestroyAllDataAlert`, `destroyAllData`, shared `destroyAllDataSuspend`); PanicKit trigger check and immediate wipe (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`) |
 | `views/helpers/ModalView.kt` | PC1 through PC48 | Medium | Modal navigation stack |
 | `views/helpers/Utils.kt` | PC1 through PC48 | Low | Shared formatting, clipboard, and utility functions |
 | `views/helpers/DatabaseUtils.kt` | PC23 | Medium | Keystore passphrase and database helpers |
@@ -376,6 +378,7 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
 |-------------|--------------------------|------------|-------|
 | `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
 | `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
+| `PanicResponderActivity.kt` | PC52 | High | Exported invisible PanicKit/Ripple responder: CONNECT/DISCONNECT handshake and trigger-gated destruction |
 | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
 | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
 | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |

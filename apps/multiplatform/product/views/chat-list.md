@@ -50,6 +50,12 @@ A red delete-forever button at the trailing edge of the toolbar deletes everythi
 
 The button is hidden while the app is starting, on the onboarding screens, and when the chat engine is stopped, because there is no profile to destroy in those states. If deleting fails, an error alert is shown and the app keeps running with its data.
 
+The same destruction also runs without the confirmation when a connected PanicKit trigger app
+(Ripple) sends its `TRIGGER` signal: the Android responder `PanicResponderActivity` verifies the
+connected trigger package, then calls `destroyAllDataFromPanicSignal()` (RULE-36). The button is
+the only path that shows the confirmation dialog; the panic signal destroys immediately and the app
+returns to onboarding.
+
 ### Search Bar (`ChatListSearchBar`)
 
 | Element | Description |
