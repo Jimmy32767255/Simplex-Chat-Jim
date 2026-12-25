@@ -31,6 +31,7 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 23. [Chat History Export (RULE-35)](#23-chat-history-export)
 24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
 25. [Material You (RULE-37)](#25-material-you)
+26. [Hide From Task Switcher (RULE-38)](#26-hide-from-task-switcher)
 
 ---
 
@@ -1061,3 +1062,35 @@ Enforcement:
 - `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
   (`AppPreferences.materialYou`)
 - Test: `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`
+
+---
+
+## 26. Hide From Task Switcher
+
+### RULE-38: Hiding the Task Removes the Recents Entry and Its Preview
+
+Settings -> Your privacy -> Device offers "Don't show in task switcher":
+
+1. **The switch is Android-only and off by default.** `privacyHideFromRecents`
+   (`"PrivacyHideFromRecents"`) defaults to `false`, lives in the Android `PrivacyDeviceSection`,
+   and carries the requested explanation as its footer.
+2. **On means the task is excluded from Recents.** `applyHideFromRecents(activity, true)` calls
+   `setExcludeFromRecents(true)` on the activity's own task and, on Android 13+, calls
+   `setRecentsScreenshotEnabled(false)` as well, so the last frame is not left as a preview when
+   "Protect app screen" is off.
+3. **The state follows the preference everywhere.** `MainActivity` applies it on create and resume;
+   toggling the switch applies it to the current task immediately; turning it off restores the
+   normal task entry.
+4. **It stays independent from screenshot protection.** Enabling or disabling this switch never
+   changes `FLAG_SECURE`/`privacyProtectScreen`.
+5. **It is a client preference.** `AppSettings.privacyHideFromRecents` exports it when changed and
+   imports it back; the core, protocol and storage format are unchanged.
+
+Enforcement:
+- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
+  (`privacyHideFromRecents`, `AppSettings.privacyHideFromRecents`)
+- `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`
+  (`applyHideFromRecents`)
+- `android/src/main/java/chat/simplex/app/MainActivity.kt`
+- `common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt`
+- Test: `common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`

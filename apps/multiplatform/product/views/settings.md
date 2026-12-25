@@ -128,6 +128,8 @@ Organized in sections:
 | Setting | Description |
 |---|---|
 | SimpleX Lock | `SimplexLockView` -- app lock with system auth or passcode (`LAMode.SYSTEM` / `LAMode.PASSCODE`) |
+| Protect app screen | `privacyProtectScreen` -- Android `FLAG_SECURE`, blocks screenshots and screen recording (RULE-05) |
+| Don't show in task switcher | `privacyHideFromRecents` -- Android only: excludes the current task from the task switcher and disables the Recents screenshot on Android 13+, so the last frame is not left as a preview and the app is harder to discover; the footer explains this and both live under Privacy -> Device (RULE-38) |
 
 **Chats Section**:
 

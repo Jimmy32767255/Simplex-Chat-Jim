@@ -53,6 +53,7 @@ class MainActivity: FragmentActivity() {
         WindowManager.LayoutParams.FLAG_SECURE
       )
     }
+    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
     enableEdgeToEdge()
     setContent {
       AppScreen()
@@ -69,6 +70,7 @@ class MainActivity: FragmentActivity() {
 
   override fun onResume() {
     super.onResume()
+    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
     AppLock.recheckAuthState()
   }
 

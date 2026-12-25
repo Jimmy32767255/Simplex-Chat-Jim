@@ -180,10 +180,10 @@ index 7d312cf5a..73281ccc2 100644
  
 diff --git a/TODO.md b/TODO.md
 new file mode 100644
-index 000000000..8d7b84729
+index 000000000..d15958db0
 --- /dev/null
 +++ b/TODO.md
-@@ -0,0 +1,447 @@
+@@ -0,0 +1,454 @@
 +# 我给 SimpleX 的建议/想要的功能：
 +
 +目前所有更改以 7.1.10 为基础版本（2026-12-19 由 7.1.9 变基到官方最新正式版 v7.1.10；2026-12-16 由 7.1.7 变基到 v7.1.9；2026-12-07 由 7.1.6 变基到 v7.1.7；2026-12-02 由 7.1.4 变基到 v7.1.6；2026-11-16 由 7.1.2 变基到 v7.1.4；更早的 2026-11-09 由 7.0.4 变基到 7.1.2。旧条目里写的「基于 7.0.4」「基于 7.1.2」「基于 7.1.4」指当时实现的基线），改完一个就在这个文档的对应条目下面新增详细说明，并且将更改存储为差异补丁文件（diff），在进行更改时，应尽量考虑可移植/可升级性，为以后适配官方更高版本做准备。
@@ -386,6 +386,13 @@ index 000000000..8d7b84729
 +  - 改动文件：新增 `apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.kt`、`common/src/androidMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.android.kt`、`common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt`、`common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`；修改 `.../model/SimpleXAPI.kt`、`.../ui/theme/ThemeManager.kt`、`.../ui/theme/Theme.kt`、`.../views/usersettings/Appearance.kt`、`moko-resources/{base,zh-rCN}/strings.xml`。
 +  - 文档：新增 `plans/2026-12-25-material-you.md`；更新 `spec/services/theme.md`（Material You 小节与源文件表）、`spec/state.md`（`materialYou`）、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC53）、`product/rules.md`（RULE-37）、`product/views/settings.md`、`product/README.md`。
 +  - 测试：新增 `MaterialYouTest`（3 个用例：浅/深色角色与气泡色、表面来自中性变体调色板、引用色由气泡派生且不相同）；`:common:desktopTest` 与桌面/安卓编译通过。
++
++- [x] 设置 -> 你的隐私设置 -> 设备里新增“不在任务切换器中显示”开关及说明
++  - **已实现（基于 7.1.10）**：Android 隐私设置的「设备」区块在「保护应用程序屏幕」下方新增「不在任务切换器中显示」开关（仅 Android 显示），下方放置用户提供的完整说明文字；开关对应偏好 `AppPreferences.privacyHideFromRecents`（键名 `PrivacyHideFromRecents`，默认关闭），并纳入 `AppSettings` 导出/导入（仅在值与默认不同时导出）。
++  - 开关开启时通过 `applyHideFromRecents` 找到当前 Activity 的任务并调用 `ActivityManager.AppTask.setExcludeFromRecents(true)`，使应用不出现在任务切换器中；Android 13+ 同时调用 `Activity.setRecentsScreenshotEnabled(false)` 关闭最近任务预览图。`MainActivity` 在 `onCreate` 与 `onResume` 都按偏好应用，设置里切换时立即生效，关闭后恢复正常任务条目。它与「保护应用程序屏幕」(`FLAG_SECURE`) 相互独立，不改核心与协议。
++  - 改动文件：新增 `apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`；修改 `.../model/SimpleXAPI.kt`、`apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt`、`.../views/usersettings/PrivacySettings.android.kt`、`moko-resources/{base,zh-rCN}/strings.xml`。
++  - 文档：新增 `spec/client/privacy.md`、`plans/2026-12-25-hide-from-recents.md`；更新 `spec/README.md`、`spec/state.md`、`spec/impact.md`、`product/concepts.md`（PC54）、`product/rules.md`（RULE-38）、`product/README.md`、`product/views/settings.md`。
++  - 测试：新增 `HideFromRecentsTest`（默认关闭、仅在不同于默认值时导出）；`HideFromRecentsTest` 通过，桌面与安卓编译通过。
 +
 +- [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
 +  - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
@@ -1889,6 +1896,26 @@ index 1cce1126a..8a7c01a75 100644
      <activity-alias
          android:name=".MainActivity_default"
          android:exported="true"
+diff --git a/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt b/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
+index d1022818a..ee06cbde1 100644
+--- a/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
++++ b/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
+@@ -53,6 +53,7 @@ class MainActivity: FragmentActivity() {
+         WindowManager.LayoutParams.FLAG_SECURE
+       )
+     }
++    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
+     enableEdgeToEdge()
+     setContent {
+       AppScreen()
+@@ -69,6 +70,7 @@ class MainActivity: FragmentActivity() {
+ 
+   override fun onResume() {
+     super.onResume()
++    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
+     AppLock.recheckAuthState()
+   }
+ 
 diff --git a/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt b/apps/multiplatform/android/src/main/java/chat/simplex/app/PanicResponderActivity.kt
 new file mode 100644
 index 000000000..685b28448
@@ -2265,6 +2292,32 @@ index 71d7ff3cb..9392647fc 100644
 +    }
 +  }
 +}
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt
+new file mode 100644
+index 000000000..ba40e0078
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt
+@@ -0,0 +1,20 @@
++package chat.simplex.common.platform
++
++import android.app.Activity
++import android.app.ActivityManager
++import android.content.Context
++import android.os.Build
++
++/**
++ * Applies the "Don't show in task switcher" privacy setting to this activity's task: the task is
++ * removed from the Recents list, and on Android 13+ its Recents screenshot is disabled as well.
++ * Spec: spec/client/privacy.md#hide-from-recents
++ */
++fun applyHideFromRecents(activity: Activity, hide: Boolean) {
++  val activityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
++  val task = activityManager.appTasks.firstOrNull { it.taskInfo.taskId == activity.taskId }
++  task?.setExcludeFromRecents(hide)
++  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++    activity.setRecentsScreenshotEnabled(!hide)
++  }
++}
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/TimeFormat.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/TimeFormat.android.kt
 new file mode 100644
 index 000000000..abbc24702
@@ -2443,6 +2496,61 @@ index e5ae2b8a9..a8e00b6fd 100644
      SectionDividerSpaced()
      FontScaleSection()
  
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
+index 230dee885..4e8bba2ae 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
+@@ -1,11 +1,14 @@
+ package chat.simplex.common.views.usersettings
+ 
+ import SectionView
++import SectionTextFooter
+ import android.view.WindowManager
+ import androidx.compose.runtime.Composable
++import androidx.compose.foundation.layout.Column
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.fragment.app.FragmentActivity
+ import chat.simplex.common.model.ChatModel
++import chat.simplex.common.platform.applyHideFromRecents
+ import chat.simplex.res.*
+ import dev.icerock.moko.resources.compose.painterResource
+ import dev.icerock.moko.resources.compose.stringResource
+@@ -15,18 +18,24 @@ actual fun PrivacyDeviceSection(
+   showSettingsModal: (@Composable (ChatModel) -> Unit) -> (() -> Unit),
+   setPerformLA: (Boolean) -> Unit,
+ ) {
+-  SectionView(stringResource(MR.strings.settings_section_title_device)) {
+-    ChatLockItem(showSettingsModal, setPerformLA)
+-    val context = LocalContext.current
+-    SettingsPreferenceItem(painterResource(MR.images.ic_visibility_off), stringResource(MR.strings.protect_app_screen), ChatModel.controller.appPrefs.privacyProtectScreen) { on ->
+-      if (on) {
+-        (context as? FragmentActivity)?.window?.setFlags(
+-          WindowManager.LayoutParams.FLAG_SECURE,
+-          WindowManager.LayoutParams.FLAG_SECURE
+-        )
+-      } else {
+-        (context as? FragmentActivity)?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
++  Column {
++    SectionView(stringResource(MR.strings.settings_section_title_device)) {
++      ChatLockItem(showSettingsModal, setPerformLA)
++      val context = LocalContext.current
++      SettingsPreferenceItem(painterResource(MR.images.ic_visibility_off), stringResource(MR.strings.protect_app_screen), ChatModel.controller.appPrefs.privacyProtectScreen) { on ->
++        if (on) {
++          (context as? FragmentActivity)?.window?.setFlags(
++            WindowManager.LayoutParams.FLAG_SECURE,
++            WindowManager.LayoutParams.FLAG_SECURE
++          )
++        } else {
++          (context as? FragmentActivity)?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
++        }
++      }
++      SettingsPreferenceItem(painterResource(MR.images.ic_task), stringResource(MR.strings.hide_from_recents), ChatModel.controller.appPrefs.privacyHideFromRecents) { on ->
++        (context as? FragmentActivity)?.let { applyHideFromRecents(it, on) }
+       }
+     }
++    SectionTextFooter(stringResource(MR.strings.hide_from_recents_footer))
+   }
+ }
 diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt
 index 4da9bf03b..64679f6c2 100644
 --- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/SettingsView.android.kt
@@ -3093,7 +3201,7 @@ index 424448972..2d3cd86e4 100644
  sealed class CIStatus {
    @Serializable @SerialName("sndNew") class SndNew: CIStatus()
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
-index 46378e0e6..b6db1073c 100644
+index 46378e0e6..1180eb194 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 +++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
 @@ -41,6 +41,9 @@ import chat.simplex.common.views.onboarding.OnboardingStage
@@ -3203,7 +3311,17 @@ index 46378e0e6..b6db1073c 100644
    val notificationPreviewMode = mkStrPreference(SHARED_PREFS_NOTIFICATION_PREVIEW_MODE, NotificationPreviewMode.default.name)
    val canAskToEnableNotifications = mkBoolPreference(SHARED_PREFS_CAN_ASK_TO_ENABLE_NOTIFICATIONS, true)
    val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
-@@ -250,11 +336,25 @@ class AppPreferences {
+@@ -126,6 +212,9 @@ class AppPreferences {
+   val laNoticeShown = mkBoolPreference(SHARED_PREFS_LA_NOTICE_SHOWN, false)
+   val webrtcIceServers = mkStrPreference(SHARED_PREFS_WEBRTC_ICE_SERVERS, null)
+   val privacyProtectScreen = mkBoolPreference(SHARED_PREFS_PRIVACY_PROTECT_SCREEN, true)
++  // Hide the current task from the Android task switcher (and its screenshot on Android 13+).
++  // Spec: spec/client/privacy.md#hide-from-recents
++  val privacyHideFromRecents = mkBoolPreference(SHARED_PREFS_PRIVACY_HIDE_FROM_RECENTS, false)
+   val privacyAcceptImages = mkBoolPreference(SHARED_PREFS_PRIVACY_ACCEPT_IMAGES, true)
+   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
+   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
+@@ -250,11 +339,25 @@ class AppPreferences {
      jsonCoerceInputValues.decodeFromString(MapSerializer(String.serializer(), ThemeOverrides.serializer()), it)
    }, settingsThemes)
    val themeOverrides = mkThemeOverridesPreference()
@@ -3229,7 +3347,7 @@ index 46378e0e6..b6db1073c 100644
    val inAppBarsDefaultAlpha = if (deviceSupportsBlur) 0.875f else 0.975f
    val inAppBarsAlpha = mkFloatPreference(SHARED_PREFS_IN_APP_BARS_ALPHA, inAppBarsDefaultAlpha)
  
-@@ -270,6 +370,10 @@ class AppPreferences {
+@@ -270,6 +373,10 @@ class AppPreferences {
  
    val desktopWindowState = mkStrPreference(SHARED_PREFS_DESKTOP_WINDOW_STATE, null)
  
@@ -3240,7 +3358,7 @@ index 46378e0e6..b6db1073c 100644
    val showDeleteConversationNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE, true)
    val showDeleteContactNotice = mkBoolPreference(SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE, true)
    val showSentViaProxy = mkBoolPreference(SHARED_PREFS_SHOW_SENT_VIA_RPOXY, false)
-@@ -285,6 +389,36 @@ class AppPreferences {
+@@ -285,6 +392,36 @@ class AppPreferences {
      set = fun(value: ChatLayoutMode) = settings.putString(SHARED_PREFS_CHAT_LAYOUT, value.text)
    )
  
@@ -3277,7 +3395,15 @@ index 46378e0e6..b6db1073c 100644
    val hintPreferences: List<HintPref> = listOf(
      hintPref(laNoticeShown, false),
      hintPref(oneHandUICardShown, false),
-@@ -507,6 +641,17 @@ class AppPreferences {
+@@ -419,6 +556,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_LA_NOTICE_SHOWN = "LANoticeShown"
+     private const val SHARED_PREFS_WEBRTC_ICE_SERVERS = "WebrtcICEServers"
+     private const val SHARED_PREFS_PRIVACY_PROTECT_SCREEN = "PrivacyProtectScreen"
++    private const val SHARED_PREFS_PRIVACY_HIDE_FROM_RECENTS = "PrivacyHideFromRecents"
+     private const val SHARED_PREFS_PRIVACY_ACCEPT_IMAGES = "PrivacyAcceptImages"
+     private const val SHARED_PREFS_PRIVACY_TRANSFER_IMAGES_INLINE = "PrivacyTransferImagesInline"
+     private const val SHARED_PREFS_PRIVACY_LINK_PREVIEWS = "PrivacyLinkPreviews"
+@@ -507,6 +645,17 @@ class AppPreferences {
      private const val SHARED_PREFS_ONE_HAND_UI = "OneHandUI"
      private const val SHARED_PREFS_CHAT_BOTTOM_BAR = "ChatBottomBar"
      private const val SHARED_PREFS_CHAT_LAYOUT = "ChatLayout"
@@ -3295,7 +3421,7 @@ index 46378e0e6..b6db1073c 100644
      private const val SHARED_PREFS_SELF_DESTRUCT = "LocalAuthenticationSelfDestruct"
      private const val SHARED_PREFS_SELF_DESTRUCT_DISPLAY_NAME = "LocalAuthenticationSelfDestructDisplayName"
      private const val SHARED_PREFS_PQ_EXPERIMENTAL_ENABLED = "PQExperimentalEnabled" // no longer used
-@@ -519,6 +664,8 @@ class AppPreferences {
+@@ -519,6 +668,8 @@ class AppPreferences {
      private const val SHARED_PREFS_CHAT_ITEM_TAIL = "ChatItemTail"
      private const val SHARED_PREFS_FONT_SCALE = "FontScale"
      private const val SHARED_PREFS_DENSITY_SCALE = "DensityScale"
@@ -3304,7 +3430,7 @@ index 46378e0e6..b6db1073c 100644
      private const val SHARED_PREFS_IN_APP_BARS_ALPHA = "InAppBarsAlpha"
      private const val SHARED_PREFS_WHATS_NEW_VERSION = "WhatsNewVersion"
      private const val SHARED_PREFS_LAST_MIGRATED_VERSION_CODE = "LastMigratedVersionCode"
-@@ -529,7 +676,12 @@ class AppPreferences {
+@@ -529,7 +680,12 @@ class AppPreferences {
      private const val SHARED_PREFS_CONNECT_REMOTE_VIA_MULTICAST_AUTO = "ConnectRemoteViaMulticastAuto"
      private const val SHARED_PREFS_OFFER_REMOTE_MULTICAST = "OfferRemoteMulticast"
      private const val SHARED_PREFS_DESKTOP_WINDOW_STATE = "DesktopWindowState"
@@ -3317,7 +3443,7 @@ index 46378e0e6..b6db1073c 100644
      private const val SHARED_PREFS_SHOW_DELETE_CONVERSATION_NOTICE = "showDeleteConversationNotice"
      private const val SHARED_PREFS_SHOW_DELETE_CONTACT_NOTICE = "showDeleteContactNotice"
      private const val SHARED_PREFS_SHOW_SENT_VIA_RPOXY = "showSentViaProxy"
-@@ -3066,6 +3218,7 @@ object ChatController {
+@@ -3066,6 +3222,7 @@ object ChatController {
          if (active(r.user)) {
            withContext(Dispatchers.Main) {
              chatModel.chatsContext.upsertGroupMember(rhId, r.groupInfo, r.toMember)
@@ -3325,7 +3451,7 @@ index 46378e0e6..b6db1073c 100644
            }
            withContext(Dispatchers.Main) {
              chatModel.secondaryChatsContext.value?.upsertGroupMember(rhId, r.groupInfo, r.toMember)
-@@ -3074,8 +3227,11 @@ object ChatController {
+@@ -3074,8 +3231,11 @@ object ChatController {
        }
        is CR.SubscriptionStatusEvt -> {
          val chatAgentConnId = chatModel.chatAgentConnId.value
@@ -3339,7 +3465,7 @@ index 46378e0e6..b6db1073c 100644
              chatModel.chatSubStatus.value = r.subscriptionStatus
            }
          }
-@@ -5136,6 +5292,24 @@ data class GroupShortLinkInfo(
+@@ -5136,6 +5296,24 @@ data class GroupShortLinkInfo(
    val publicGroupId: String? = null
  )
  
@@ -3364,6 +3490,46 @@ index 46378e0e6..b6db1073c 100644
  @Serializable
  data class UserServer(
    val remoteHostId: Long?,
+@@ -8779,6 +8957,7 @@ data class AppSettings(
+   var privacyShowChatPreviews: Boolean? = null,
+   var privacySaveLastDraft: Boolean? = null,
+   var privacyProtectScreen: Boolean? = null,
++  var privacyHideFromRecents: Boolean? = null,
+   var privacyMediaBlurRadius: Int? = null,
+   var notificationMode: AppSettingsNotificationMode? = null,
+   var notificationPreviewMode: AppSettingsNotificationPreviewMode? = null,
+@@ -8817,6 +8996,7 @@ data class AppSettings(
+     if (privacyShowChatPreviews != def.privacyShowChatPreviews) { empty.privacyShowChatPreviews = privacyShowChatPreviews }
+     if (privacySaveLastDraft != def.privacySaveLastDraft) { empty.privacySaveLastDraft = privacySaveLastDraft }
+     if (privacyProtectScreen != def.privacyProtectScreen) { empty.privacyProtectScreen = privacyProtectScreen }
++    if (privacyHideFromRecents != def.privacyHideFromRecents) { empty.privacyHideFromRecents = privacyHideFromRecents }
+     if (privacyMediaBlurRadius != def.privacyMediaBlurRadius) { empty.privacyMediaBlurRadius = privacyMediaBlurRadius }
+     if (notificationMode != def.notificationMode) { empty.notificationMode = notificationMode }
+     if (notificationPreviewMode != def.notificationPreviewMode) { empty.notificationPreviewMode = notificationPreviewMode }
+@@ -8866,6 +9046,7 @@ data class AppSettings(
+     privacyShowChatPreviews?.let { def.privacyShowChatPreviews.set(it) }
+     privacySaveLastDraft?.let { def.privacySaveLastDraft.set(it) }
+     privacyProtectScreen?.let { def.privacyProtectScreen.set(it) }
++    privacyHideFromRecents?.let { def.privacyHideFromRecents.set(it) }
+     privacyMediaBlurRadius?.let { def.privacyMediaBlurRadius.set(it) }
+     notificationMode?.let { def.notificationsMode.set(it.toNotificationsMode()) }
+     notificationPreviewMode?.let { def.notificationPreviewMode.set(it.toNotificationPreviewMode().name) }
+@@ -8905,6 +9086,7 @@ data class AppSettings(
+         privacyShowChatPreviews = true,
+         privacySaveLastDraft = true,
+         privacyProtectScreen = false,
++        privacyHideFromRecents = false,
+         privacyMediaBlurRadius = 0,
+         notificationMode = AppSettingsNotificationMode.INSTANT,
+         notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
+@@ -8945,6 +9127,7 @@ data class AppSettings(
+           privacyShowChatPreviews = def.privacyShowChatPreviews.get(),
+           privacySaveLastDraft = def.privacySaveLastDraft.get(),
+           privacyProtectScreen = def.privacyProtectScreen.get(),
++          privacyHideFromRecents = def.privacyHideFromRecents.get(),
+           privacyMediaBlurRadius = def.privacyMediaBlurRadius.get(),
+           notificationMode = AppSettingsNotificationMode.from(def.notificationsMode.get()),
+           notificationPreviewMode = AppSettingsNotificationPreviewMode.from(NotificationPreviewMode.valueOf(def.notificationPreviewMode.get()!!)),
 diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt
 index 1da9d8ff4..b9495fde0 100644
 --- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/platform/AppCommon.kt
@@ -8658,7 +8824,7 @@ index 000000000..073e91300
 +  return metadata
 +}
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
-index 82d17d0ae..c7e4e0e30 100644
+index 82d17d0ae..234b2d1f7 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
 @@ -393,6 +393,12 @@
@@ -8758,7 +8924,16 @@ index 82d17d0ae..c7e4e0e30 100644
    <string name="app_version_title">App version</string>
    <string name="app_version_name">App version: v%s</string>
    <string name="app_version_code">App build: %s</string>
-@@ -1635,6 +1682,11 @@
+@@ -1486,6 +1533,8 @@
+   <string name="privacy_and_security">Privacy &amp; security</string>
+   <string name="your_privacy">Your privacy</string>
+   <string name="protect_app_screen">Protect app screen</string>
++  <string name="hide_from_recents">Don\'t show in task switcher</string>
++  <string name="hide_from_recents_footer">When "Protect app screen" is off, switching the app to the background leaves its preview at the last frame, which can leak information. This option fixes that and also makes it harder for reviewers to discover that SimpleX Chat is installed on the phone.</string>
+   <string name="encrypt_local_files">Encrypt local files</string>
+   <string name="auto_accept_images">Auto-accept images</string>
+   <string name="protect_ip_address">Protect IP address</string>
+@@ -1635,6 +1684,11 @@
    <string name="delete_chat_profile_action_cannot_be_undone_warning">This action cannot be undone - your profile, contacts, messages and files will be irreversibly lost.</string>
    <string name="chat_database_deleted">Chat database deleted</string>
    <string name="restart_the_app_to_create_a_new_chat_profile">Restart the app to create a new chat profile.</string>
@@ -8770,7 +8945,7 @@ index 82d17d0ae..c7e4e0e30 100644
    <string name="you_must_use_the_most_recent_version_of_database">You must use the most recent version of your chat database on one device ONLY, otherwise you may stop receiving the messages from some contacts.</string>
    <string name="files_and_media_section">Files &amp; media</string>
    <string name="delete_files_and_media_for_all_users">Delete files for all chat profiles</string>
-@@ -2115,6 +2167,10 @@
+@@ -2115,6 +2169,10 @@
    <string name="sending_via">Sending via</string>
    <string name="network_status">Network status</string>
    <string name="switch_receiving_address">Change receiving address</string>
@@ -8781,7 +8956,7 @@ index 82d17d0ae..c7e4e0e30 100644
    <string name="abort_switch_receiving_address">Abort changing address</string>
    <string name="fix_connection">Fix connection</string>
    <string name="fix_connection_question">Fix connection?</string>
-@@ -2286,6 +2342,14 @@
+@@ -2286,6 +2344,14 @@
    <string name="color_wallpaper_tint">Wallpaper accent</string>
    <string name="theme_remove_image">Remove image</string>
    <string name="appearance_font_size">Font size</string>
@@ -8796,7 +8971,7 @@ index 82d17d0ae..c7e4e0e30 100644
    <string name="appearance_zoom">Zoom</string>
    <string name="appearance_app_toolbars">App toolbars</string>
    <string name="appearance_in_app_bars_alpha">Transparency</string>
-@@ -3372,4 +3436,70 @@
+@@ -3372,4 +3438,70 @@
    <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
    <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
    <string name="v7_1_4_security_audit_link">The report is published here.</string>
@@ -8870,7 +9045,7 @@ index 82d17d0ae..c7e4e0e30 100644
 +  <string name="material_you_footer">Colors the whole interface from your wallpaper (Android 12 and above). Custom theme colors and wallpapers are ignored while this is on; light or dark follows the current theme.</string>
 +</resources>
 diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
-index 3d0674809..006b68f69 100644
+index 3d0674809..8cee35bfd 100644
 --- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 +++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
 @@ -314,6 +314,10 @@
@@ -8918,7 +9093,16 @@ index 3d0674809..006b68f69 100644
      <string name="reset_verb">重置</string>
      <string name="send_verb">发送</string>
      <string name="send_live_message_desc">发送实时消息——它会在你键入时为收件人更新</string>
-@@ -923,6 +940,19 @@
+@@ -765,6 +782,8 @@
+     <string name="only_your_contact_can_send_voice">只有你的联系人可以发送语音消息。</string>
+     <string name="prohibit_direct_messages">禁止向成员发送私信。</string>
+     <string name="protect_app_screen">保护应用程序屏幕</string>
++    <string name="hide_from_recents">不在任务切换器中显示</string>
++    <string name="hide_from_recents_footer">当“保护应用程序屏幕”被关闭时，如果将应用切到后台，其预览图会一直保持在切换前的最后一刻，这会导致信息泄露，此功能将修复此问题，同时使得审查者更难发现你在手机上安装了 SimpleX Chat。</string>
+     <string name="settings_section_title_themes">主题</string>
+     <string name="chat_item_ttl_seconds">%s 秒</string>
+     <string name="alert_message_no_group">该群已不存在。</string>
+@@ -923,6 +942,19 @@
      <string name="v4_6_hidden_chat_profiles">隐藏的聊天资料</string>
      <string name="hide_profile">隐藏个人资料</string>
      <string name="smp_save_servers_question">保存服务器？</string>
@@ -8938,7 +9122,7 @@ index 3d0674809..006b68f69 100644
      <string name="to_reveal_profile_enter_password">要显示你的隐藏的个人资料，请在你的聊天个人资料页面的搜索字段中输入完整密码。</string>
      <string name="save_welcome_message_question">保存欢迎信息？</string>
      <string name="tap_to_activate_profile">点击以激活个人资料。</string>
-@@ -1120,6 +1150,17 @@
+@@ -1120,6 +1152,17 @@
      <string name="you_wont_lose_your_contacts_if_delete_address">如果你以后删除你的地址，你不会丢失你的联系人。</string>
      <string name="read_more_in_user_guide_with_link"><![CDATA[在<font color="#0088ff">用户指南</font>中阅读更多。]]></string>
      <string name="theme_colors_section_title">界面颜色</string>
@@ -8956,7 +9140,7 @@ index 3d0674809..006b68f69 100644
      <string name="your_contacts_will_remain_connected">与你的联系人保持连接。</string>
      <string name="share_with_contacts">与联系人分享</string>
      <string name="invite_friends">邀请朋友</string>
-@@ -1177,6 +1218,10 @@
+@@ -1177,6 +1220,10 @@
      <string name="abort_switch_receiving_address_desc">将中止地址更改。将使用旧接收地址。</string>
      <string name="abort_switch_receiving_address_confirm">中止</string>
      <string name="abort_switch_receiving_address">中止地址更改</string>
@@ -8967,7 +9151,7 @@ index 3d0674809..006b68f69 100644
      <string name="allow_to_send_files">允许发送文件和媒体。</string>
      <string name="files_and_media">文件和媒体</string>
      <string name="only_owners_can_enable_files_and_media">只有群主可以启用文件和媒体。</string>
-@@ -1313,6 +1358,7 @@
+@@ -1313,6 +1360,7 @@
      <string name="member_contact_send_direct_message">发送私信来连接</string>
      <string name="rcv_group_event_member_created_contact">已请求连接</string>
      <string name="expand_verb">展开</string>
@@ -8975,7 +9159,7 @@ index 3d0674809..006b68f69 100644
      <string name="connect_plan_repeat_connection_request">重复连接请求吗？</string>
      <string name="rcv_direct_event_contact_deleted">已删除联系人</string>
      <string name="connect_plan_you_are_already_connecting_to_vName"><![CDATA[你已经在连接到 <b>%1$s</b>。]]></string>
-@@ -1858,6 +1904,14 @@
+@@ -1858,6 +1906,14 @@
      <string name="servers_info_uploaded">已上传</string>
      <string name="member_info_member_disabled">已停用</string>
      <string name="appearance_font_size">字体大小</string>
@@ -8990,7 +9174,7 @@ index 3d0674809..006b68f69 100644
      <string name="member_inactive_title">成员不活跃</string>
      <string name="member_inactive_desc">如果成员变得活跃，可能会在之后传输消息。</string>
      <string name="servers_info_messages_sent">发送的消息</string>
-@@ -1923,6 +1977,7 @@
+@@ -1923,6 +1979,7 @@
      <string name="delete_messages_mark_deleted_warning">消息将被标记为删除。收信人将可以揭示这些消息。</string>
      <string name="delete_members_messages__question">删除成员的 %d 条消息吗？</string>
      <string name="select_verb">选择</string>
@@ -8998,7 +9182,7 @@ index 3d0674809..006b68f69 100644
      <string name="compose_message_placeholder">写消息</string>
      <string name="selected_chat_items_nothing_selected">什么也没选中</string>
      <string name="selected_chat_items_selected_n">已选中 %d</string>
-@@ -2093,6 +2148,13 @@
+@@ -2093,6 +2150,13 @@
      <string name="no_media_servers_configured">无媒体和文件服务器。</string>
      <string name="error_updating_server_title">更新服务器出错</string>
      <string name="smp_servers_new_server">新服务器</string>
@@ -9012,7 +9196,7 @@ index 3d0674809..006b68f69 100644
      <string name="no_media_servers_configured_for_private_routing">无文件接收服务器。</string>
      <string name="v6_2_improved_chat_navigation_descr">- 在第一条未读消息上打开聊天.\n- 跳转到引用的消息.</string>
      <string name="operator_review_conditions">审阅条款</string>
-@@ -3013,4 +3075,70 @@
+@@ -3013,4 +3077,70 @@
      <string name="v7_1_channels_descr">添加协管并签署每条消息。</string>
      <string name="v7_1_flat_layout">扁平布局和 Markdown</string>
      <string name="v7_1_flat_layout_descr">在外观设置中启用。</string>
@@ -10279,6 +10463,29 @@ index 000000000..8434bd9aa
 +    // collapsing can't reveal a list that is not shown anyway
 +    assertFalse(groupMembersRowsVisible(nextConnectPrepared = false, useRelays = true, collapsed = false))
 +    assertFalse(groupMembersRowsVisible(nextConnectPrepared = true, useRelays = false, collapsed = false))
++  }
++}
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt
+new file mode 100644
+index 000000000..e6e2ef00c
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt
+@@ -0,0 +1,17 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.AppSettings
++import kotlin.test.*
++
++class HideFromRecentsTest {
++  @Test
++  fun offByDefault() {
++    assertFalse(AppSettings.defaults.privacyHideFromRecents ?: false)
++  }
++
++  @Test
++  fun exportedOnlyWhenChanged() {
++    assertEquals(true, AppSettings.defaults.copy(privacyHideFromRecents = true).prepareForExport().privacyHideFromRecents)
++    assertNull(AppSettings.defaults.copy(privacyHideFromRecents = false).prepareForExport().privacyHideFromRecents)
 +  }
 +}
 diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt
@@ -14030,6 +14237,52 @@ index 000000000..57d758c0e
 +- The export is a snapshot: it does not download files or media, and an event row exports as the copy
 +  renders it.
 +- Native core is untouched, and no `AppSettings` field is added.
+diff --git a/apps/multiplatform/plans/2026-12-25-hide-from-recents.md b/apps/multiplatform/plans/2026-12-25-hide-from-recents.md
+new file mode 100644
+index 000000000..3ddc1d3e0
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-hide-from-recents.md
+@@ -0,0 +1,40 @@
++# Hide the app from the task switcher
++
++## Goal
++
++Add a switch under Settings -> Your privacy -> Device ("Don't show in task switcher") with the
++requested explanation below it. When the app is not protected with `FLAG_SECURE`, Android keeps the
++last frame of the app as its Recents preview; hiding the task from the task switcher removes that
++leak and makes it harder for a reviewer to see that SimpleX Chat is installed.
++
++## Implementation
++
++1. `model/SimpleXAPI.kt`: new `AppPreferences.privacyHideFromRecents`
++   (`"PrivacyHideFromRecents"`, default `false`) and an `AppSettings.privacyHideFromRecents` field
++   (export when changed, import, defaults, current).
++2. `common/src/androidMain/.../platform/Recents.android.kt`: `applyHideFromRecents(activity, hide)`
++   finds the current task in `ActivityManager.appTasks` (`taskInfo.taskId == activity.taskId`) and
++   calls `setExcludeFromRecents(hide)`; on Android 13+ it also calls
++   `setRecentsScreenshotEnabled(!hide)`.
++3. `MainActivity`: applies the preference on startup and on resume, so a persisted setting is honored
++   on every launch.
++4. `PrivacySettings.android.kt`: adds the switch (icon `ic_task`) in the Device section below
++   "Protect app screen", calls `applyHideFromRecents` when toggled, and renders
++   `hide_from_recents_footer` under the section.
++5. Strings `hide_from_recents` and `hide_from_recents_footer` in base and zh-rCN (the footer is the
++   exact explanation requested by the user). Test `HideFromRecentsTest` checks the default and the
++   `AppSettings` export behavior.
++
++## Decisions and limits
++
++- Android-only: the switch is in the Android `PrivacyDeviceSection`; Desktop has no task switcher.
++- Hiding a task and blocking screenshots (`Protect app screen`) stay independent: turning this on does
++  not set `FLAG_SECURE`, and turning Protect app screen off does not turn this on.
++- While the switch is on the task is not shown in Recents; turning it off restores the normal task
++  entry. No core or protocol change.
++
++## Affected documentation
++
++- New `spec/client/privacy.md`; `spec/README.md`, `spec/state.md`, `spec/impact.md`.
++- `product/views/settings.md`, `product/rules.md` (RULE-38), `product/concepts.md` (PC54),
++  `product/README.md`, `TODO.md`.
 diff --git a/apps/multiplatform/plans/2026-12-25-material-you.md b/apps/multiplatform/plans/2026-12-25-material-you.md
 new file mode 100644
 index 000000000..ebe1791c6
@@ -14174,7 +14427,7 @@ index 000000000..728865fec
 +  `product/rules.md` (RULE-36), `product/README.md` (Data Management row),
 +  `product/views/chat-list.md` (Destroy All Data note), `TODO.md`.
 diff --git a/apps/multiplatform/product/README.md b/apps/multiplatform/product/README.md
-index 3dff97436..15ddba253 100644
+index 3dff97436..06e9c5614 100644
 --- a/apps/multiplatform/product/README.md
 +++ b/apps/multiplatform/product/README.md
 @@ -69,6 +69,14 @@ Core message composition, delivery, and interaction features.
@@ -14202,7 +14455,15 @@ index 3dff97436..15ddba253 100644
  | Group mentions | @-mention members in group messages | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupMentions.kt` |
  | Welcome message | Custom welcome message for new group members | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/WelcomeMessageView.kt` |
  | Group profile | Edit group name, image, description | `common/src/commonMain/kotlin/chat/simplex/common/views/chat/group/GroupProfileView.kt` |
-@@ -163,7 +174,12 @@ Server configuration, proxy support, and connectivity.
+@@ -136,6 +147,7 @@ Encryption, authentication, and privacy controls.
+ | Encrypted file storage | Local files encrypted at rest | `common/src/commonMain/kotlin/chat/simplex/common/model/CryptoFile.kt` |
+ | Delivery receipts control | Toggle delivery/read receipts per contact/group | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SetDeliveryReceiptsView.kt` |
+ | App lock | Automatic lock on background/timeout with configurable delay | `common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt` |
++| Hide from task switcher | Android switch in Privacy -> Device: removes the app from the task switcher (and disables its Recents screenshot on Android 13+), fixing the last-frame preview leak when Protect app screen is off | `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt` |
+ 
+ ### 6. User Management
+ 
+@@ -163,7 +175,12 @@ Server configuration, proxy support, and connectivity.
  | Custom ICE servers | Configure WebRTC ICE/TURN servers | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/RTCServers.kt` |
  | Network timeouts | Configure connection timeout parameters | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/AdvancedNetworkSettings.kt` |
  | Server operators | Configure and manage SMP/XFTP server operators | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/OperatorView.kt` |
@@ -14215,7 +14476,7 @@ index 3dff97436..15ddba253 100644
  | Network & servers hub | Central network configuration entry point | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/networkAndServers/NetworkAndServers.kt` |
  
  ### 8. Customization
-@@ -178,6 +194,7 @@ Visual appearance and UI preferences.
+@@ -178,6 +195,7 @@ Visual appearance and UI preferences.
  | One-handed UI mode | Compact layout for single-hand use (Android) | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
  | Language selection | In-app language override | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt` |
  | Theme mode editor | Interactive theme color and mode customization | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/ThemeModeEditor.kt` |
@@ -14223,7 +14484,7 @@ index 3dff97436..15ddba253 100644
  
  ### 9. Data Management
  
-@@ -192,6 +209,8 @@ Import, export, encryption, and storage management.
+@@ -192,6 +210,8 @@ Import, export, encryption, and storage management.
  | Device-to-device migration | Migrate full profile between devices | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateFromDevice.kt` |
  | Receive migration | Accept incoming device migration transfer | `common/src/commonMain/kotlin/chat/simplex/common/views/migration/MigrateToDevice.kt` |
  | Database utilities | Key storage, password management, helper functions | `common/src/commonMain/kotlin/chat/simplex/common/views/helpers/DatabaseUtils.kt` |
@@ -14232,7 +14493,7 @@ index 3dff97436..15ddba253 100644
  
  ### 10. Desktop Features
  
-@@ -209,6 +228,8 @@ Desktop-specific functionality not present on Android.
+@@ -209,6 +229,8 @@ Desktop-specific functionality not present on Android.
  | Connect mobile device | Pair desktop with a mobile device for remote access | `common/src/commonMain/kotlin/chat/simplex/common/views/remote/ConnectMobileView.kt` |
  | Desktop platform abstraction | Desktop-specific PlatformInterface implementation | `common/src/desktopMain/kotlin/chat/simplex/common/platform/AppCommon.desktop.kt` |
  | Desktop app shell | Compose Desktop window, theming, lifecycle | `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` |
@@ -14242,10 +14503,10 @@ index 3dff97436..15ddba253 100644
  ---
  
 diff --git a/apps/multiplatform/product/concepts.md b/apps/multiplatform/product/concepts.md
-index c08774ed5..11c36aaba 100644
+index c08774ed5..b0f5e0e16 100644
 --- a/apps/multiplatform/product/concepts.md
 +++ b/apps/multiplatform/product/concepts.md
-@@ -51,8 +51,30 @@ This document provides a structured mapping between product-level concepts, thei
+@@ -51,8 +51,31 @@ This document provides a structured mapping between product-level concepts, thei
  | PC30 | Member Support Chat | [README.md](README.md) (Groups) | [spec/api.md](../spec/api.md) | `common/.../views/chat/group/MemberSupportView.kt`, `MemberSupportChatView.kt`, `MemberAdmission.kt` | `Messages.hs` (`GroupChatScope`), `Controller.hs` |
  | PC31 | Channels (Relays) | [views/group-info.md](views/group-info.md) | [spec/client/chat-view.md](../spec/client/chat-view.md), [spec/state.md](../spec/state.md) | `common/.../model/ChatModel.kt` (`RelayStatus` incl. `RsRejected`, `GroupRelay`, `GroupMemberRole.Relay`, `GroupMemberStatus.MemRejected`), `common/.../views/chat/group/ChannelRelaysView.kt`, `GroupMemberInfoView.kt` (rejected-status row), `common/.../views/newchat/AddChannelView.kt` (`RelayStatusIndicator` rejected branch), `common/.../views/chat/group/AddGroupRelayView.kt` | `Controller.hs` (`APIAddGroupRelays`, `APIAllowRelayGroup`, `XGrpRelayReject` CONF handler) |
  | PC32 | Terminal Chat Layout | [views/chat.md](views/chat.md) (Terminal Layout) | [spec/client/chat-view.md](../spec/client/chat-view.md#TerminalLayout), [spec/state.md](../spec/state.md), [spec/services/theme.md](../spec/services/theme.md#ThemeModeOverrides) | `common/.../views/chat/item/TerminalItemView.kt`, `common/.../views/chat/ChatView.kt` (`LocalTerminalLayout` provider, terminal row branch), `common/.../views/chat/item/ChatItemView.kt` (`alignEnd`, `chatItemTailEnabled`), `FramedItemView.kt` (text edge, meta), `CIEventView.kt` (`chatEventPadding`, `chatEventTextStyle`, `ChatEventWithMeta`), `CIMetaView.kt` (`metaReserveCopy`), `MarkdownBlocks.kt` (terminal block gaps, `headingBox`), `TextItemView.kt` (copy of the meta), `common/.../model/ChatModel.kt` (`ChatLayoutMode`, `activeChatLayout`), `common/.../ui/theme/Theme.kt` (`ThemeModeOverrides.chatLayout`), `common/.../views/usersettings/Appearance.kt` (`ChatLayoutRow`, theme previews), `common/.../views/chat/ChatInfoView.kt` (`ChatLayoutSection`); tests: `common/src/commonTest/kotlin/chat/simplex/app/TerminalItemViewTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaCopyTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMetaLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalChatItemRowTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/TerminalMarkdownGapsTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/PriorityLayoutTest.kt`, `common/src/desktopTest/kotlin/chat/simplex/app/ChatEventTextTest.kt` | `Types/UITheme.hs` (`ChatLayout`, `UIThemeEntityOverrides`), `Types.hs` (`GroupProfile`), `Controller.hs` (`SetGroupChatLayout`, `SetAddressSettings`) |
@@ -14270,13 +14531,14 @@ index c08774ed5..11c36aaba 100644
 +| PC51 | Chat History Export | [views/settings.md](views/settings.md), [README.md](README.md) | [spec/services/chat-export.md](../spec/services/chat-export.md) | `common/.../model/ChatExport.kt` (`ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate`), `common/.../views/chat/ChatHistoryExport.kt` (`loadFullChatHistory`, `buildChatExportFiles`), `common/.../views/usersettings/ChatExportView.kt` (the page), `common/.../platform/Files.kt` (`ExportDir`, `ExportDirLauncher`, `rememberExportDirLauncher`), `desktopMain`/`androidMain` `Files.*.kt` (folder writing), `common/.../views/usersettings/SettingsView.kt` (entry) | `common/src/desktopTest/kotlin/chat/simplex/app/ChatExportTest.kt` |
 +| PC52 | Ripple / PanicKit Responder | [views/chat-list.md](views/chat-list.md) | [spec/services/panic-responder.md](../spec/services/panic-responder.md) | `android/.../PanicResponderActivity.kt` (CONNECT/DISCONNECT/TRIGGER), `common/.../views/helpers/DataDestruction.kt` (`panicTriggerAllowed`, `destroyAllDataFromPanicSignal`, `destroyAllDataSuspend`), `android/src/main/AndroidManifest.xml` (exported responder and queries) | N/A (client-only) |
 +| PC53 | Material You | [views/settings.md](views/settings.md) | [spec/services/theme.md](../spec/services/theme.md#material-you), [spec/state.md](../spec/state.md) | `common/.../ui/theme/MaterialYou.kt` (`MaterialYouTonalPalette`, `MaterialYouColors`, `materialYouColors`, `materialYouSupported`, `systemMaterialYouColors`), `MaterialYou.android.kt`, `MaterialYou.desktop.kt`, `common/.../model/SimpleXAPI.kt` (`AppPreferences.materialYou`), `common/.../ui/theme/ThemeManager.kt` (`currentColors` short-circuit), `common/.../ui/theme/Theme.kt` (`sectionCardColor`), `common/.../views/usersettings/Appearance.kt` (`MaterialYouSection`) | `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt` |
++| PC54 | Hide From Task Switcher | [views/settings.md](views/settings.md) | [spec/client/privacy.md](../spec/client/privacy.md#hide-from-recents), [spec/state.md](../spec/state.md) | `common/.../model/SimpleXAPI.kt` (`AppPreferences.privacyHideFromRecents`, `AppSettings.privacyHideFromRecents`), `common/.../platform/Recents.android.kt` (`applyHideFromRecents`), `android/.../MainActivity.kt` (create/resume), `common/.../views/usersettings/PrivacySettings.android.kt` (switch and footer) | `common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt` |
  
  **Legend for abbreviated paths:**
 +
  - `common/.../` expands to `common/src/commonMain/kotlin/chat/simplex/common/`
  - `android/.../` expands to `android/src/main/java/chat/simplex/app/`
  - Haskell files are in `../../src/Simplex/Chat/` (relative to `apps/multiplatform/`)
-@@ -107,6 +129,7 @@ Key files that exist only on one platform, grouped by concern.
+@@ -107,6 +130,7 @@ Key files that exist only on one platform, grouped by concern.
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Videos.desktop.kt` | VLC-based video detection |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/VideoPlayer.desktop.kt` | VLC video player implementation |
  | `common/src/desktopMain/kotlin/chat/simplex/common/platform/Platform.desktop.kt` | Desktop platform detection (Linux/macOS/Windows) |
@@ -14339,10 +14601,10 @@ index 2caf213e0..1ded9739d 100644
 +strings in per-group classes; until then, an extensible lookup table loaded from a bundled per-language
 +resource would be the alternative, at the cost of hand-authored translations.
 diff --git a/apps/multiplatform/product/rules.md b/apps/multiplatform/product/rules.md
-index 90a2dadad..b5479a946 100644
+index 90a2dadad..070bf0429 100644
 --- a/apps/multiplatform/product/rules.md
 +++ b/apps/multiplatform/product/rules.md
-@@ -12,6 +12,25 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -12,6 +12,26 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  4. [File Transfer (RULE-14 through RULE-15)](#4-file-transfer)
  5. [Notification Delivery (RULE-16 through RULE-17)](#5-notification-delivery)
  6. [Call Integrity (RULE-18)](#6-call-integrity)
@@ -14365,10 +14627,11 @@ index 90a2dadad..b5479a946 100644
 +23. [Chat History Export (RULE-35)](#23-chat-history-export)
 +24. [Ripple / PanicKit Responder (RULE-36)](#24-ripple--panickit-responder)
 +25. [Material You (RULE-37)](#25-material-you)
++26. [Hide From Task Switcher (RULE-38)](#26-hide-from-task-switcher)
  
  ---
  
-@@ -251,3 +270,794 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
+@@ -251,3 +271,826 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
  - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
  - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
  - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
@@ -15163,6 +15426,38 @@ index 90a2dadad..b5479a946 100644
 +- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
 +  (`AppPreferences.materialYou`)
 +- Test: `common/src/commonTest/kotlin/chat/simplex/app/MaterialYouTest.kt`
++
++---
++
++## 26. Hide From Task Switcher
++
++### RULE-38: Hiding the Task Removes the Recents Entry and Its Preview
++
++Settings -> Your privacy -> Device offers "Don't show in task switcher":
++
++1. **The switch is Android-only and off by default.** `privacyHideFromRecents`
++   (`"PrivacyHideFromRecents"`) defaults to `false`, lives in the Android `PrivacyDeviceSection`,
++   and carries the requested explanation as its footer.
++2. **On means the task is excluded from Recents.** `applyHideFromRecents(activity, true)` calls
++   `setExcludeFromRecents(true)` on the activity's own task and, on Android 13+, calls
++   `setRecentsScreenshotEnabled(false)` as well, so the last frame is not left as a preview when
++   "Protect app screen" is off.
++3. **The state follows the preference everywhere.** `MainActivity` applies it on create and resume;
++   toggling the switch applies it to the current task immediately; turning it off restores the
++   normal task entry.
++4. **It stays independent from screenshot protection.** Enabling or disabling this switch never
++   changes `FLAG_SECURE`/`privacyProtectScreen`.
++5. **It is a client preference.** `AppSettings.privacyHideFromRecents` exports it when changed and
++   imports it back; the core, protocol and storage format are unchanged.
++
++Enforcement:
++- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt`
++  (`privacyHideFromRecents`, `AppSettings.privacyHideFromRecents`)
++- `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`
++  (`applyHideFromRecents`)
++- `android/src/main/java/chat/simplex/app/MainActivity.kt`
++- `common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt`
++- Test: `common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`
 diff --git a/apps/multiplatform/product/views/chat-list.md b/apps/multiplatform/product/views/chat-list.md
 index a09994d1e..3b904d335 100644
 --- a/apps/multiplatform/product/views/chat-list.md
@@ -15370,7 +15665,7 @@ index 2335de717..5d4e30d86 100644
  | Security code | Verification code for the member connection |
  | Role change | Change member role (admin+ only) |
 diff --git a/apps/multiplatform/product/views/settings.md b/apps/multiplatform/product/views/settings.md
-index 563fa09d5..81742b929 100644
+index 563fa09d5..4c982d96e 100644
 --- a/apps/multiplatform/product/views/settings.md
 +++ b/apps/multiplatform/product/views/settings.md
 @@ -19,6 +19,8 @@ Configure all aspects of app behavior including notifications, network/servers,
@@ -15446,7 +15741,16 @@ index 563fa09d5..81742b929 100644
  
  #### Audio & Video Calls (`CallSettingsView`)
  
-@@ -98,11 +155,18 @@ Platform-specific composable (`expect fun AppearanceView`):
+@@ -71,6 +128,8 @@ Organized in sections:
+ | Setting | Description |
+ |---|---|
+ | SimpleX Lock | `SimplexLockView` -- app lock with system auth or passcode (`LAMode.SYSTEM` / `LAMode.PASSCODE`) |
++| Protect app screen | `privacyProtectScreen` -- Android `FLAG_SECURE`, blocks screenshots and screen recording (RULE-05) |
++| Don't show in task switcher | `privacyHideFromRecents` -- Android only: excludes the current task from the task switcher and disables the Recents screenshot on Android 13+, so the last frame is not left as a preview and the app is harder to discover; the footer explains this and both live under Privacy -> Device (RULE-38) |
+ 
+ **Chats Section**:
+ 
+@@ -98,11 +157,18 @@ Platform-specific composable (`expect fun AppearanceView`):
  |---|---|
  | Profile images | `ProfileImageSection` -- slider for profile image corner radius |
  | Theme selection | Color scheme / theme picker |
@@ -15465,7 +15769,7 @@ index 563fa09d5..81742b929 100644
  
  ### Chat Database Section
  
-@@ -146,11 +210,106 @@ Platform-specific section (expect/actual composable):
+@@ -146,11 +212,106 @@ Platform-specific section (expect/actual composable):
  | Reset all hints | Reset dismissed hint/card preferences |
  | App version | Version string with build info; taps open `VersionInfoView` |
  
@@ -15572,21 +15876,22 @@ index 563fa09d5..81742b929 100644
  | `Appearance.kt` | `views/usersettings/Appearance.kt` |
  | `PrivacySettings.kt` | `views/usersettings/PrivacySettings.kt` |
  | `NetworkAndServers.kt` | `views/usersettings/networkAndServers/NetworkAndServers.kt` |
-@@ -158,3 +317,5 @@ Platform-specific section (expect/actual composable):
+@@ -158,3 +319,5 @@ Platform-specific section (expect/actual composable):
  | `OperatorView.kt` | `views/usersettings/networkAndServers/OperatorView.kt` |
  | `ProtocolServersView.kt` | `views/usersettings/networkAndServers/ProtocolServersView.kt` |
  | `NewServerView.kt` | `views/usersettings/networkAndServers/NewServerView.kt` |
 +| `ServersBackup.kt` | `views/usersettings/networkAndServers/ServersBackup.kt` (custom-server JSON backup and merge logic) |
 +| `PlatformTextField.desktop.kt` | `platform/PlatformTextField.desktop.kt` (Enter key handling for send / newline) |
 diff --git a/apps/multiplatform/spec/README.md b/apps/multiplatform/spec/README.md
-index b29a44075..f137fd92f 100644
+index b29a44075..d3cf108d0 100644
 --- a/apps/multiplatform/spec/README.md
 +++ b/apps/multiplatform/spec/README.md
-@@ -91,9 +91,12 @@ Common Module (commonMain)
+@@ -91,9 +91,13 @@ Common Module (commonMain)
  | Chat View | [spec/client/chat-view.md](client/chat-view.md) | ChatView, ChatItemView, message rendering, item interactions, terminal layout (TerminalItemView) |
  | Chat List | [spec/client/chat-list.md](client/chat-list.md) | ChatListView, ChatPreviewView, filtering, search, tags |
  | Compose | [spec/client/compose.md](client/compose.md) | ComposeView, SendMsgView, ComposeState, attachments, mentions |
 +| Translation | [spec/client/translation.md](client/translation.md) | In-app chat translation: providers, TranslationService, message-menu/compose/auto translation, rate limiting |
++| Privacy | [spec/client/privacy.md](client/privacy.md) | Privacy settings, Device section, hide-from-task-switcher switch and Android Recents handling |
  | Navigation | [spec/client/navigation.md](client/navigation.md) | App screen routing, onboarding, settings, new chat flows |
  | Calls | [spec/services/calls.md](services/calls.md) | WebRTC call lifecycle, signaling, platform-specific call views |
  | Files | [spec/services/files.md](services/files.md) | File transfer (SMP inline / XFTP), CryptoFile encryption, platform file paths |
@@ -15595,12 +15900,12 @@ index b29a44075..f137fd92f 100644
  | Notifications | [spec/services/notifications.md](services/notifications.md) | NtfManager, SimplexService, notification channels, background delivery |
  | Theme | [spec/services/theme.md](services/theme.md) | ThemeManager, color system, wallpapers, per-user overrides |
  
-@@ -104,7 +107,7 @@ Common Module (commonMain)
+@@ -104,7 +108,7 @@ Common Module (commonMain)
  | Category | Path | Topic |
  |---|---|---|
  | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
 -| Concepts | [product/concepts.md](../product/concepts.md) | 32 product concepts (PC1-PC32) mapped to docs + source |
-+| Concepts | [product/concepts.md](../product/concepts.md) | 53 product concepts (PC1-PC53) mapped to docs + source |
++| Concepts | [product/concepts.md](../product/concepts.md) | 54 product concepts (PC1-PC54) mapped to docs + source |
  | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
  | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
  | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |
@@ -16324,6 +16629,56 @@ index 135a98fb9..5f2f5584a 100644
 +| `platform/PlatformTextField.android.kt` | Android `PlatformTextField` actual; applies the caller-provided `endPadding` to the native `EditText`, both on creation and on update |
 +
 +---
+diff --git a/apps/multiplatform/spec/client/privacy.md b/apps/multiplatform/spec/client/privacy.md
+new file mode 100644
+index 000000000..d661b4766
+--- /dev/null
++++ b/apps/multiplatform/spec/client/privacy.md
+@@ -0,0 +1,44 @@
++# Privacy Settings
++
++## Overview
++
++`PrivacySettingsView` (`views/usersettings/PrivacySettings.kt`) contains the platform-specific
++`PrivacyDeviceSection` plus the chats, files and more-privacy sections. The Android
++`PrivacyDeviceSection` (`views/usersettings/PrivacySettings.android.kt`) holds SimpleX Lock,
++"Protect app screen" (`privacyProtectScreen`) and the task-switcher switch described below.
++
++<a id="hide-from-recents"></a>
++## Hide from the task switcher
++
++Settings -> Your privacy -> Device shows the **Don't show in task switcher** switch, backed by
++`AppPreferences.privacyHideFromRecents` (`"PrivacyHideFromRecents"`, default `false`). Its footer
++explains why it exists: when "Protect app screen" is off, Android keeps the app's last frame as the
++Recents preview after it is sent to the background; hiding the task fixes that leak and makes it
++harder for a reviewer to discover that SimpleX Chat is installed.
++
++- `applyHideFromRecents(activity, hide)` in
++  `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`:
++  finds the activity's task in `ActivityManager.appTasks` by `taskId` and calls
++  `setExcludeFromRecents(hide)`. On Android 13+ (`TIRAMISU`) it also calls
++  `setRecentsScreenshotEnabled(!hide)`, so the Recents screenshot is disabled even where a task can
++  still be inspected.
++- `MainActivity` applies the preference on `onCreate` and `onResume`; toggling the switch in
++  `PrivacySettings.android.kt` sets the preference and applies it to the current task immediately.
++- The setting is exported in `AppSettings.privacyHideFromRecents` (only when it differs from the
++  default) and applied on import. It does not set `FLAG_SECURE`; screenshot protection remains the
++  separate `privacyProtectScreen` switch. The Haskell core and protocol are untouched.
++
++### Tests
++
++`common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`: default is off; the value is
++exported only when changed from the default.
++
++### Source files
++
++| File | Purpose |
++|---|---|
++| `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt` | `AppPreferences.privacyHideFromRecents`, `AppSettings.privacyHideFromRecents` |
++| `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt` | `applyHideFromRecents` |
++| `android/src/main/java/chat/simplex/app/MainActivity.kt` | Applies the preference on create/resume |
++| `common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt` | Switch and footer in the Device section |
++| `common/src/commonMain/moko-resources/{base,zh-rCN}/strings.xml` | `hide_from_recents`, `hide_from_recents_footer` |
 diff --git a/apps/multiplatform/spec/client/translation.md b/apps/multiplatform/spec/client/translation.md
 new file mode 100644
 index 000000000..89bd49a5c
@@ -16540,10 +16895,10 @@ index 000000000..89bd49a5c
 +| `views/usersettings/TranslationSettingsView.kt` | Chat-translation settings page |
 +| `model/SimpleXAPI.kt` | `AppPreferences.translationConfig` / `translationSecrets` / `translationSecretsIv` / `translationAutoTranslate` |
 diff --git a/apps/multiplatform/spec/impact.md b/apps/multiplatform/spec/impact.md
-index 8c5b474df..66fd7f687 100644
+index 8c5b474df..88c1c3a13 100644
 --- a/apps/multiplatform/spec/impact.md
 +++ b/apps/multiplatform/spec/impact.md
-@@ -42,6 +42,27 @@
+@@ -42,6 +42,28 @@
  | PC30 | Member Support Chat |
  | PC31 | Channels (Relays) |
  | PC32 | Terminal Chat Layout |
@@ -16568,10 +16923,11 @@ index 8c5b474df..66fd7f687 100644
 +| PC51 | Chat History Export |
 +| PC52 | Ripple / PanicKit Responder |
 +| PC53 | Material You |
++| PC54 | Hide From Task Switcher |
  
  ---
  
-@@ -53,14 +74,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -53,14 +75,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16592,7 +16948,7 @@ index 8c5b474df..66fd7f687 100644
  | `platform/NtfManager.kt` | PC18 | High | Notification manager expect declarations |
  | `platform/Notifications.kt` | PC18 | Medium | Notification channel and permission abstractions |
  | `platform/SimplexService.kt` | PC18 | Medium | Background service expect declarations |
-@@ -68,9 +89,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -68,9 +90,12 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.kt` | PC10, PC17 | Low | Video playback abstractions |
  | `platform/Cryptor.kt` | PC23 | Medium | Keystore encryption expect declarations |
  | `platform/Share.kt` | PC10, PC12 | Low | Share sheet abstractions |
@@ -16608,7 +16964,7 @@ index 8c5b474df..66fd7f687 100644
  | `platform/Back.kt` | PC1 | Low | Back navigation handling |
  | `platform/UI.kt` | PC24 | Low | UI density and locale helpers |
  | `platform/ScrollableColumn.kt` | PC1 | Low | Scrollable list abstractions |
-@@ -82,43 +106,47 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -82,43 +107,47 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16667,7 +17023,7 @@ index 8c5b474df..66fd7f687 100644
  | `views/chat/ContactPreferences.kt` | PC2, PC8 | Medium | Per-contact feature preferences |
  | `views/chat/ChatItemInfoView.kt` | PC2, PC3 | Low | Message delivery detail |
  | `views/chat/ChatItemsLoader.kt` | PC2, PC3 | Medium | Pagination and message loading logic |
-@@ -135,10 +163,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -135,10 +164,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16681,7 +17037,7 @@ index 8c5b474df..66fd7f687 100644
  | `views/chat/item/TerminalItemView.kt` | PC2, PC3, PC32 | Medium | Terminal layout rows, sender rows, time placement |
  | `views/chat/item/CIImageView.kt` | PC10 | Medium | Image message rendering |
  | `views/chat/item/CIVideoView.kt` | PC10 | Medium | Video message rendering |
-@@ -164,9 +192,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -164,9 +193,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16693,12 +17049,13 @@ index 8c5b474df..66fd7f687 100644
  | `views/chat/group/ChannelRelaysView.kt` | PC31 | Medium | Channel relay list, add/remove entries |
  | `views/chat/group/AddGroupRelayView.kt` | PC31 | Low | Add relay sheet |
  | `views/chat/group/GroupProfileView.kt` | PC3, PC14 | Medium | Group profile editing |
-@@ -209,8 +237,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -209,9 +238,14 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
 -| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29 | Medium | Settings navigation hub |
 -| `views/usersettings/Appearance.kt` | PC24, PC32 | Low | Theme and appearance customization |
+-| `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
 +| `views/usersettings/SettingsView.kt` | PC18, PC22, PC23, PC24, PC25, PC29, PC32, PC33, PC41, PC43, PC47, PC48 | Medium | Settings navigation hub, incl. the desktop message-sending and storage sections, the "Chat list" section with the favorites-as-pinned switch, the time-format dropdown and the chat-translation entry |
 +| `model/ChatExport.kt` | PC51 | Medium | Chat export formatters and filters: `ChatExportFilter`, `ChatExportTarget`, `ChatItem.exportKind`, `chatExportKeeps`, `chatItemsToExport`, `chatExportText`, `chatExportHeader`, `chatExportWelcome`, `chatExportFileName`, `uniqueExportFileNames`, `parseExportDate` |
 +| `views/chat/ChatHistoryExport.kt` | PC51 | Medium | Loads whole chat histories page by page for the export: `loadFullChatHistory`, `buildChatExportFiles` |
@@ -16706,10 +17063,11 @@ index 8c5b474df..66fd7f687 100644
 +| `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 +| `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
 +| `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50, PC53 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches, and `MaterialYouSection` (Android 12+ only) holds the Material You switch |
- | `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
++| `views/usersettings/PrivacySettings.kt` | PC20, PC22, PC54 | Medium | Privacy and lock settings |
  | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
  | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
-@@ -228,12 +261,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+ | `views/usersettings/HiddenProfileView.kt` | PC21 | Medium | Hidden profile access |
+@@ -228,12 +262,13 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/usersettings/HelpView.kt` | — | Low | Help and support links |
  | `views/usersettings/MarkdownHelpView.kt` | PC4 | Low | Markdown formatting guide |
  | `views/usersettings/VersionInfoView.kt` | — | Low | Version display |
@@ -16727,7 +17085,7 @@ index 8c5b474df..66fd7f687 100644
  | `views/usersettings/networkAndServers/ScanProtocolServer.kt` | PC25 | Low | QR scan for server address |
  
  ### 1.10 Views — Database & Migration
-@@ -274,14 +308,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -274,14 +309,15 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16747,7 +17105,7 @@ index 8c5b474df..66fd7f687 100644
  | `views/helpers/ThemeModeEditor.kt` | PC24, PC32 | Low | Theme mode toggle |
  | `views/helpers/ChooseAttachmentView.kt` | PC10 | Low | Attachment picker |
  | `views/helpers/GetImageView.kt` | PC10, PC19 | Low | Image capture and crop |
-@@ -293,7 +328,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -293,7 +329,8 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/helpers/AnimationUtils.kt` | PC24 | Low | Animation helpers |
  | `views/helpers/DefaultDialog.kt` | — | Low | Dialog composable primitives |
  | `views/helpers/DefaultDropdownMenu.kt` | — | Low | Dropdown menu composable |
@@ -16757,7 +17115,7 @@ index 8c5b474df..66fd7f687 100644
  | `views/helpers/SimpleButton.kt` | — | Low | Button composable |
  | `views/helpers/DefaultTopAppBar.kt` | — | Low | App bar composable |
  | `views/helpers/DefaultBasicTextField.kt` | PC4 | Low | Text field composable |
-@@ -319,6 +355,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
+@@ -319,6 +356,19 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
  | `views/WelcomeView.kt` | PC1 | Low | Empty-state welcome |
  | `views/Preview.kt` | — | Low | Compose preview utilities |
  
@@ -16777,24 +17135,25 @@ index 8c5b474df..66fd7f687 100644
  ---
  
  ## 2. Android Sources
-@@ -329,8 +378,9 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
+@@ -329,8 +379,9 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
 -| `SimplexApp.kt` | PC1 through PC32 | High | Application class — initializes core, preferences, and notification channels |
 -| `MainActivity.kt` | PC1 through PC32 | High | Single-activity host — intent handling, lifecycle, deep links |
 +| `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
-+| `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
++| `MainActivity.kt` | PC1 through PC48, PC54 | High | Single-activity host — intent handling, lifecycle, deep links; also applies `privacyHideFromRecents` on create/resume |
 +| `PanicResponderActivity.kt` | PC52 | High | Exported invisible PanicKit/Ripple responder: CONNECT/DISCONNECT handshake and trigger-gated destruction |
  | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
  | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
  | `MessagesFetcherWorker.kt` | PC18 | Medium | WorkManager periodic message fetch |
-@@ -344,16 +394,17 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+@@ -344,16 +395,18 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
 -| `platform/AppCommon.android.kt` | PC1 through PC32 | Medium | Android app initialization actual declarations |
 +| `platform/AppCommon.android.kt` | PC1 through PC48 | Medium | Android app initialization actual declarations |
++| `platform/Recents.android.kt` | PC54 | Medium | `applyHideFromRecents`: excludes the task from Recents and disables the Recents screenshot on Android 13+ |
  | `platform/SimplexService.android.kt` | PC18 | Medium | Android foreground service actual implementation |
  | `platform/Files.android.kt` | PC10, PC23, PC26 | Medium | Android file paths and content-URI resolution |
  | `platform/Cryptor.android.kt` | PC23 | Medium | Android Keystore encryption actual implementation |
@@ -16810,7 +17169,13 @@ index 8c5b474df..66fd7f687 100644
  | `platform/Back.android.kt` | PC1 | Low | Android back press handler |
  | `platform/UI.android.kt` | PC24 | Low | Android density and locale |
  | `platform/ScrollableColumn.android.kt` | PC1 | Low | Android lazy list actual implementation |
-@@ -399,6 +450,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+@@ -394,11 +447,12 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
+ | `views/onboarding/SimpleXInfo.android.kt` | PC1 | Low | Android onboarding extensions |
+ | `views/onboarding/SetNotificationsMode.android.kt` | PC18 | Low | Android notification mode extensions |
+ | `views/usersettings/Appearance.android.kt` | PC24 | Low | Android appearance extensions |
+-| `views/usersettings/PrivacySettings.android.kt` | PC20, PC22 | Low | Android privacy settings extensions |
++| `views/usersettings/PrivacySettings.android.kt` | PC20, PC22, PC54 | Low | Android privacy settings extensions: Protect app screen, hide-from-task-switcher switch and its footer |
+ | `views/usersettings/SettingsView.android.kt` | — | Low | Android settings extensions |
  | `views/usersettings/networkAndServers/OperatorView.android.kt` | PC25 | Low | Android operator view extensions |
  | `views/usersettings/networkAndServers/ScanProtocolServer.android.kt` | PC25 | Low | Android server QR scan |
  | `ui/theme/Theme.android.kt` | PC24 | Low | Android dynamic color / system theme |
@@ -16818,7 +17183,7 @@ index 8c5b474df..66fd7f687 100644
  | `ui/theme/Type.android.kt` | PC24 | Low | Android typography |
  
  ---
-@@ -411,7 +463,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
+@@ -411,7 +465,7 @@ Path prefix: `desktop/src/jvmMain/kotlin/chat/simplex/desktop/`
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16827,7 +17192,7 @@ index 8c5b474df..66fd7f687 100644
  
  ### 3.2 Desktop Platform Implementations (desktopMain)
  
-@@ -426,7 +478,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -426,7 +480,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `WindowActivation.kt` | — | Low | `_NET_ACTIVE_WINDOW` request that raises the window on X11 and XWayland |
  | `platform/AppLinkScheme.desktop.kt` | — | Medium | Runtime `simplexchat:` and `simplex:` scheme registration (Windows HKCU, AppImage desktop entry) |
  | `model/NtfManager.desktop.kt` | PC18 | Medium | Desktop system tray notification display |
@@ -16836,7 +17201,7 @@ index 8c5b474df..66fd7f687 100644
  | `platform/SimplexService.desktop.kt` | PC18 | Low | Desktop background receiver (no foreground service) |
  | `platform/Files.desktop.kt` | PC10, PC23, PC26 | Medium | Desktop file path resolution |
  | `platform/Cryptor.desktop.kt` | PC23 | Medium | Desktop keystore encryption actual implementation |
-@@ -434,10 +486,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -434,10 +488,11 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `platform/VideoPlayer.desktop.kt` | PC10 | Low | Desktop VLC-based video player |
  | `platform/Videos.desktop.kt` | PC10 | Low | Desktop video utilities |
  | `platform/Notifications.desktop.kt` | PC18 | Low | Desktop notification setup |
@@ -16850,7 +17215,7 @@ index 8c5b474df..66fd7f687 100644
  | `platform/Back.desktop.kt` | PC1 | Low | Desktop back navigation |
  | `platform/UI.desktop.kt` | PC24 | Low | Desktop density and locale |
  | `platform/ScrollableColumn.desktop.kt` | PC1 | Low | Desktop lazy list |
-@@ -479,6 +532,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
+@@ -479,6 +534,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
  | `views/usersettings/networkAndServers/OperatorView.desktop.kt` | PC25 | Low | Desktop operator view extensions |
  | `views/usersettings/networkAndServers/ScanProtocolServer.desktop.kt` | PC25 | Low | Desktop server address scan |
  | `ui/theme/Theme.desktop.kt` | PC24 | Low | Desktop system theme detection |
@@ -16858,7 +17223,7 @@ index 8c5b474df..66fd7f687 100644
  | `ui/theme/Type.desktop.kt` | PC24 | Low | Desktop typography |
  | `other/videoplayer/SkiaBitmapVideoSurface.kt` | PC10 | Low | Desktop Skia video surface for VLC |
  
-@@ -490,13 +544,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -490,13 +546,13 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  
  | Source File | Product Concepts Affected | Risk Level | Notes |
  |-------------|--------------------------|------------|-------|
@@ -16879,7 +17244,7 @@ index 8c5b474df..66fd7f687 100644
  | `src/Simplex/Chat/Protocol.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC32 | High | Chat-level message protocol (x-events) |
  | `src/Simplex/Chat/Messages.hs` | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9 | High | Message types and content |
  | `src/Simplex/Chat/Messages/CIContent.hs` | PC4, PC5, PC6, PC7, PC8, PC9, PC11 | Medium | Chat item content variants |
-@@ -506,8 +560,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -506,8 +562,8 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Files.hs` | PC10 | Medium | File transfer orchestration |
  | `src/Simplex/Chat/Delivery.hs` | PC2, PC3 | Medium | Message delivery engine |
  | `src/Simplex/Chat/Markdown.hs` | PC4 | Low | Markdown parsing for message formatting |
@@ -16890,7 +17255,7 @@ index 8c5b474df..66fd7f687 100644
  | `src/Simplex/Chat/Store/Messages.hs` | PC4, PC5, PC6, PC7, PC8 | High | Message persistence |
  | `src/Simplex/Chat/Store/Groups.hs` | PC3, PC14, PC15, PC16, PC30, PC32 | High | Group persistence |
  | `src/Simplex/Chat/Store/Direct.hs` | PC2, PC12, PC13, PC32 | High | Contact persistence |
-@@ -536,11 +590,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
+@@ -536,11 +592,11 @@ The Haskell core is compiled as a shared native library (`libsimplex.so` / `libs
  | `src/Simplex/Chat/Operators/Presets.hs` | PC25 | Low | Preset server operators |
  | `src/Simplex/Chat/Operators/Conditions.hs` | PC25 | Low | Operator usage conditions |
  | `src/Simplex/Chat/AppSettings.hs` | PC25, PC32 | Low | App settings sync types |
@@ -17384,7 +17749,7 @@ index c22303228..3fb8d2d0d 100644
 +| `MaterialYou.desktop.kt` | [`common/src/desktopMain/.../ui/theme/MaterialYou.desktop.kt`](../../common/src/desktopMain/kotlin/chat/simplex/common/ui/theme/MaterialYou.desktop.kt) | 5 | Desktop reports unsupported |
  | `Files.kt` | [`common/src/commonMain/.../platform/Files.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/platform/Files.kt) | 191 | `readThemeOverrides()` (L125), `writeThemeOverrides()` (L151) |
 diff --git a/apps/multiplatform/spec/state.md b/apps/multiplatform/spec/state.md
-index 87acb6407..3af84739f 100644
+index 87acb6407..19f3e0f89 100644
 --- a/apps/multiplatform/spec/state.md
 +++ b/apps/multiplatform/spec/state.md
 @@ -80,6 +80,8 @@ Defined at [`ChatModel.kt line 86`](../common/src/commonMain/kotlin/chat/simplex
@@ -17426,7 +17791,15 @@ index 87acb6407..3af84739f 100644
  ```kotlin
  val appPrefs: AppPreferences by lazy { AppPreferences() }
  ```
-@@ -426,6 +434,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
+@@ -379,6 +387,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
+ | Key | Type | Default | Purpose |
+ |---|---|---|---|
+ | `privacyProtectScreen` | `Boolean` | `true` | FLAG_SECURE on Android |
++| `privacyHideFromRecents` | `Boolean` | `false` | Don't show the task in the Android task switcher and disable its Recents screenshot on Android 13+ (`applyHideFromRecents`, [client/privacy.md](client/privacy.md#hide-from-recents)); exported in `AppSettings` |
+ | `privacyAcceptImages` | `Boolean` | `true` | Auto-accept images |
+ | `privacyLinkPreviews` | `Boolean` | `true` | Generate link previews |
+ | `privacySanitizeLinks` | `Boolean` | `false` | Remove tracking params from links |
+@@ -426,6 +435,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
  | `chatItemRoundness` | `Float` | `0.75f` | Message bubble roundness |
  | `chatItemTail` | `Boolean` | `true` | Show bubble tail |
  | `fontScale` | `Float` | `1f` | Font scale factor |
@@ -17434,7 +17807,7 @@ index 87acb6407..3af84739f 100644
  | `densityScale` | `Float` | `1f` | UI density scale |
  | `inAppBarsAlpha` | `Float` | varies | Bar transparency |
  | `appearanceBarsBlurRadius` | `Int` | 50 or 0 | Bar blur radius (device-dependent) |
-@@ -456,13 +465,101 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
+@@ -456,13 +466,101 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
  | `selfDestruct` | `Boolean` | `false` | Self-destruct enabled |
  | `selfDestructDisplayName` | `String?` | null | Display name for self-destruct profile |
  
@@ -17537,7 +17910,7 @@ index 87acb6407..3af84739f 100644
  
  #### Remote Access (lines 238-243)
  
-@@ -501,6 +598,8 @@ The `SharedPreference<T>` wrapper (defined in SimpleXAPI.kt) provides:
+@@ -501,6 +599,8 @@ The `SharedPreference<T>` wrapper (defined in SimpleXAPI.kt) provides:
  
  Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkFloatPreference`, `mkStrPreference`, `mkEnumPreference`, `mkSafeEnumPreference`, `mkDatePreference`, `mkMapPreference`, `mkTimeoutPreference`.
  
@@ -17546,7 +17919,7 @@ index 87acb6407..3af84739f 100644
  ---
  
  ## 6. Source Files
-@@ -508,7 +607,7 @@ Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkF
+@@ -508,7 +608,7 @@ Factory methods: `mkBoolPreference`, `mkIntPreference`, `mkLongPreference`, `mkF
  | File | Path | Key Contents |
  |---|---|---|
  | ChatModel.kt | [`common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt`](../common/src/commonMain/kotlin/chat/simplex/common/model/ChatModel.kt) | `ChatModel` singleton (line 86), `ChatsContext` (line 339), `Chat` (line 1328), `ChatInfo` (line 1391), `ChatStats` (line 1370), helper methods |

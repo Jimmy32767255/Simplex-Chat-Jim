@@ -201,6 +201,13 @@
   - 文档：新增 `plans/2026-12-25-material-you.md`；更新 `spec/services/theme.md`（Material You 小节与源文件表）、`spec/state.md`（`materialYou`）、`spec/architecture.md`、`spec/impact.md`、`product/concepts.md`（PC53）、`product/rules.md`（RULE-37）、`product/views/settings.md`、`product/README.md`。
   - 测试：新增 `MaterialYouTest`（3 个用例：浅/深色角色与气泡色、表面来自中性变体调色板、引用色由气泡派生且不相同）；`:common:desktopTest` 与桌面/安卓编译通过。
 
+- [x] 设置 -> 你的隐私设置 -> 设备里新增“不在任务切换器中显示”开关及说明
+  - **已实现（基于 7.1.10）**：Android 隐私设置的「设备」区块在「保护应用程序屏幕」下方新增「不在任务切换器中显示」开关（仅 Android 显示），下方放置用户提供的完整说明文字；开关对应偏好 `AppPreferences.privacyHideFromRecents`（键名 `PrivacyHideFromRecents`，默认关闭），并纳入 `AppSettings` 导出/导入（仅在值与默认不同时导出）。
+  - 开关开启时通过 `applyHideFromRecents` 找到当前 Activity 的任务并调用 `ActivityManager.AppTask.setExcludeFromRecents(true)`，使应用不出现在任务切换器中；Android 13+ 同时调用 `Activity.setRecentsScreenshotEnabled(false)` 关闭最近任务预览图。`MainActivity` 在 `onCreate` 与 `onResume` 都按偏好应用，设置里切换时立即生效，关闭后恢复正常任务条目。它与「保护应用程序屏幕」(`FLAG_SECURE`) 相互独立，不改核心与协议。
+  - 改动文件：新增 `apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`、`apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`；修改 `.../model/SimpleXAPI.kt`、`apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt`、`.../views/usersettings/PrivacySettings.android.kt`、`moko-resources/{base,zh-rCN}/strings.xml`。
+  - 文档：新增 `spec/client/privacy.md`、`plans/2026-12-25-hide-from-recents.md`；更新 `spec/README.md`、`spec/state.md`、`spec/impact.md`、`product/concepts.md`（PC54）、`product/rules.md`（RULE-38）、`product/README.md`、`product/views/settings.md`。
+  - 测试：新增 `HideFromRecentsTest`（默认关闭、仅在不同于默认值时导出）；`HideFromRecentsTest` 通过，桌面与安卓编译通过。
+
 - [x] 时间制式跟随系统的 12/24 小时制设置，并在设置里提供手动选项（跟随系统/12 小时制/24 小时制）
   - 已实现（基于 7.0.4）：新增客户端枚举偏好 `TimeFormat`（`SYSTEM`、`HOUR_12`、`HOUR_24`，默认 `SYSTEM`，键名 `TimeFormat`），设置页新增一行下拉框「时间制式」（`ic_schedule` 图标，选项文案 `time_format_system`/`12h`/`24h`）并带一行说明文字。
   - 「跟随系统」通过新增的 `expect fun systemUses24HourFormat()` 读取真实系统设置：Android 用 `android.text.format.DateFormat.is24HourFormat(androidAppContext)`（这是独立于语言的系统开关），桌面端读取默认语言短时间格式中的 `H`/`k`（24 小时）与 `h`（12 小时）。解析统一走纯函数 `uses24HourFormat(format, systemUses24Hour)`：显式选择优先，`SYSTEM` 才看系统。

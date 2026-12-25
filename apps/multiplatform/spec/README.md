@@ -92,6 +92,7 @@ Common Module (commonMain)
 | Chat List | [spec/client/chat-list.md](client/chat-list.md) | ChatListView, ChatPreviewView, filtering, search, tags |
 | Compose | [spec/client/compose.md](client/compose.md) | ComposeView, SendMsgView, ComposeState, attachments, mentions |
 | Translation | [spec/client/translation.md](client/translation.md) | In-app chat translation: providers, TranslationService, message-menu/compose/auto translation, rate limiting |
+| Privacy | [spec/client/privacy.md](client/privacy.md) | Privacy settings, Device section, hide-from-task-switcher switch and Android Recents handling |
 | Navigation | [spec/client/navigation.md](client/navigation.md) | App screen routing, onboarding, settings, new chat flows |
 | Calls | [spec/services/calls.md](services/calls.md) | WebRTC call lifecycle, signaling, platform-specific call views |
 | Files | [spec/services/files.md](services/files.md) | File transfer (SMP inline / XFTP), CryptoFile encryption, platform file paths |
@@ -107,7 +108,7 @@ Common Module (commonMain)
 | Category | Path | Topic |
 |---|---|---|
 | Overview | [product/README.md](../product/README.md) | Product overview, capability map, navigation map |
-| Concepts | [product/concepts.md](../product/concepts.md) | 53 product concepts (PC1-PC53) mapped to docs + source |
+| Concepts | [product/concepts.md](../product/concepts.md) | 54 product concepts (PC1-PC54) mapped to docs + source |
 | Glossary | [product/glossary.md](../product/glossary.md) | Domain term definitions (9 sections) |
 | Rules | [product/rules.md](../product/rules.md) | 18 business rules in 6 categories |
 | Gaps | [product/gaps.md](../product/gaps.md) | 8 known gaps with recommendations |

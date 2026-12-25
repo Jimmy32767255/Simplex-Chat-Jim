@@ -147,6 +147,7 @@ Encryption, authentication, and privacy controls.
 | Encrypted file storage | Local files encrypted at rest | `common/src/commonMain/kotlin/chat/simplex/common/model/CryptoFile.kt` |
 | Delivery receipts control | Toggle delivery/read receipts per contact/group | `common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/SetDeliveryReceiptsView.kt` |
 | App lock | Automatic lock on background/timeout with configurable delay | `common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt` |
+| Hide from task switcher | Android switch in Privacy -> Device: removes the app from the task switcher (and disables its Recents screenshot on Android 13+), fixing the last-frame preview leak when Protect app screen is off | `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt` |
 
 ### 6. User Management
 

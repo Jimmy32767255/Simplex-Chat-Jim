@@ -58,6 +58,7 @@ git apply /path/to/diff/network-status-dot.patch
 | [`interface-font.patch`](interface-font.patch) | 外观设置里选择界面字体 |
 | [`ripple-responder.patch`](ripple-responder.patch) | Android 注册为 Ripple（PanicKit）响应者：已连接触发应用的信号立即销毁全部数据（独立补丁包含其依赖的 `destroy-all-data` 销毁逻辑） |
 | [`material-you.patch`](material-you.patch) | 支持 Material You 并在外观设置中添加开关（Android 12+，开启后动态调色板完全接管主题颜色） |
+| [`hide-from-recents.patch`](hide-from-recents.patch) | 隐私设置“设备”区块新增“不在任务切换器中显示”开关及说明（Android 端排除最近任务并关闭其截图） |
 
 `project-bookkeeping.patch` 不属于功能：它包含本分支的跟踪文档（`TODO.md`、`apps/multiplatform/product/`、`apps/multiplatform/spec/`、`plans/`、`apps/multiplatform/plans/`、`apps/multiplatform/README.md`、`.gitignore`）。这些文档在官方仓库里也存在且上游会持续改动，因此从功能补丁中剥离，单独维护。
 

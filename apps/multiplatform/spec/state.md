@@ -387,6 +387,7 @@ val appPrefs: AppPreferences by lazy { AppPreferences() }
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `privacyProtectScreen` | `Boolean` | `true` | FLAG_SECURE on Android |
+| `privacyHideFromRecents` | `Boolean` | `false` | Don't show the task in the Android task switcher and disable its Recents screenshot on Android 13+ (`applyHideFromRecents`, [client/privacy.md](client/privacy.md#hide-from-recents)); exported in `AppSettings` |
 | `privacyAcceptImages` | `Boolean` | `true` | Auto-accept images |
 | `privacyLinkPreviews` | `Boolean` | `true` | Generate link previews |
 | `privacySanitizeLinks` | `Boolean` | `false` | Remove tracking params from links |

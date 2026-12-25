@@ -63,6 +63,7 @@
 | PC51 | Chat History Export |
 | PC52 | Ripple / PanicKit Responder |
 | PC53 | Material You |
+| PC54 | Hide From Task Switcher |
 
 ---
 
@@ -244,7 +245,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/usersettings/DesktopStorageSection.kt` (desktop) | PC48 | Medium | Storage section rows: data folder, reset, download folder, silent save toggle |
 | `views/usersettings/DataDirActions.kt` (desktop) | PC48 | High | Folder validation, copy confirmation, pointer writes and the restart notice |
 | `views/usersettings/Appearance.kt` | PC24, PC32, PC45, PC50, PC53 | Low | Theme and appearance customization; `CustomizeThemeColorsSection` holds the rainbow toggle and animates the color swatches, and `MaterialYouSection` (Android 12+ only) holds the Material You switch |
-| `views/usersettings/PrivacySettings.kt` | PC20, PC22 | Medium | Privacy and lock settings |
+| `views/usersettings/PrivacySettings.kt` | PC20, PC22, PC54 | Medium | Privacy and lock settings |
 | `views/usersettings/UserProfileView.kt` | PC19 | Medium | Profile display name and image editing |
 | `views/usersettings/UserProfilesView.kt` | PC19, PC21 | Medium | Multi-profile management |
 | `views/usersettings/HiddenProfileView.kt` | PC21 | Medium | Hidden profile access |
@@ -379,7 +380,7 @@ Path prefix: `android/src/main/java/chat/simplex/app/`
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
 | `SimplexApp.kt` | PC1 through PC48 | High | Application class — initializes core, preferences, and notification channels |
-| `MainActivity.kt` | PC1 through PC48 | High | Single-activity host — intent handling, lifecycle, deep links |
+| `MainActivity.kt` | PC1 through PC48, PC54 | High | Single-activity host — intent handling, lifecycle, deep links; also applies `privacyHideFromRecents` on create/resume |
 | `PanicResponderActivity.kt` | PC52 | High | Exported invisible PanicKit/Ripple responder: CONNECT/DISCONNECT handshake and trigger-gated destruction |
 | `SimplexService.kt` | PC18 | High | Foreground service — keeps message receiver alive |
 | `CallService.kt` | PC17 | Medium | Foreground service for active calls |
@@ -395,6 +396,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
 | `platform/AppCommon.android.kt` | PC1 through PC48 | Medium | Android app initialization actual declarations |
+| `platform/Recents.android.kt` | PC54 | Medium | `applyHideFromRecents`: excludes the task from Recents and disables the Recents screenshot on Android 13+ |
 | `platform/SimplexService.android.kt` | PC18 | Medium | Android foreground service actual implementation |
 | `platform/Files.android.kt` | PC10, PC23, PC26 | Medium | Android file paths and content-URI resolution |
 | `platform/Cryptor.android.kt` | PC23 | Medium | Android Keystore encryption actual implementation |
@@ -445,7 +447,7 @@ Path prefix: `common/src/androidMain/kotlin/chat/simplex/common/`
 | `views/onboarding/SimpleXInfo.android.kt` | PC1 | Low | Android onboarding extensions |
 | `views/onboarding/SetNotificationsMode.android.kt` | PC18 | Low | Android notification mode extensions |
 | `views/usersettings/Appearance.android.kt` | PC24 | Low | Android appearance extensions |
-| `views/usersettings/PrivacySettings.android.kt` | PC20, PC22 | Low | Android privacy settings extensions |
+| `views/usersettings/PrivacySettings.android.kt` | PC20, PC22, PC54 | Low | Android privacy settings extensions: Protect app screen, hide-from-task-switcher switch and its footer |
 | `views/usersettings/SettingsView.android.kt` | — | Low | Android settings extensions |
 | `views/usersettings/networkAndServers/OperatorView.android.kt` | PC25 | Low | Android operator view extensions |
 | `views/usersettings/networkAndServers/ScanProtocolServer.android.kt` | PC25 | Low | Android server QR scan |

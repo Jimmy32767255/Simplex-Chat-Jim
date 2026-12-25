@@ -1533,6 +1533,8 @@
   <string name="privacy_and_security">Privacy &amp; security</string>
   <string name="your_privacy">Your privacy</string>
   <string name="protect_app_screen">Protect app screen</string>
+  <string name="hide_from_recents">Don\'t show in task switcher</string>
+  <string name="hide_from_recents_footer">When "Protect app screen" is off, switching the app to the background leaves its preview at the last frame, which can leak information. This option fixes that and also makes it harder for reviewers to discover that SimpleX Chat is installed on the phone.</string>
   <string name="encrypt_local_files">Encrypt local files</string>
   <string name="auto_accept_images">Auto-accept images</string>
   <string name="protect_ip_address">Protect IP address</string>

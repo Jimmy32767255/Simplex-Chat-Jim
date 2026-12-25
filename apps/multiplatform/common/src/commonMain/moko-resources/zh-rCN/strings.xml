@@ -782,6 +782,8 @@
     <string name="only_your_contact_can_send_voice">只有你的联系人可以发送语音消息。</string>
     <string name="prohibit_direct_messages">禁止向成员发送私信。</string>
     <string name="protect_app_screen">保护应用程序屏幕</string>
+    <string name="hide_from_recents">不在任务切换器中显示</string>
+    <string name="hide_from_recents_footer">当“保护应用程序屏幕”被关闭时，如果将应用切到后台，其预览图会一直保持在切换前的最后一刻，这会导致信息泄露，此功能将修复此问题，同时使得审查者更难发现你在手机上安装了 SimpleX Chat。</string>
     <string name="settings_section_title_themes">主题</string>
     <string name="chat_item_ttl_seconds">%s 秒</string>
     <string name="alert_message_no_group">该群已不存在。</string>

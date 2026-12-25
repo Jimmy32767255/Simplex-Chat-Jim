@@ -1,0 +1,315 @@
+diff --git a/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt b/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
+index d1022818a..ee06cbde1 100644
+--- a/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
++++ b/apps/multiplatform/android/src/main/java/chat/simplex/app/MainActivity.kt
+@@ -53,6 +53,7 @@ class MainActivity: FragmentActivity() {
+         WindowManager.LayoutParams.FLAG_SECURE
+       )
+     }
++    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
+     enableEdgeToEdge()
+     setContent {
+       AppScreen()
+@@ -69,6 +70,7 @@ class MainActivity: FragmentActivity() {
+ 
+   override fun onResume() {
+     super.onResume()
++    applyHideFromRecents(this, ChatController.appPrefs.privacyHideFromRecents.get())
+     AppLock.recheckAuthState()
+   }
+ 
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt
+new file mode 100644
+index 000000000..ba40e0078
+--- /dev/null
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt
+@@ -0,0 +1,20 @@
++package chat.simplex.common.platform
++
++import android.app.Activity
++import android.app.ActivityManager
++import android.content.Context
++import android.os.Build
++
++/**
++ * Applies the "Don't show in task switcher" privacy setting to this activity's task: the task is
++ * removed from the Recents list, and on Android 13+ its Recents screenshot is disabled as well.
++ * Spec: spec/client/privacy.md#hide-from-recents
++ */
++fun applyHideFromRecents(activity: Activity, hide: Boolean) {
++  val activityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
++  val task = activityManager.appTasks.firstOrNull { it.taskInfo.taskId == activity.taskId }
++  task?.setExcludeFromRecents(hide)
++  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++    activity.setRecentsScreenshotEnabled(!hide)
++  }
++}
+diff --git a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
+index 230dee885..4e8bba2ae 100644
+--- a/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
++++ b/apps/multiplatform/common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt
+@@ -1,11 +1,14 @@
+ package chat.simplex.common.views.usersettings
+ 
+ import SectionView
++import SectionTextFooter
+ import android.view.WindowManager
+ import androidx.compose.runtime.Composable
++import androidx.compose.foundation.layout.Column
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.fragment.app.FragmentActivity
+ import chat.simplex.common.model.ChatModel
++import chat.simplex.common.platform.applyHideFromRecents
+ import chat.simplex.res.*
+ import dev.icerock.moko.resources.compose.painterResource
+ import dev.icerock.moko.resources.compose.stringResource
+@@ -15,18 +18,24 @@ actual fun PrivacyDeviceSection(
+   showSettingsModal: (@Composable (ChatModel) -> Unit) -> (() -> Unit),
+   setPerformLA: (Boolean) -> Unit,
+ ) {
+-  SectionView(stringResource(MR.strings.settings_section_title_device)) {
+-    ChatLockItem(showSettingsModal, setPerformLA)
+-    val context = LocalContext.current
+-    SettingsPreferenceItem(painterResource(MR.images.ic_visibility_off), stringResource(MR.strings.protect_app_screen), ChatModel.controller.appPrefs.privacyProtectScreen) { on ->
+-      if (on) {
+-        (context as? FragmentActivity)?.window?.setFlags(
+-          WindowManager.LayoutParams.FLAG_SECURE,
+-          WindowManager.LayoutParams.FLAG_SECURE
+-        )
+-      } else {
+-        (context as? FragmentActivity)?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
++  Column {
++    SectionView(stringResource(MR.strings.settings_section_title_device)) {
++      ChatLockItem(showSettingsModal, setPerformLA)
++      val context = LocalContext.current
++      SettingsPreferenceItem(painterResource(MR.images.ic_visibility_off), stringResource(MR.strings.protect_app_screen), ChatModel.controller.appPrefs.privacyProtectScreen) { on ->
++        if (on) {
++          (context as? FragmentActivity)?.window?.setFlags(
++            WindowManager.LayoutParams.FLAG_SECURE,
++            WindowManager.LayoutParams.FLAG_SECURE
++          )
++        } else {
++          (context as? FragmentActivity)?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
++        }
++      }
++      SettingsPreferenceItem(painterResource(MR.images.ic_task), stringResource(MR.strings.hide_from_recents), ChatModel.controller.appPrefs.privacyHideFromRecents) { on ->
++        (context as? FragmentActivity)?.let { applyHideFromRecents(it, on) }
+       }
+     }
++    SectionTextFooter(stringResource(MR.strings.hide_from_recents_footer))
+   }
+ }
+diff --git a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+index 46378e0e6..b1b6523db 100644
+--- a/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
++++ b/apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt
+@@ -126,6 +126,9 @@ class AppPreferences {
+   val laNoticeShown = mkBoolPreference(SHARED_PREFS_LA_NOTICE_SHOWN, false)
+   val webrtcIceServers = mkStrPreference(SHARED_PREFS_WEBRTC_ICE_SERVERS, null)
+   val privacyProtectScreen = mkBoolPreference(SHARED_PREFS_PRIVACY_PROTECT_SCREEN, true)
++  // Hide the current task from the Android task switcher (and its screenshot on Android 13+).
++  // Spec: spec/client/privacy.md#hide-from-recents
++  val privacyHideFromRecents = mkBoolPreference(SHARED_PREFS_PRIVACY_HIDE_FROM_RECENTS, false)
+   val privacyAcceptImages = mkBoolPreference(SHARED_PREFS_PRIVACY_ACCEPT_IMAGES, true)
+   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
+   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
+@@ -419,6 +422,7 @@ class AppPreferences {
+     private const val SHARED_PREFS_LA_NOTICE_SHOWN = "LANoticeShown"
+     private const val SHARED_PREFS_WEBRTC_ICE_SERVERS = "WebrtcICEServers"
+     private const val SHARED_PREFS_PRIVACY_PROTECT_SCREEN = "PrivacyProtectScreen"
++    private const val SHARED_PREFS_PRIVACY_HIDE_FROM_RECENTS = "PrivacyHideFromRecents"
+     private const val SHARED_PREFS_PRIVACY_ACCEPT_IMAGES = "PrivacyAcceptImages"
+     private const val SHARED_PREFS_PRIVACY_TRANSFER_IMAGES_INLINE = "PrivacyTransferImagesInline"
+     private const val SHARED_PREFS_PRIVACY_LINK_PREVIEWS = "PrivacyLinkPreviews"
+@@ -8779,6 +8783,7 @@ data class AppSettings(
+   var privacyShowChatPreviews: Boolean? = null,
+   var privacySaveLastDraft: Boolean? = null,
+   var privacyProtectScreen: Boolean? = null,
++  var privacyHideFromRecents: Boolean? = null,
+   var privacyMediaBlurRadius: Int? = null,
+   var notificationMode: AppSettingsNotificationMode? = null,
+   var notificationPreviewMode: AppSettingsNotificationPreviewMode? = null,
+@@ -8817,6 +8822,7 @@ data class AppSettings(
+     if (privacyShowChatPreviews != def.privacyShowChatPreviews) { empty.privacyShowChatPreviews = privacyShowChatPreviews }
+     if (privacySaveLastDraft != def.privacySaveLastDraft) { empty.privacySaveLastDraft = privacySaveLastDraft }
+     if (privacyProtectScreen != def.privacyProtectScreen) { empty.privacyProtectScreen = privacyProtectScreen }
++    if (privacyHideFromRecents != def.privacyHideFromRecents) { empty.privacyHideFromRecents = privacyHideFromRecents }
+     if (privacyMediaBlurRadius != def.privacyMediaBlurRadius) { empty.privacyMediaBlurRadius = privacyMediaBlurRadius }
+     if (notificationMode != def.notificationMode) { empty.notificationMode = notificationMode }
+     if (notificationPreviewMode != def.notificationPreviewMode) { empty.notificationPreviewMode = notificationPreviewMode }
+@@ -8866,6 +8872,7 @@ data class AppSettings(
+     privacyShowChatPreviews?.let { def.privacyShowChatPreviews.set(it) }
+     privacySaveLastDraft?.let { def.privacySaveLastDraft.set(it) }
+     privacyProtectScreen?.let { def.privacyProtectScreen.set(it) }
++    privacyHideFromRecents?.let { def.privacyHideFromRecents.set(it) }
+     privacyMediaBlurRadius?.let { def.privacyMediaBlurRadius.set(it) }
+     notificationMode?.let { def.notificationsMode.set(it.toNotificationsMode()) }
+     notificationPreviewMode?.let { def.notificationPreviewMode.set(it.toNotificationPreviewMode().name) }
+@@ -8905,6 +8912,7 @@ data class AppSettings(
+         privacyShowChatPreviews = true,
+         privacySaveLastDraft = true,
+         privacyProtectScreen = false,
++        privacyHideFromRecents = false,
+         privacyMediaBlurRadius = 0,
+         notificationMode = AppSettingsNotificationMode.INSTANT,
+         notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
+@@ -8945,6 +8953,7 @@ data class AppSettings(
+           privacyShowChatPreviews = def.privacyShowChatPreviews.get(),
+           privacySaveLastDraft = def.privacySaveLastDraft.get(),
+           privacyProtectScreen = def.privacyProtectScreen.get(),
++          privacyHideFromRecents = def.privacyHideFromRecents.get(),
+           privacyMediaBlurRadius = def.privacyMediaBlurRadius.get(),
+           notificationMode = AppSettingsNotificationMode.from(def.notificationsMode.get()),
+           notificationPreviewMode = AppSettingsNotificationPreviewMode.from(NotificationPreviewMode.valueOf(def.notificationPreviewMode.get()!!)),
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+index 82d17d0ae..0a8ea2a29 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/base/strings.xml
+@@ -1486,6 +1486,8 @@
+   <string name="privacy_and_security">Privacy &amp; security</string>
+   <string name="your_privacy">Your privacy</string>
+   <string name="protect_app_screen">Protect app screen</string>
++  <string name="hide_from_recents">Don\'t show in task switcher</string>
++  <string name="hide_from_recents_footer">When "Protect app screen" is off, switching the app to the background leaves its preview at the last frame, which can leak information. This option fixes that and also makes it harder for reviewers to discover that SimpleX Chat is installed on the phone.</string>
+   <string name="encrypt_local_files">Encrypt local files</string>
+   <string name="auto_accept_images">Auto-accept images</string>
+   <string name="protect_ip_address">Protect IP address</string>
+@@ -3372,4 +3374,4 @@
+   <string name="v7_1_4_security_audit">Security audit by Trail of Bits!</string>
+   <string name="v7_1_4_security_audit_descr">Please ask your contacts to upgrade.</string>
+   <string name="v7_1_4_security_audit_link">The report is published here.</string>
+-</resources>
+\ No newline at end of file
++</resources>
+diff --git a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+index 3d0674809..e2f84c648 100644
+--- a/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
++++ b/apps/multiplatform/common/src/commonMain/moko-resources/zh-rCN/strings.xml
+@@ -765,6 +765,8 @@
+     <string name="only_your_contact_can_send_voice">只有你的联系人可以发送语音消息。</string>
+     <string name="prohibit_direct_messages">禁止向成员发送私信。</string>
+     <string name="protect_app_screen">保护应用程序屏幕</string>
++    <string name="hide_from_recents">不在任务切换器中显示</string>
++    <string name="hide_from_recents_footer">当“保护应用程序屏幕”被关闭时，如果将应用切到后台，其预览图会一直保持在切换前的最后一刻，这会导致信息泄露，此功能将修复此问题，同时使得审查者更难发现你在手机上安装了 SimpleX Chat。</string>
+     <string name="settings_section_title_themes">主题</string>
+     <string name="chat_item_ttl_seconds">%s 秒</string>
+     <string name="alert_message_no_group">该群已不存在。</string>
+diff --git a/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt
+new file mode 100644
+index 000000000..e6e2ef00c
+--- /dev/null
++++ b/apps/multiplatform/common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt
+@@ -0,0 +1,17 @@
++package chat.simplex.app
++
++import chat.simplex.common.model.AppSettings
++import kotlin.test.*
++
++class HideFromRecentsTest {
++  @Test
++  fun offByDefault() {
++    assertFalse(AppSettings.defaults.privacyHideFromRecents ?: false)
++  }
++
++  @Test
++  fun exportedOnlyWhenChanged() {
++    assertEquals(true, AppSettings.defaults.copy(privacyHideFromRecents = true).prepareForExport().privacyHideFromRecents)
++    assertNull(AppSettings.defaults.copy(privacyHideFromRecents = false).prepareForExport().privacyHideFromRecents)
++  }
++}
+diff --git a/apps/multiplatform/plans/2026-12-25-hide-from-recents.md b/apps/multiplatform/plans/2026-12-25-hide-from-recents.md
+new file mode 100644
+index 000000000..3ddc1d3e0
+--- /dev/null
++++ b/apps/multiplatform/plans/2026-12-25-hide-from-recents.md
+@@ -0,0 +1,40 @@
++# Hide the app from the task switcher
++
++## Goal
++
++Add a switch under Settings -> Your privacy -> Device ("Don't show in task switcher") with the
++requested explanation below it. When the app is not protected with `FLAG_SECURE`, Android keeps the
++last frame of the app as its Recents preview; hiding the task from the task switcher removes that
++leak and makes it harder for a reviewer to see that SimpleX Chat is installed.
++
++## Implementation
++
++1. `model/SimpleXAPI.kt`: new `AppPreferences.privacyHideFromRecents`
++   (`"PrivacyHideFromRecents"`, default `false`) and an `AppSettings.privacyHideFromRecents` field
++   (export when changed, import, defaults, current).
++2. `common/src/androidMain/.../platform/Recents.android.kt`: `applyHideFromRecents(activity, hide)`
++   finds the current task in `ActivityManager.appTasks` (`taskInfo.taskId == activity.taskId`) and
++   calls `setExcludeFromRecents(hide)`; on Android 13+ it also calls
++   `setRecentsScreenshotEnabled(!hide)`.
++3. `MainActivity`: applies the preference on startup and on resume, so a persisted setting is honored
++   on every launch.
++4. `PrivacySettings.android.kt`: adds the switch (icon `ic_task`) in the Device section below
++   "Protect app screen", calls `applyHideFromRecents` when toggled, and renders
++   `hide_from_recents_footer` under the section.
++5. Strings `hide_from_recents` and `hide_from_recents_footer` in base and zh-rCN (the footer is the
++   exact explanation requested by the user). Test `HideFromRecentsTest` checks the default and the
++   `AppSettings` export behavior.
++
++## Decisions and limits
++
++- Android-only: the switch is in the Android `PrivacyDeviceSection`; Desktop has no task switcher.
++- Hiding a task and blocking screenshots (`Protect app screen`) stay independent: turning this on does
++  not set `FLAG_SECURE`, and turning Protect app screen off does not turn this on.
++- While the switch is on the task is not shown in Recents; turning it off restores the normal task
++  entry. No core or protocol change.
++
++## Affected documentation
++
++- New `spec/client/privacy.md`; `spec/README.md`, `spec/state.md`, `spec/impact.md`.
++- `product/views/settings.md`, `product/rules.md` (RULE-38), `product/concepts.md` (PC54),
++  `product/README.md`, `TODO.md`.
+diff --git a/apps/multiplatform/spec/client/privacy.md b/apps/multiplatform/spec/client/privacy.md
+new file mode 100644
+index 000000000..d661b4766
+--- /dev/null
++++ b/apps/multiplatform/spec/client/privacy.md
+@@ -0,0 +1,44 @@
++# Privacy Settings
++
++## Overview
++
++`PrivacySettingsView` (`views/usersettings/PrivacySettings.kt`) contains the platform-specific
++`PrivacyDeviceSection` plus the chats, files and more-privacy sections. The Android
++`PrivacyDeviceSection` (`views/usersettings/PrivacySettings.android.kt`) holds SimpleX Lock,
++"Protect app screen" (`privacyProtectScreen`) and the task-switcher switch described below.
++
++<a id="hide-from-recents"></a>
++## Hide from the task switcher
++
++Settings -> Your privacy -> Device shows the **Don't show in task switcher** switch, backed by
++`AppPreferences.privacyHideFromRecents` (`"PrivacyHideFromRecents"`, default `false`). Its footer
++explains why it exists: when "Protect app screen" is off, Android keeps the app's last frame as the
++Recents preview after it is sent to the background; hiding the task fixes that leak and makes it
++harder for a reviewer to discover that SimpleX Chat is installed.
++
++- `applyHideFromRecents(activity, hide)` in
++  `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt`:
++  finds the activity's task in `ActivityManager.appTasks` by `taskId` and calls
++  `setExcludeFromRecents(hide)`. On Android 13+ (`TIRAMISU`) it also calls
++  `setRecentsScreenshotEnabled(!hide)`, so the Recents screenshot is disabled even where a task can
++  still be inspected.
++- `MainActivity` applies the preference on `onCreate` and `onResume`; toggling the switch in
++  `PrivacySettings.android.kt` sets the preference and applies it to the current task immediately.
++- The setting is exported in `AppSettings.privacyHideFromRecents` (only when it differs from the
++  default) and applied on import. It does not set `FLAG_SECURE`; screenshot protection remains the
++  separate `privacyProtectScreen` switch. The Haskell core and protocol are untouched.
++
++### Tests
++
++`common/src/commonTest/kotlin/chat/simplex/app/HideFromRecentsTest.kt`: default is off; the value is
++exported only when changed from the default.
++
++### Source files
++
++| File | Purpose |
++|---|---|
++| `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt` | `AppPreferences.privacyHideFromRecents`, `AppSettings.privacyHideFromRecents` |
++| `common/src/androidMain/kotlin/chat/simplex/common/platform/Recents.android.kt` | `applyHideFromRecents` |
++| `android/src/main/java/chat/simplex/app/MainActivity.kt` | Applies the preference on create/resume |
++| `common/src/androidMain/kotlin/chat/simplex/common/views/usersettings/PrivacySettings.android.kt` | Switch and footer in the Device section |
++| `common/src/commonMain/moko-resources/{base,zh-rCN}/strings.xml` | `hide_from_recents`, `hide_from_recents_footer` |
